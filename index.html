@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0a0a">
   <meta name="description" content="Vollmond — разработчик и технолог. Работа с ЧПУ, КОНТУР и КОМПАС-3D. Игровые системы и 3D-модели для Ashes World. Статистика с 2023 года.">
-  <title>VOLLMOND / Портфолио и статистика</title>
+  <title data-copy="title">VOLLMOND / Портфолио и статистика</title>
   <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Terminus.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/img/zone.webp" as="image">
@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="assets/devices.css">
   <link rel="stylesheet" href="assets/ash.css">
   <link rel="stylesheet" href="assets/kontur.css">
-  <script defer src="assets/data/stats.js?v=2"></script>
+  <script defer src="assets/data/stats.js?v=3"></script>
   <script defer src="assets/demos.js"></script>
   <script defer src="assets/engineering.js"></script>
   <script defer src="assets/restoration.js"></script>
@@ -35,14 +35,14 @@
   <script defer src="assets/hangar.js"></script>
   <script defer src="assets/mechanic.js"></script>
   <script defer src="assets/airfield.js"></script>
-  <script defer src="assets/app.js?v=2"></script>
+  <script defer src="assets/app.js?v=3"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
   <header class="masthead">
     <a class="brand" href="#top">
-      <span>VOLLMOND</span>
-      <small>Разработка и производство</small>
+      <span data-copy="name">VOLLMOND</span>
+      <small data-copy="tagline">Разработка и производство</small>
     </a>
     <button class="menu-button" aria-label="Открыть меню" aria-controls="navigation" aria-expanded="false" type="button"><span></span></button>
     <nav id="navigation" aria-label="Основное меню">
@@ -63,8 +63,8 @@
       </div>
       <div class="hero-bottom">
         <div class="hero-copy">
-          <h1>Разработчик и технолог<span>КОНТУР, ЧПУ и&nbsp;Ashes&nbsp;World</span></h1>
-          <a class="action" href="#portfolio">Открыть портфолио</a>
+          <h1><span data-copy="headline">Разработчик</span><span data-copy="subtitle">КОНТУР и&nbsp;Ashes&nbsp;World</span></h1>
+          <a class="action" href="#portfolio" data-copy="cta">Открыть портфолио</a>
         </div>
         <div class="telemetry">
           <a href="#stats" class="hero-stats">
@@ -87,21 +87,21 @@
             <header class="role-cover">
               <span class="art" aria-hidden="true"></span><span class="x-grid" aria-hidden="true"></span>
               <span class="role-code">{01}</span>
-              <h3 id="production-name">Работа</h3>
-              <p>Производство и автоматизация</p>
+              <h3 id="production-name" data-copy="production">Работа</h3>
+              <p data-copy="productionLabel">Производство и автоматизация</p>
             </header>
             <div class="project-list">
               <button type="button" data-work="kontur" aria-haspopup="dialog">
-                <strong>КОНТУР</strong><span>Анализ УП и расчёты</span>
+                <strong data-copy="konturCard">КОНТУР</strong><span data-copy="konturLabel">Анализ УП и расчёты</span>
               </button>
               <button type="button" data-work="cad" aria-haspopup="dialog">
-                <strong>КОМПАС-3D / ADEM</strong><span>Звёздочка конвейера</span>
+                <strong data-copy="cadCard">КОМПАС-3D / ADEM</strong><span data-copy="cadLabel">Звёздочка конвейера</span>
               </button>
               <button type="button" data-work="cnc" aria-haspopup="dialog">
-                <strong>ЧПУ</strong><span>Обработка металла</span>
+                <strong data-copy="cncCard">ЧПУ</strong><span data-copy="cncLabel">Обработка металла</span>
               </button>
               <button type="button" data-work="docs" aria-haspopup="dialog">
-                <strong>Документация</strong><span>Справочник в КОНТУРЕ</span>
+                <strong data-copy="docsCard">Документация</strong><span data-copy="docsLabel">Справочник в КОНТУРЕ</span>
               </button>
             </div>
           </article>
@@ -109,26 +109,26 @@
             <header class="role-cover">
               <span class="art" aria-hidden="true"></span><span class="x-grid" aria-hidden="true"></span>
               <span class="role-code">{02}</span>
-              <h3 id="hobby-name">Хобби</h3>
-              <p>Ashes World / FiveM</p>
+              <h3 id="hobby-name" data-copy="hobby">Хобби</h3>
+              <p data-copy="hobbyLabel">Ashes World / FiveM</p>
             </header>
             <div class="project-list">
               <button type="button" data-work="devices" aria-haspopup="dialog">
-                <strong>3D-устройства</strong><span>КПК, корпуса и плеер</span>
+                <strong data-copy="devicesCard">3D-устройства</strong><span data-copy="devicesLabel">КПК, корпуса и плеер</span>
               </button>
               <button type="button" data-work="systems" aria-haspopup="dialog">
-                <strong>Игровые системы</strong><span>Находки, гонки, ресурсы</span>
+                <strong data-copy="systemsCard">Игровые системы</strong><span data-copy="systemsLabel">Находки, гонки, ресурсы</span>
               </button>
               <button type="button" data-work="world" aria-haspopup="dialog">
-                <strong>Редактор мира</strong><span>Локации и 3D-модели</span>
+                <strong data-copy="worldCard">Редактор мира</strong><span data-copy="worldLabel">Локации и 3D-модели</span>
               </button>
               <button type="button" data-work="depth" aria-haspopup="dialog">
-                <strong>Объёмный интерфейс</strong><span>Ангар / механик</span>
+                <strong data-copy="depthCard">Объёмный интерфейс</strong><span data-copy="depthLabel">Ангар / механик</span>
               </button>
             </div>
           </article>
         </div>
-        <p class="role-hint">Открой проект и выбери пример. Схемы и интерактивные модели используют демонстрационные данные.</p>
+        <p class="role-hint" data-copy="hint">Открой проект и выбери пример. Схемы и интерактивные модели используют демонстрационные данные.</p>
       </div>
     </section>
     <section id="stats" class="stats wrap" aria-labelledby="stats-heading">
@@ -139,7 +139,7 @@
       <noscript><p>Для интерактивных примеров и графиков нужен JavaScript.</p></noscript>
       <div id="stat-content" hidden>
         <dl class="counters">
-          <div><dt>Коммиты и другие действия</dt><dd id="total"></dd></div>
+          <div><dt>Коммиты</dt><dd id="total"></dd></div>
           <div><dt>Активные дни</dt><dd id="active-days"></dd></div>
           <div><dt>Исходные файлы</dt><dd id="files"></dd></div>
           <div><dt>Файлы базы</dt><dd id="base-files"></dd></div>
@@ -171,12 +171,12 @@
               </div>
             </header>
             <div id="language-bars" aria-live="polite"></div>
-            <p class="note">Количество файлов в выбранных игровых и инженерных проектах. Каждый файл учитывается один раз, независимо от его размера.</p>
+            <p class="note" data-copy="languageNote">Исходные файлы в выбранных ресурсах Ashes World. Каждый файл учитывается один раз независимо от размера.</p>
           </section>
           <section id="file-chart" aria-label="Файлы базы" hidden>
             <header class="chart-top"><h3>Файлы базы</h3><span id="file-stamp"></span></header>
             <div id="file-bars"></div>
-            <p class="note">Здесь собраны программы для станков, проекты, чертежи и заметки из рабочей и учебной базы. Для ADEM учитываются только проекты .adm. Каждый файл учтён один раз. Длина полосы показывает долю категории в общем числе файлов.</p>
+            <p class="note" data-copy="fileNote">Здесь собраны программы для станков, проекты, чертежи и заметки из рабочей и учебной базы. Для ADEM учитываются только проекты .adm. Каждый файл учтён один раз. Длина полосы показывает долю категории в общем числе файлов.</p>
           </section>
         </div>
       </div>
@@ -187,17 +187,61 @@
         <div class="portrait"><img src="assets/img/portrait.svg" width="404" height="351" alt="ASCII-портрет Vollmond" loading="lazy"></div>
         <div>
           <header class="section-title">
-            <p>Об авторе / @Vollmond410</p>
-            <h2 id="about-title"><span>/</span> Vollmond</h2>
+            <p data-copy="byline">Об авторе / @Vollmond410</p>
+            <h2 id="about-title"><span>/</span> <b data-copy="author">Vollmond</b></h2>
           </header>
-          <p>На работе занимаюсь обработкой металла на станках с ЧПУ. В КОМПАС-3D создаю модели деталей и оформляю чертежи. Для расчётов и разбора управляющих программ разрабатываю КОНТУР.</p>
-          <p>В свободное время развиваю Ashes World. Придумываю игровые механики, пишу серверную логику и делаю 3D-модели. Для сборки локаций разрабатываю собственный редактор мира.</p>
-          <div class="contacts" id="contacts"><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span>.vollmond</span> <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span>@vollmond410</span> <span class="out" aria-hidden="true">↗</span></a></div>
+          <p data-copy="bioWork">На работе занимаюсь обработкой металла на станках с ЧПУ. В КОМПАС-3D создаю модели деталей и оформляю чертежи. Для расчётов и разбора управляющих программ разрабатываю КОНТУР.</p>
+          <p data-copy="bioHobby">В свободное время развиваю Ashes World. Придумываю игровые механики, пишу серверную логику и делаю 3D-модели. Для сборки локаций разрабатываю собственный редактор мира.</p>
+          <div class="contacts" id="contacts"><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span data-copy="discord">.vollmond</span> <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span data-copy="telegram">@vollmond410</span> <span class="out" aria-hidden="true">↗</span></a></div>
         </div>
       </div>
     </section>
   </main>
-  <footer class="wrap"><a href="#top">VOLLMOND</a><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span class="out" aria-hidden="true">↗</span></a><a href="#top">[Наверх ↑]</a></footer>
+  <footer class="wrap"><a href="#top" data-copy="name">VOLLMOND</a><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span class="out" aria-hidden="true">↗</span></a><a href="#top">[Наверх ↑]</a></footer>
+  <script type="application/json" id="project-info">{
+    "kontur": [
+      ["analysis", "Разбор УП", "Анализатор программ", "В КОНТУРЕ я связал исходный текст программы с пояснениями команд и параметров. В этом примере разбор работает прямо в браузере.", "Нажми на слово в программе. Чтобы разобрать другой фрагмент, выбери «Изменить».", "Статический разбор учебного примера FANUC. Выполнение программы не моделируется."],
+      ["compare", "Сравнение A/B", "Два режима резания", "Вместо двух отдельных расчётов можно сравнить подачу, съём материала и расчётное время одного и того же прохода.", "Измени подачу на зуб в одном варианте и посмотри, как изменятся графики.", "Учебные данные. Для настройки станка не предназначены."],
+      ["milling", "Фрезерование", "Где работает фреза", "В калькуляторе выбор операции меняет схему контакта инструмента с заготовкой. На схеме видна разница между открытой поверхностью и закрытым карманом.", "Выбери поверхность и перемести фрезу по траектории.", "Учебные данные. Для настройки станка не предназначены."],
+      ["edm", "DK7755", "Проволочная резка", "В КОНТУРЕ можно подобрать карту обработки по материалу и толщине заготовки, а затем проверить её источник.", "Поменяй толщину и проход. Сравни точное совпадение с ближайшими строками.", "Учебные карты. Параметры генератора и рабочие настройки станка исключены."],
+      ["guide", "FANUC / GSK", "Один код, разные задачи", "Одинаковая запись в программах для разных стоек может обозначать разные действия. В справочнике я разделил команды по типам систем.", "Выбери код и сравни обе карточки. Обрати внимание на тип станка.", "Примеры для фрезерного FANUC и токарного GSK980TDi."],
+      ["feed", "Подача", "Минутная подача", "В этом примере обороты остаются постоянными. Количество зубьев и подача на каждый зуб определяют, какой путь фреза проходит за минуту.", "Меняй параметры и следи за рисунком инструмента и подстановкой в формулу.", "Учебные данные. Для настройки станка не предназначены."]
+    ],
+    "cad": [
+      ["sprocket", "3D-сборка", "Звёздочка конвейера", "Для этого узла я подготовил в КОМПАС-3D втулки, лопасти и проставки. На сборке видно, как детали собраны на общей оси.", "Поверни модель, разнеси детали ползунком и выбери одну группу для подсветки.", "Интерактивная реконструкция по материалам проекта. Пропорции условные."],
+      ["gallery", "КОМПАС-3D", "Сборка и разнос", "Два исходных вида проекта. В собранном состоянии хорошо виден профиль лопастей. На втором изображении виден порядок установки деталей.", "Переключай ракурсы, чтобы сопоставить узел с его компонентами.", "Изображения из проекта КОМПАС-3D."],
+      ["cam", "ADEM", "Внутренняя втулка", "Из сборки звёздочки в ADEM вынесена отдельная деталь — внутренняя втулка. Здесь я показываю её форму и расположение отверстий.", "Переключай слои схемы от заготовки до отверстий на фланце.", "Условная схема геометрии. Траектории производственной программы не воспроизводятся."],
+      ["cad", "Чертёж", "Чертёж фланца", "Моделирую детали, собираю узлы и оформляю рабочие чертежи. Изменение геометрии можно проследить сразу на двух видах.", "Измени число отверстий и диаметр окружности. Сравни вид сверху и разрез.", "Самостоятельный учебный эскиз."]
+    ],
+    "cnc": [
+      ["cnc", "ЧПУ", "Обработка на ЧПУ", "Готовлю токарные программы для GSK и фрезерные для SINO V-10B с FANUC. Для проволочной резки на DK7755 работаю с AutoCut.", "Выбери вид обработки и сравни, как формируется поверхность детали.", "Условные схемы трёх процессов."]
+    ],
+    "docs": [
+      ["docs", "Панели", "Справочник станков", "В КОНТУРЕ я собрал техническую документацию станков. Для быстрого поиска у каждой клавиши есть короткое пояснение. Здесь показан фрагмент справочника для SINO V-10B со стойкой FANUC 0i-MF Plus.", "Выбери клавиатуру стойки или пульт станка. Нажми на клавишу, чтобы узнать её назначение.", "Упрощённая схема. Полные инструкции по работе со станком смотри в документации производителя."]
+    ],
+    "devices": [
+      ["pda", "3D-КПК", "Полевой КПК", "В Ashes World карта заданий и журнал доступны на экране устройства в руках персонажа. Для него я разработал семь оформлений интерфейса.", "Разверни КПК, переключи тему и открой карту. Выключи и снова включи его, чтобы услышать сигналы запуска и готовности.", "Демонстрационная версия для портфолио Ashes World."],
+      ["shells", "Корпуса", "Мастерская КПК", "У одного устройства может быть разный характер. От литого корпуса до собранного из запчастей радиотерминала меняются силуэт, материалы и крепления.", "Выбери один из 12 вариантов. Поверни его, чтобы рассмотреть торцы и заднюю крышку.", "Демонстрационная версия для портфолио Ashes World."],
+      ["cassette", "Плеер", "Кассетный плеер", "В Ashes World за каждую команду отвечает отдельная деталь 3D-модели. Открытие крышки ставит плеер на паузу, а при перемотке катушки крутятся быстрее.", "Нажми на кнопку пуска на корпусе. Чтобы сменить запись, открой крышку и выбери кассету. Потяни за корпус для поворота.", "Модель и звуки механики из s-cassette. На выбор три полные записи."]
+    ],
+    "systems": [
+      ["barn", "Находки", "Находки в амбарах", "Игрок слышит о заброшенном транспорте по радио. Сначала предстоит понять, где находится укрытие, и только потом увидеть машину.", "Прими сообщение, выбери точку на карте по подсказке и открой ворота.", "Демонстрационная версия для портфолио Ashes World."],
+      ["restoration", "Пикап", "Восстановление", "Найденную машину можно восстановить на месте или доставить на приёмку. Для портфолио я показал, как меняется внешний вид одного пикапа.", "Переключай этапы от находки до готовой машины.", "Демонстрационная версия для портфолио Ashes World."],
+      ["race", "Гонки", "Гоночная сеть", "Для Ashes World я объединил создание трасс, заезды и результаты в одном интерфейсе.", "Расставь точки маршрута и запусти заезд. Сравни время трёх участников.", "Условный заезд на вымышленной трассе."],
+      ["gather", "Ресурсы", "От породы к металлу", "В системе добычи у каждого действия есть результат. Игрок может прервать процесс, а промывка иногда заканчивается без находки.", "Собери руду, промой её и переплавь находку. Следи за содержимым инвентаря.", "Демонстрационная версия для портфолио Ashes World."]
+    ],
+    "world": [
+      ["camp", "Локации", "Сборка локации", "В редакторе мира можно собрать целый участок из заранее подобранных групп объектов и сравнить несколько компоновок на одном месте.", "Выбери лагерь, склад или мастерскую. Смени планировку и сравни положение построек.", "Демонстрационная версия для портфолио Ashes World."],
+      ["brush", "Кисть", "Кисть окружения", "Для наполнения местности я добавил инструмент, который размещает группу объектов за один мазок.", "Задай радиус и плотность, проведи по карте и попробуй отменить мазок.", "Демонстрационная версия для портфолио Ashes World."],
+      ["ui", "Объекты", "Редактор объектов", "Перемещение объекта в сцене связано с его координатами и поворотом на карте.", "Перетащи здание, разверни его ползунком и верни в исходное положение.", "Демонстрационная версия для портфолио Ashes World."],
+      ["world", "Мосты", "Сборка моста", "В редакторе задаются границы будущего моста. Длина и угол каждой секции зависят от того, как между берегами проходит дорога.", "Измени изгиб и число секций, чтобы увидеть стыки соседних пролётов.", "Демонстрационная версия для портфолио Ashes World."],
+      ["hideouts", "Укрытия", "Модели укрытий", "Обычные и компактные укрытия позволяют вписать находки с транспортом в разные участки карты. Для подвижных ворот нужно оставить место перед въездом.", "Выбери гараж, контейнер или сарай. Сравни размеры, открой ворота и посмотри на укрытие сверху.", "Демонстрационная версия для портфолио Ashes World."],
+      ["shelter", "Гараж", "Гараж в разрезе", "Для Ashes World моделирую постройки, в которых игроки находят транспорт. Продумываю габариты, расположение ворот и пространство вокруг машины.", "Поверни гараж и сними крышу, чтобы рассмотреть мастерскую.", "Демонстрационная версия для портфолио Ashes World."]
+    ],
+    "depth": [
+      ["depth", "Объёмный интерфейс", "Механик в ангаре", "Когда ты подходишь к механику, рядом появляется табличка. Она остаётся на месте, даже если обойти персонажа с другой стороны.", "Нажми «Подойти». Проведи по сцене в сторону или используй A и D. Клавиши W и S меняют расстояние, E открывает подробности.", "Самостоятельная 3D-сцена по мотивам Ashes World. Кнопка «Исходный кадр» покажет скриншот из игры."]
+    ]
+  }</script>
   <dialog id="work" aria-labelledby="work-title">
     <div class="work-head"><span id="work-label"></span><button id="close-work" type="button" aria-label="Закрыть пример" autofocus>[ Закрыть × ]</button></div>
     <div class="work-modes years" role="group" aria-label="Примеры проекта" hidden></div>
