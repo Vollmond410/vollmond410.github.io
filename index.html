@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Terminus.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/img/zone.webp" as="image">
-  <link rel="stylesheet" href="assets/style.css?v=5">
+  <link rel="stylesheet" href="assets/style.css?v=6">
   <link rel="stylesheet" href="assets/demos.css">
   <link rel="stylesheet" href="assets/engineering.css">
   <link rel="stylesheet" href="assets/restoration.css?v=4">
@@ -35,7 +35,7 @@
   <script defer src="assets/hangar.js?v=4"></script>
   <script defer src="assets/mechanic.js?v=4"></script>
   <script defer src="assets/airfield.js?v=4"></script>
-  <script defer src="assets/app.js?v=5"></script>
+  <script defer src="assets/app.js?v=6"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -92,49 +92,56 @@
     <section class="portfolio" id="portfolio" aria-labelledby="work-heading">
       <div class="wrap">
         <header class="section-title">
-          <h2 id="work-heading"><span>/</span> Портфолио</h2>
+          <h2 id="work-heading">Портфолио</h2>
+          <div class="portfolio-totals" id="portfolio-totals"></div>
         </header>
         <div class="roles">
           <article class="role production" id="production" aria-labelledby="production-name">
             <header class="role-cover">
-              <span class="art" aria-hidden="true"></span><span class="x-grid" aria-hidden="true"></span>
-              <span class="role-code">{01}</span>
+              <span class="art" aria-hidden="true"></span>
               <h3 id="production-name" data-copy="production">Работа</h3>
               <p data-copy="productionLabel">Производство и автоматизация</p>
             </header>
             <div class="project-list">
               <button type="button" data-work="kontur" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="2"/><path d="M3 11h26M7 8h1m3 0h1m-4 7 4 4-4 4m8 0h7"/></svg>
                 <strong data-copy="konturCard">КОНТУР</strong><span data-copy="konturLabel">Анализ УП и расчёты</span>
               </button>
               <button type="button" data-work="cad" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="m16 2 12.5 7v14L16 30 3.5 23V9L16 2ZM4 9l12 7 12-7M16 16v14M10 5.5l12 7v5"/></svg>
                 <strong data-copy="cadCard">КОМПАС-3D / ADEM</strong><span data-copy="cadLabel">Звёздочка конвейера</span>
               </button>
               <button type="button" data-work="cnc" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M7 3h18v5H7zM10 8l2 6h8l2-6m-8 6v8h4v-8m-4 5 4-3M4 20v8h24v-8h-6v5H10v-5H4Z"/></svg>
                 <strong data-copy="cncCard">ЧПУ</strong><span data-copy="cncLabel">Обработка металла</span>
               </button>
               <button type="button" data-work="docs" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M7 3h12l7 7v19H7zM19 3v8h7M12 16h9m-9 4h9m-9 4h5"/></svg>
                 <strong data-copy="docsCard">Документация</strong><span data-copy="docsLabel">Справочник в КОНТУРЕ</span>
               </button>
             </div>
           </article>
           <article class="role hobby" id="hobby" aria-labelledby="hobby-name">
             <header class="role-cover">
-              <span class="art" aria-hidden="true"></span><span class="x-grid" aria-hidden="true"></span>
-              <span class="role-code">{02}</span>
+              <span class="art" aria-hidden="true"></span>
               <h3 id="hobby-name" data-copy="hobby">Хобби</h3>
               <p data-copy="hobbyLabel">Ashes World / FiveM</p>
             </header>
             <div class="project-list">
               <button type="button" data-work="devices" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="7" y="2.5" width="18" height="27" rx="2"/><rect x="10.5" y="6" width="11" height="15" rx=".7"/><path d="M15 25.2h2"/></svg>
                 <strong data-copy="devicesCard">3D-устройства</strong><span data-copy="devicesLabel">КПК, корпуса и плеер</span>
               </button>
               <button type="button" data-work="systems" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M10 8h12c4 0 5 3 6 8l1 7c.5 3.8-3.1 5.1-5.3 2.7L20 21h-8l-3.7 4.7C6.1 28.1 2.5 26.8 3 23l1-7c1-5 2-8 6-8Z"/><path d="M7.5 14.5h6m-3-3v6m9-2h.5m3-3h.5"/></svg>
                 <strong data-copy="systemsCard">Игровые системы</strong><span data-copy="systemsLabel">Находки, гонки, ресурсы</span>
               </button>
               <button type="button" data-work="world" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="m3 7 8-4 10 4 8-4v22l-8 4-10-4-8 4V7Zm8-4v22M21 7v22M4 20l7-7 10 6 7-7"/></svg>
                 <strong data-copy="worldCard">Редактор мира</strong><span data-copy="worldLabel">Локации и 3D-модели</span>
               </button>
               <button type="button" data-work="depth" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="m2 10 14-7 14 7-14 7-14-7Zm0 6 14 7 14-7M2 22l14 7 14-7"/></svg>
                 <strong data-copy="depthCard">Объёмный интерфейс</strong><span data-copy="depthLabel">Ангар / механик</span>
               </button>
             </div>
@@ -146,7 +153,7 @@
     <section id="stats" class="stats wrap" aria-labelledby="stats-heading">
       <header class="section-title">
         <p>Активность с 2023 года</p>
-        <h2 id="stats-heading"><span>/</span> Статистика</h2>
+        <h2 id="stats-heading">Статистика</h2>
       </header>
       <noscript><p>Для интерактивных примеров и графиков нужен JavaScript.</p></noscript>
       <div id="stat-content" hidden>
@@ -196,20 +203,41 @@
     </section>
     <section id="about" class="about" aria-labelledby="about-title">
       <div class="wrap bio">
-        <div class="portrait"><img src="assets/img/portrait.svg" width="404" height="351" alt="ASCII-портрет Vollmond" loading="lazy"></div>
-        <div>
-          <header class="section-title">
-            <p data-copy="byline">Об авторе / @Vollmond410</p>
-            <h2 id="about-title"><span>/</span> <b data-copy="author">Vollmond</b></h2>
-          </header>
-          <p data-copy="bioWork">На работе занимаюсь обработкой металла на станках с ЧПУ. В КОМПАС-3D создаю модели деталей и оформляю чертежи. Для расчётов и разбора управляющих программ разрабатываю КОНТУР.</p>
-          <p data-copy="bioHobby">В свободное время развиваю Ashes World. Придумываю игровые механики, пишу серверную логику и делаю 3D-модели. Для сборки локаций разрабатываю собственный редактор мира.</p>
-          <div class="contacts" id="contacts"><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span data-copy="discord">.vollmond</span> <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span data-copy="telegram">@vollmond410</span> <span class="out" aria-hidden="true">↗</span></a></div>
+        <header class="identity">
+          <div class="portrait"><img src="assets/img/portrait.svg" width="404" height="351" alt="ASCII-портрет Vollmond" loading="lazy"></div>
+          <div>
+            <p data-copy="byline">Обо мне · @Vollmond410</p>
+            <h2 id="about-title" data-copy="author">Vollmond</h2>
+          </div>
+        </header>
+        <div class="bio-columns">
+          <article>
+            <h3 data-copy="production">Работа</h3>
+            <p data-copy="bioWork">На работе занимаюсь обработкой металла на станках с ЧПУ. В КОМПАС-3D создаю модели деталей и оформляю чертежи. Для расчётов и разбора управляющих программ разрабатываю КОНТУР.</p>
+          </article>
+          <article>
+            <h3 data-copy="hobby">Хобби</h3>
+            <p data-copy="bioHobby">В свободное время развиваю Ashes World. Придумываю игровые механики, пишу серверную логику и делаю 3D-модели. Для сборки локаций разрабатываю собственный редактор мира.</p>
+          </article>
         </div>
+        <nav class="contacts" id="contacts" aria-label="Связаться со мной">
+          <a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 28 28" width="27" height="27" aria-hidden="true" fill="currentColor">
+              <path d="M11 4a23 23 0 0 0-6 2C2 10 .8 15 1 20a24 24 0 0 0 7 3.5l1.5-2.6L7 19.7l.6-.6a16 16 0 0 0 12.8 0l.6.6-2.5 1.2 1.5 2.6a24 24 0 0 0 7-3.5c.2-5-1-10-4-14a23 23 0 0 0-6-2l-.8 1.7a17 17 0 0 0-4.4 0ZM7.5 14.3a2.3 2.8 0 1 1 4.6 0 2.3 2.8 0 1 1-4.6 0Zm8.4 0a2.3 2.8 0 1 1 4.6 0 2.3 2.8 0 1 1-4.6 0Z" fill-rule="evenodd"/>
+            </svg>
+            Discord <span data-copy="discord">.vollmond</span><span class="out" aria-hidden="true">↗</span>
+          </a>
+          <a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 28 28" width="27" height="27" aria-hidden="true" fill="currentColor">
+              <path d="M2 13.2 24.7 4c1.6-.6 2.4.2 2 2.1l-3.6 17c-.3 1.4-1.2 1.8-2.6.9l-7.3-5.4 7.5-7.6c.6-.7.1-1-.6-.5L9.2 17l-7-2c-1.3-.4-1.3-1.3-.2-1.8Z"/>
+            </svg>
+            Telegram <span data-copy="telegram">@vollmond410</span><span class="out" aria-hidden="true">↗</span>
+          </a>
+        </nav>
       </div>
     </section>
   </main>
-  <footer class="wrap"><a href="#top" data-copy="name">VOLLMOND</a><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span class="out" aria-hidden="true">↗</span></a><a href="#top">[Наверх ↑]</a></footer>
+  <footer class="wrap"><a href="#top" data-copy="name">VOLLMOND</a><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span class="out" aria-hidden="true">↗</span></a><a href="#top">Наверх ↑</a></footer>
   <script type="application/json" id="project-info">{
     "kontur": [
       ["analysis", "Разбор УП", "Анализатор программ", "В КОНТУРЕ я связал исходный текст программы с пояснениями команд и параметров. В этом примере разбор работает прямо в браузере.", "Нажми на слово в программе. Чтобы разобрать другой фрагмент, выбери «Изменить».", "Статический разбор учебного примера FANUC. Выполнение программы не моделируется."],
@@ -255,7 +283,7 @@
     ]
   }</script>
   <dialog id="work" aria-labelledby="work-title">
-    <div class="work-head"><span id="work-label"></span><button id="close-work" type="button" aria-label="Закрыть пример" autofocus>[ Закрыть × ]</button></div>
+    <div class="work-head"><span id="work-label"></span><button id="close-work" type="button" aria-label="Закрыть пример" autofocus>Закрыть ×</button></div>
     <div class="work-modes years" role="group" aria-label="Примеры проекта" hidden></div>
     <div class="work-body">
       <div class="work-copy">

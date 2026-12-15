@@ -120,6 +120,11 @@
         sections.get(section).push(entry);
       }
     }
+    const countLabel = (n, variants) => number(n) + ' ' + variants[plural.select(n)];
+    $('#portfolio-totals').replaceChildren(
+      make('span', '', countLabel(cards.length, {one:'проект',few:'проекта',many:'проектов'})),
+      make('span', '', countLabel(byId.size, {one:'пример',few:'примера',many:'примеров'}))
+    );
     function mount({id,group}) {
       if(['cad','world','ui'].includes(id)) return window.mountWorkDemo(demo,id);
       if(['cnc','feed'].includes(id)) return window.mountEngineeringDemo(demo,id==='feed'?'kontur':'cnc');
