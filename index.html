@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Terminus.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="assets/img/zone.webp" as="image">
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=5">
   <link rel="stylesheet" href="assets/demos.css">
   <link rel="stylesheet" href="assets/engineering.css">
   <link rel="stylesheet" href="assets/restoration.css?v=4">
@@ -35,21 +35,24 @@
   <script defer src="assets/hangar.js?v=4"></script>
   <script defer src="assets/mechanic.js?v=4"></script>
   <script defer src="assets/airfield.js?v=4"></script>
-  <script defer src="assets/app.js?v=3"></script>
+  <script defer src="assets/app.js?v=5"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
   <header class="masthead">
     <a class="brand" href="#top">
-      <span data-copy="name">VOLLMOND</span>
+      <svg viewBox="5 8 39 33" width="48" height="41" fill="currentColor" aria-hidden="true">
+        <path d="M6 9h6l9 23 9-23h6L24 40h-6Z"/>
+        <path class="brand-stripe" d="M39 9h4L31 40h-4Z"/>
+      </svg>
       <small data-copy="tagline">Разработка и производство</small>
     </a>
     <button class="menu-button" aria-label="Открыть меню" aria-controls="navigation" aria-expanded="false" type="button"><span></span></button>
     <nav id="navigation" aria-label="Основное меню">
-      <a href="#portfolio">{Портфолио}</a>
-      <a href="#stats">[Статистика]</a>
-      <a href="#about">{Обо мне}</a>
-      <a href="#contacts">[Контакты]</a>
+      <a href="#portfolio">Портфолио</a>
+      <a href="#stats">Статистика</a>
+      <a href="#about">Обо мне</a>
+      <a href="#contacts">Контакты<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 3l11 10M4 13h9V4"/></svg></a>
     </nav>
   </header>
   <main>
@@ -59,22 +62,31 @@
         <div class="mist"></div>
         <canvas id="rain"></canvas>
         <div class="shade"></div>
-        <div class="reticle"></div>
       </div>
-      <div class="hero-bottom">
-        <div class="hero-copy">
-          <h1><span data-copy="headline">Разработчик</span><span data-copy="subtitle">КОНТУР и&nbsp;Ashes&nbsp;World</span></h1>
-          <a class="action" href="#portfolio" data-copy="cta">Открыть портфолио</a>
-        </div>
-        <div class="telemetry">
-          <a href="#stats" class="hero-stats">
-            <span class="slits" aria-hidden="true"></span>
-            <span id="headline-data">Активность / с 2023 года</span>
-          </a>
-          <button class="motion" type="button" aria-label="Остановить анимацию" title="Остановить анимацию">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="pause-icon" d="M5 3h3v14H5zM12 3h3v14h-3z"/><path class="play-icon" d="M5 2l12 8L5 18Z"/></svg>
-          </button>
-        </div>
+      <div class="hero-copy">
+        <p class="profession" data-copy="headline">Разработчик</p>
+        <h1 data-copy="name">VOLLMOND</h1>
+        <p class="specialty" data-copy="subtitle">КОНТУР и&nbsp;Ashes&nbsp;World</p>
+        <a class="action" href="#portfolio">
+          <span class="action-arrow" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M13 2v21M4 14l9 9 9-9"/></svg>
+          </span>
+          <span data-copy="cta">Открыть портфолио</span>
+        </a>
+      </div>
+      <div class="hero-foot">
+        <a href="#stats" class="hero-stats">
+          <span class="pulse-chart" aria-hidden="true"></span>
+          <span id="headline-data">Статистика</span>
+        </a>
+        <button class="motion" type="button" aria-label="Остановить анимацию" title="Остановить анимацию">
+          <span>Анимация</span>
+          <svg width="44" height="44" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
+            <circle cx="22" cy="22" r="21" fill="none" stroke="currentColor"/>
+            <path class="pause-icon" d="M17 15h3v14h-3zM24 15h3v14h-3z"/>
+            <path class="play-icon" d="M18 14l12 8-12 8Z"/>
+          </svg>
+        </button>
       </div>
     </section>
     <section class="portfolio" id="portfolio" aria-labelledby="work-heading">

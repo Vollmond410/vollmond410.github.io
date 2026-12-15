@@ -377,15 +377,36 @@
     $('#file-bars').replaceChildren(...rows);
   }
 
+  function heroActivity(days, total, firstYear) {
+    const heading = $('#headline-data');
+    heading.replaceChildren(commits(total), ' ', make('small', '', 'с ' + firstYear + ' года'));
+
+    // Каждый столбец — семь дней, последний заканчивается датой снимка.
+    const weeks = [];
+    for (let end = days.length; end > 0 && weeks.length < 20; end -= 7) {
+      weeks.unshift(countAll(days.slice(Math.max(0, end - 7), end)));
+    }
+    const peak = Math.max(1, ...weeks);
+    const chart = $('.pulse-chart');
+    chart.replaceChildren(...weeks.map(n => {
+      const bar = make('i');
+      bar.style.setProperty('--amount', (100 * n / peak) + '%');
+      bar.style.setProperty('--intensity', .45 + .55 * n / peak);
+      return bar;
+    }));
+    const unit = {one:'неделю', few:'недели', many:'недель'}[plural.select(weeks.length)];
+    $('.hero-stats').title = 'Активность за ' + weeks.length + ' ' + unit + ' · Вся статистика';
+  }
+
   function statistics(data) {
     if (!data || !data.years?.length) {
       $('.no-data').hidden = false;
       return;
     }
     const {years, languages, files} = data;
-    const days = years.flatMap(entry => entry.days);
+    const days = [...years].sort((a,b) => a.year - b.year).flatMap(entry => entry.days);
     const total = countAll(days);
-    $('#headline-data').textContent = commits(total) + ' с ' + Math.min(...years.map(y => y.year)) + ' года';
+    heroActivity(days, total, Math.min(...years.map(y => y.year)));
     $('#total').textContent = number(total);
     $('#active-days').textContent = number(days.filter(Boolean).length);
     $('#files').textContent = number(sum(languages, 'count'));
