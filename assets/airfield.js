@@ -69,12 +69,24 @@
     }
     const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:true});
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(51,1,.04,45);
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.toneMapping=T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.18;
     scene.background=new T.Color(0x243039);
-    scene.fog=new T.Fog(0x33404a,4.7,25);
+    scene.fog=new T.Fog(0x263039,4.7,23);
     const hangar=window.makeHangar(T),person=window.makeMechanic(T);
-    scene.add(hangar,person.root,new T.HemisphereLight(0xd0e2ff,0xa39582,1.52));
-    const key=new T.DirectionalLight(0xffdfb5,2.1),rim=new T.DirectionalLight(0xb9e8ff,1.25);
-    key.position.set(-4,7,5);rim.position.set(1,3,-4);scene.add(key,rim);
+    scene.add(hangar,person.root,new T.HemisphereLight(0xc0d7eb,0xb6a18b,.92));
+    const key=new T.DirectionalLight(0xffdbac,2.8),rim=new T.DirectionalLight(0xa6d7f4,2.6);
+    key.position.set(-5,7,3);rim.position.set(2,2,-5);scene.add(key,rim);
+    // Подвижная тень механика в зоне разметки. Для дальних объектов тени запечены.
+    key.castShadow=true;
+    key.shadow.mapSize.set(1024,1024);
+    Object.assign(key.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:3,far:14});
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.bias=-.00015;key.shadow.normalBias=.003;
+    const screenLight=new T.PointLight(0x98dfed,.073,.58);
+    screenLight.position.set(0,1.31,.31);scene.add(screenLight);
     const contact=document.createElement('canvas');contact.width=contact.height=128;
     const gc=contact.getContext('2d'),shadow=gc.createRadialGradient(64,64,5,64,64,64);
     shadow.addColorStop(0,'#000d');shadow.addColorStop(.54,'#0007');shadow.addColorStop(1,'#0000');
@@ -231,7 +243,7 @@
         }
       });
       for(const item of resources)item.dispose();
-      renderer.dispose();renderer.forceContextLoss();
+      key.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
     };
   };
 })();

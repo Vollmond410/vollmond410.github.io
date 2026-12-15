@@ -12,6 +12,10 @@
     const context=canvas.getContext('webgl2',{alpha:true,antialias:true})||canvas.getContext('webgl',{alpha:true,antialias:true});
     if(!context)return null;
     const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.toneMapping=T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.09;
     const scene=new T.Scene(),camera=new T.OrthographicCamera(-120,120,90,-90,1,1600);
     const ray=new T.Raycaster(),pointer=new T.Vector2(),parts={},loader=new T.TextureLoader();
     const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -40,9 +44,12 @@
       geo.setAttribute('normal',new T.BufferAttribute(decode(Int8Array,normals),3,true));
       geo.setAttribute('uv',new T.BufferAttribute(Float32Array.from(decode(Int16Array,uv),n=>n/8192),2));
       geo.setIndex(new T.BufferAttribute(decode(Uint16Array,index),1));
-      const mat=new T.MeshStandardMaterial({map:maps[0],roughnessMap:maps[1],aoMap:maps[1],aoMapIntensity:.5,normalMap:maps[2],normalScale:new T.Vector2(1.1,1.1),side:T.DoubleSide});
+      const mat=new T.MeshStandardMaterial({map:maps[0],roughnessMap:maps[1],aoMap:maps[1],aoMapIntensity:.76,
+        metalness:name.startsWith('snippel') ? .33:.08,roughness:.89,
+        normalMap:maps[2],normalScale:new T.Vector2(.97,.97),side:T.DoubleSide});
       const mesh=new T.Mesh(geo,mat);
       mesh.name=name;
+      mesh.castShadow=mesh.receiveShadow=name!=='nameoncas';
       if(origins[name]){
         mesh.position.set(...origins[name]);
         geo.translate(-mesh.position.x,-mesh.position.y,-mesh.position.z);
@@ -87,19 +94,39 @@
     deck.add(title);
     function write(name){
       ink.clearRect(0,0,768,160);
-      ink.fillStyle='#192342';ink.textAlign='center';ink.textBaseline='middle';
+      ink.save();
+      ink.fillStyle='#35271550';ink.fillRect(25,118,718,2);
+      ink.fillStyle='#17213a';ink.textAlign='center';ink.textBaseline='middle';
       ink.font='italic bold 69px Georgia, serif';
-      ink.fillText(name,384,84,710);texture.needsUpdate=true;
+      ink.translate(384,80);ink.rotate(-.021);ink.fillText(name,0,0,690);
+      ink.restore();texture.needsUpdate=true;
     }
-    scene.add(new T.HemisphereLight(0xfff7e9,0xc0cbdf,1.72));
-    const keyLight=new T.DirectionalLight(0xffe6ce,2.1),fill=new T.DirectionalLight(0xc9dfff,1.05);
-    keyLight.position.set(-4,7,5);fill.position.set(6,4,-3);scene.add(keyLight,fill);
+    // Световой короб в отражениях корпуса и металлических деталей.
+    const studio=document.createElement('canvas'); studio.width=512;studio.height=256;
+    const softbox=studio.getContext('2d');
+    softbox.fillStyle='#202229';softbox.fillRect(0,0,512,256);
+    softbox.fillStyle='#fff5dc';softbox.fillRect(46,45,138,39);
+    softbox.fillStyle='#c8e3ff';softbox.fillRect(258,80,62,7);softbox.fillRect(366,46,28,92);
+    scene.environment=new T.CanvasTexture(studio);
+    scene.environment.mapping=T.EquirectangularReflectionMapping;
+    scene.environment.colorSpace=T.SRGBColorSpace;
+    scene.add(new T.HemisphereLight(0xfff7e9,0xc0cbdf,1.08));
+    const keyLight=new T.DirectionalLight(0xffe9cf,2.6),fill=new T.DirectionalLight(0xc7dffa,1.24);
+    keyLight.position.set(-270,385,146);keyLight.target.position.set(-45,-8,14);
+    fill.position.set(4,2,-5);scene.add(keyLight,keyLight.target,fill);
+    keyLight.castShadow=true;keyLight.shadow.mapSize.set(1024,1024);
+    Object.assign(keyLight.shadow.camera,{left:-145,right:145,top:145,bottom:-145,near:180,far:670});
+    keyLight.shadow.camera.updateProjectionMatrix();
+    keyLight.shadow.bias=-.00015;keyLight.shadow.normalBias=.22;
+    const table=new T.Mesh(new T.PlaneGeometry(760,640),new T.ShadowMaterial({opacity:.4,depthWrite:false}));
+    table.rotation.x=-Math.PI/2;table.position.set(-45,-23.5,14);table.receiveShadow=true;
+    scene.add(table);
     const shadow=document.createElement('canvas');shadow.width=shadow.height=128;
     const sc=shadow.getContext('2d'),g=sc.createRadialGradient(64,64,5,64,64,64);
     g.addColorStop(0,'#000e');g.addColorStop(.68,'#000a');g.addColorStop(1,'#0000');
     sc.fillStyle=g;sc.fillRect(0,0,128,128);
     const shade=new T.Mesh(new T.PlaneGeometry(300,192),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadow),transparent:true,depthWrite:false}));
-    shade.rotation.x=-Math.PI/2;shade.position.set(-44,-27,22);scene.add(shade);
+    shade.rotation.x=-Math.PI/2;shade.position.set(-45,-23.45,14);scene.add(shade);
     let yaw=0,tilt=0,aspect=1,hold=null,hover='',flash='',until=0;
     let state,door=0,lift=0,hinge,travel;
     function center(){yaw=-7;tilt=62;drawSoon();}
@@ -208,6 +235,7 @@
       scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();});
       marks.forEach(mark=>mark.material.map.dispose());
       for(const tex of [...maps,texture,shade.material.map])tex.dispose();
+      keyLight.shadow.dispose();scene.environment.dispose();
       renderer.dispose();renderer.forceContextLoss();
     }};
   };

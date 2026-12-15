@@ -12,6 +12,9 @@
   color: #0a0a0a;
   background: #e48694;
 }
-.work-demo .wd-board.wd-restore svg {
+.work-demo .wd-board.wd-restore canvas {
+  display: block;
+  width: 100%;
+  height: auto;
   aspect-ratio: 512 / 300;
 }

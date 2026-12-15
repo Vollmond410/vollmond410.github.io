@@ -9,7 +9,7 @@
     const V = (x,y,z) => new T.Vector3(x,y,z);
     let seed = 1203;
     const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
-    const steel=0x4a5357, dark=0x222a30, edge=0x788589, yellow=0xc38d3b;
+    const steel=0x4a5357, dark=0x222a30, edge=0x788589, yellow=0xa7834d;
     const rubber=0x1b2024, red=0x903b28, faded=0x95816b;
     const lamp=0xffdb92, sky=0xacd3e2;
 
@@ -28,11 +28,11 @@
     }
     function batch() {
       const geometries={
-        box:new T.BoxGeometry(), tube:new T.CylinderGeometry(.5,.5,1,12),
+        box:new T.BoxGeometry(), tube:new T.CylinderGeometry(.5,.5,1,20),
         glow:new T.BoxGeometry(), ball:new T.SphereGeometry(.5,16,10),
         cone:new T.CylinderGeometry(.13,.5,1,12)
       };
-      const metal = new T.MeshLambertMaterial();
+      const metal = new T.MeshStandardMaterial({roughness:.7,metalness:.18});
       const bright = new T.MeshBasicMaterial();
       for(const [type,items] of Object.entries(groups)) {
         const mesh=new T.InstancedMesh(geometries[type], type==='glow'?bright:metal, items.length);
@@ -64,15 +64,30 @@
         ctx.fillRect(random()*w,random()*h,.6+random()*3,.5+random()*(j%20?2:24));
       }
     }
+    // Вкрапления в бетоне, ржавчина у стыков. Рельеф использует ту же карту.
+    function patina(ctx){
+      const {width:w,height:h}=ctx.canvas;
+      const image=ctx.getImageData(0,0,w,h), pixels=image.data;
+      let state=139;
+      for(let i=0;i<pixels.length;i+=4){
+        state=(Math.imul(state,1664525)+1013904223)>>>0;
+        const delta=((state>>>24)-128)*.145;
+        pixels[i]+=delta;pixels[i+1]+=delta;pixels[i+2]+=delta;
+      }
+      ctx.putImageData(image,0,0);
+    }
     const surfaces = new Map();
     function plane(w,h,x,y,z,ry,ctx,rx=0) {
       if (!surfaces.has(ctx)) {
+        patina(ctx);
         const map=new T.CanvasTexture(ctx.canvas);
         map.colorSpace=T.SRGBColorSpace;
         map.anisotropy=4;
-        surfaces.set(ctx,new T.MeshLambertMaterial({map}));
+        surfaces.set(ctx,new T.MeshStandardMaterial({map,roughness:rx ? .69:.79,
+          bumpMap:map,bumpScale:rx ? .007:.014}));
       }
       const panel=new T.Mesh(new T.PlaneGeometry(w,h),surfaces.get(ctx));
+      panel.receiveShadow=!!rx;
       panel.position.set(x,y,z); panel.rotation.set(rx,ry,0);
       root.add(panel);
     }
@@ -248,7 +263,7 @@
     for(let i=0;i<9;i++)beam([4.04+i*.1,1,8.52],[4.12+i*.1,1,8.52],1.42,rubber);
 
     // Дальний угол лётной мастерской. У самолёта неподвижный винт.
-    const x=-7.7, paintwork=0xb17b34;
+    const x=-7.7, paintwork=0x8e795b;
     part('ball',x,1.34,-5.51,1.52,1.51,3.51,paintwork);
     beam([x,1.39,-5.83],[x,1.66,-9.6],1.44,paintwork,'cone');
     part('ball',x,1.97,-5.52,1.29,1.45,2.12,0x26373e);
@@ -282,6 +297,61 @@
       shadow(8.11,z,1.09,.93);
       beam([8.11,.02,z],[8.11,1.16,z],.74,i===0?red:steel);
       for(const y of [.09,.45,.87,1.14])beam([8.11,y,z],[8.11,y+.05,z],.78,dark);
+    }
+    // Передвижной инструментальный шкаф и шланг лежат за пределами прохода.
+    const tx=-2.56,tz=-2.9;
+    shadow(tx,tz,1.35,.67);
+    for(const k of [-1,1]) for(const j of [-1,1]){
+      const px=tx+.399*k,pz=tz+.21*j;
+      shadow(px,pz,.21,.15);
+      beam([px-.032,.065,pz],[px+.032,.065,pz],.13,rubber);
+      box(px,.114,pz,.085,.081,.068,edge);
+    }
+    box(tx,.493,tz,.984,.69,.556,0x652e25);
+    box(tx,.854,tz,1.01,.04,.58,steel);
+    box(tx,.879,tz,.95,.014,.54,rubber);
+    for(let i=0;i<6;i++) {
+      const z=tz+(i===4?.36:.29), y=.228+i*.108;
+      box(tx,y,z-.084,.905,.1,.2,dark);
+      box(tx,y,z+.015,.9,.09,.024,0x8c4031);
+      box(tx,y+.022,z+.034,.74,.018,.018,edge);
+      box(tx-.4,y-.019,z+.028,.056,.019,.003,0xb6ac98);
+    }
+    for(let i=0;i<7;i++){
+      const u=tx-.296+i*.045;
+      beam([u,.89,tz+.08],[u,.93+i*.003,tz+.08],.037,edge);
+      beam([u,.93+i*.003,tz+.08],[u,.932+i*.003,tz+.08],.026,dark);
+    }
+    for(const k of [-1,1]) {
+      beam([tx+.47,.79,tz+.2*k],[tx+.594,.79,tz+.2*k],.028,edge);
+    }
+    beam([tx+.594,.79,tz-.2],[tx+.594,.79,tz+.2],.033,rubber);
+    const hose=[[-2.08,.305,-2.87],[-1.88,.037,-2.59],[-1.96,.018,-2.03],
+      [-2.49,.018,-1.89],[-2.74,.018,-2.13],[-2.41,.018,-2.29],[-1.94,.054,-2.19],
+      [-1.22,.018,-2.45],[-1.11,.018,-3.15],[-1.87,.018,-4.21],[-2.66,.018,-5.43]];
+    const path=new T.CatmullRomCurve3(hose.map(p=>V(...p)));
+    const pipe=new T.Mesh(new T.TubeGeometry(path,100,.017,8,false),
+      new T.MeshStandardMaterial({color:0x1d1b19,roughness:.55}));
+    root.add(pipe);
+    for(const p of path.getPoints(180))shadow(p.x,p.z,.06,.06);
+    // Внешний свет из высоких секций остекления на полу у ворот.
+    floor.save();floor.translate(820,455);floor.rotate(.37);
+    for(let i=0;i<5;i++){
+      const grad=floor.createLinearGradient(-480,0,280,0);
+      grad.addColorStop(0,'#a6daef51');grad.addColorStop(1,'#a6daef00');
+      floor.fillStyle=grad;
+      floor.fillRect(-480,i*58,760,49);
+    }
+    floor.restore();
+    for(let i=0;i<90;i++) {
+      let x=Math.floor(random()*10)*160,y=random()*1760;
+      floor.strokeStyle='#171d2278';floor.lineWidth=.5+random();floor.beginPath();floor.moveTo(x,y);
+      const dx=random()*6-3;
+      for(let k=0;k<19;k++){
+        x+=dx+random()*5-2.5;y+=random()*8-4;
+        floor.lineTo(x,y);
+      }
+      floor.stroke();
     }
     weather(floor,46000);
     plane(20,22,0,0,0,0,floor,-pi/2);

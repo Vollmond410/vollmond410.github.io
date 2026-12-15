@@ -1,8 +1,8 @@
 (() => {
   'use strict';
   const w = 1024, h = 600;
-  const iron = 0x38363c, tin = 0x939193, rust = 0x834540, red = 0xc75861;
-  const dark = 0x19191e, ivory = 0xe9ddd0, glass = 0x6f858e;
+  const iron = 0x353c3e, tin = 0x838981, rust = 0x754127, red = 0xab4830;
+  const dark = 0x101419, ivory = 0xd7d0ac, glass = 0x648691;
 
   // Геометрия в условных единицах. Каждая плоскость задаётся тремя углами.
   function garage() {
@@ -38,7 +38,7 @@
     }
 
     // Плита, затёртые линии разметки, въезд.
-    box(-143,-100,-5,286,205,5,0x575659);
+    box(-143,-100,-5,286,205,5,0x65655e);
     for(let i=-120;i<=120;i+=40) box(i,-99,0,.7,203,.1,iron);
     for(let y=-80;y<100;y+=40) box(-142,y,0,284,.7,.1,iron);
     for(let i=0;i<630;i++){
@@ -76,7 +76,7 @@
         const y=n*70-64;
         box(x-3.1,y,49,6.2,58,22,dark);
         for(let i=0;i<6;i++) for(let j=0;j<2;j++)
-          box(x-3.3,y+2+i*9.3,51+j*10,6.6,8.2,8,i===n+2 && !j?iron:i%3===0?glass:0xb6b8b8);
+          box(x-3.3,y+2+i*9.3,51+j*10,6.6,8.2,8,i===n+2 && !j?iron:i%3===0?glass:0x8fa6ab);
       }
       for(const y of [-58,-26,6,38]){
         box(x-3,y,10,6,25,3,iron);
@@ -157,6 +157,24 @@
     box(-130,-52,29,25,52,3,rust);
     for(let i=0;i<10;i++) box(-131,-49+i*4.8,3,2,3,23,0x5c595a);
 
+    // Сливная решётка, ограничительные столбики и кочки у швов плиты.
+    box(-43,86,.23,86,8,.35,dark);
+    for(let i=-42;i<43;i+=2) box(i,86,.59,1,8,.3,0x66655e);
+    for(const x of [-55,55]){
+      box(x-4,76,.4,8,7,1,iron);
+      drum(x,79,1.4,2.4,16,0xbd913d);
+      for(const z of [6,12])drum(x,79,z,2.45,3,dark);
+      drum(x,79,17.4,2,.4,0xe3b865);
+    }
+    for(let j=0;j<90;j++){
+      const side=random()>.5?1:-1;
+      const x=(100+random()*38)*side, y=(random()-.5)*190;
+      for(let i=0;i<8;i++){
+        const a=x+5*random(), b=y+4*random();
+        face([a,b,.23],[a+.8,b+.55,.23],[a+random()*6-3,b+random()*3,1+random()*9],i%2?0x928057:0x5a5637);
+      }
+    }
+
     // Съёмная кровля, заплаты, вытяжная шахта.
     list=roof;
     box(-102,-78,83,204,156,4,iron);
@@ -164,14 +182,14 @@
       const x=-100+i*25;
       for(let j=0;j<3;j++){
         const y=-78+j*52;
-        const c=[0x8c8787,0x79767a,0x9a918e,0x716c6b][Math.floor(random()*4)];
+        const c=[0x7d8079,0x727975,0x858882,0x747974][Math.floor(random()*4)];
         box(x,y,87,24.5,51.6,1,c);
-        for(let k=0;k<5;k++) box(x+5*k,y,88,1.2,51.6,1,0xb0a9a4);
+        for(let k=0;k<5;k++) box(x+5*k,y,88,1.2,51.6,1,0x929892);
         for(let k=0;k<6;k++) box(x+random()*23,y+random()*39,89,1+random()*1.5,2+random()*9,.1,k%2?rust:0x615756);
       }
     }
     for(let y=-72;y<=72;y+=48) box(-100,y,89.2,200,2,2,iron);
-    box(-91,2,89.2,33,39,2,0x7d4942);
+    box(-91,2,89.2,33,39,2,0x7f523e);
     for(let j=0;j<4;j++) box(-90+j*8,2,91.2,2,39,1,rust);
     box(31,-53,90,42,39,3,iron);
     box(34,-50,93,36,33,15,0x646469);
@@ -182,6 +200,17 @@
       box(52+j,-33-r,111,1,r*2,.8,tin);
     }
     for(let i=0;i<7;i++) box(36+i*4.5,-17,96,3,.5,9,dark);
+    // Карниз, вытяжная труба и крепёж по стыкам листов.
+    for(const y of [-78,77]){
+      box(-102,y,86,204,2,4,iron);
+      box(-102,y,90,204,2,.6,tin);
+    }
+    for(const y of [-69,-23,25,71])for(let x=-100;x<101;x+=5)
+      box(x,y,89.1,1.2,1.1,.55,iron);
+    box(-73,-59,89.3,17,17,2,iron);
+    drum(-64,-50,91,5,36,tin);
+    for(const z of [93,119,124])drum(-64,-50,z,5.6,2,iron);
+    drum(-64,-50,127,4.4,.15,dark);
     return [faces,roof];
   }
   // Параллельная проекция с буфером глубины. Высота в карте теней
@@ -231,14 +260,31 @@
     const colors = new Uint32Array(w*h);
     const shadowProject = (x,y,z) => [512+2*(x+.47*z),340+2*(y-.52*z),z];
     const buffer = ctx.createImageData(w,h), pixels=buffer.data;
+    // Бесшовное поле шероховатости. Фактура привязана к поверхности модели.
+    const texture = new Float32Array(512*512);
+    const noise = new Float32Array(512*512);
+    let seed=5;
+    for(let i=0;i<noise.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      noise[i]=seed/4294967296-.5;
+    }
+    for(let step=2;step<=128;step*=2){
+      for(let j=0;j<512;j++)for(let i=0;i<512;i++){
+        const u=i%step/step, v=j%step/step;
+        const x=i-i%step, y=j-j%step, nx=(x+step)&511, ny=(y+step)&511;
+        const a=noise[x+y*512]*(1-u)+noise[nx+y*512]*u;
+        const b=noise[x+ny*512]*(1-u)+noise[nx+ny*512]*u;
+        texture[i+j*512]+=a*(1-v)+b*v;
+      }
+    }
     const background = new Uint8ClampedArray(pixels.length);
     for(let j=0;j<h;j++) for(let i=0;i<w;i++){
-      const k=(j*w+i)*4;
-      const grid = Math.min((i+2*j)%84,(i-2*j+1680)%84);
-      const value = 16+(grid<2?14:0)+Math.max(0,16-((i-510)**2+(j-300)**2)/12000);
-      background[k]=value;
-      background[k+1]=value;
-      background[k+2]=value+3;
+      const k=(j*w+i)*4, index=(i&511)+((j*2&511)<<9);
+      const value=12+Math.max(0,49-((i-510)**2+(j-300)**2)/5600)
+        +texture[index]*4+noise[index]*6;
+      background[k]=value*.88;
+      background[k+1]=value*.96;
+      background[k+2]=value;
       background[k+3]=255;
     }
 
@@ -262,19 +308,34 @@
       const det=1.92*.88+1.04*.48;
       for(let j=0;j<h;j++) for(let i=0;i<w;i++){
         const k=j*w+i;
-        if(depth[k]===-Infinity) continue;
+        if(depth[k]===-Infinity) {
+          // Контактная тень под поворотной плитой.
+          const near=(j-403)/1.04, side=(i-500)/2.18;
+          const dx=Math.abs(near*sin+side*cos)-143, dy=Math.abs(near*cos-side*sin)-104;
+          const opacity=.25+.75*Math.max(0,Math.min(1,Math.max(dx,dy)/30));
+          if(opacity<1)for(let l=0;l<3;l++)pixels[4*k+l]*=opacity;
+          continue;
+        }
         const color=colors[k], light=(color>>>24)*.01;
         const z=(depth[k]*1.04-.88*(j-393))/det;
         const near=(depth[k]*1.92+.48*(j-393))/det;
         const side=(i-512)/2.18;
         const x=near*sin+side*cos, y=near*cos-side*sin;
         const sx=Math.round(512+2*(x+.47*z)), sy=Math.round(340+2*(y-.52*z));
-        const shade=map[sy*w+sx]>z+1.5 ? .52 : 1;
-        const grain=((Math.imul(Math.floor(x*7+y*13+z*57),2654435761)>>>24)-128)/2600;
-        const brightness = light*shade+grain;
-        pixels[4*k] = 4+((color>>16)&255)*brightness;
-        pixels[4*k+1] = 4+((color>>8)&255)*brightness;
-        pixels[4*k+2] = 6+(color&255)*brightness;
+        const p=sy*w+sx, limit=z+1.7;
+        const shade=1-.12*((map[p]>limit)+(map[p+1]>limit)+(map[p+w]>limit)+(map[p+w+1]>limit));
+        const ao=1-.085*((depth[k-5]>depth[k]+6)+(depth[k+5]>depth[k]+6)+
+          (depth[k-5*w]>depth[k]+10)+(depth[k+5*w]>depth[k]+10));
+        const tex=(Math.floor(3*x+z*2)&511)+((Math.floor(3*y+z*2.7)&511)<<9);
+        const dirt=texture[tex], grain=noise[tex], base=color&0xffffff;
+        const windowPane=base===glass || base===0x8fa6ab;
+        const streak=windowPane ? .66+.33*Math.sin(.28*z+.06*y+a) : 1;
+        const corrosion=windowPane || z<6 || base===dark || base===0x0d0e0e ? 0 : Math.min(.72,Math.max(0,dirt+grain*.42-.54));
+        const brightness=light*shade*ao*streak*(1-corrosion)*(1+grain*.24-dirt*.2);
+        const lamp=39/(1+x*x*.002+(y-75)**2*.012+(z-65)**2*.016);
+        pixels[4*k]   = 3+((color>>16)&255)*brightness+corrosion*110*shade+lamp;
+        pixels[4*k+1] = 5+((color>>8)&255)*brightness+corrosion*58*shade+lamp*.76;
+        pixels[4*k+2] = 8+(color&255)*brightness+corrosion*23*shade+lamp*.52;
       }
       ctx.putImageData(buffer,0,0);
     };

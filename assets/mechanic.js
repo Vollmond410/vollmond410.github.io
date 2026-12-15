@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  // All lengths are metres. One coloured mesh per moving part, plus light surfaces.
+  // All lengths are metres. Batch each material by moving part. Keep the surface normals across triangle joins.
   window.makeMechanic = function (T) {
     const group = (parent, name, xyz) => {
       const obj = new T.Group();
@@ -16,33 +16,72 @@
     head.scale.y=.886;
     const hand = group(torso, 'Working hand', [-.167,1.28,.222]);
 
-    const fabric = new T.MeshStandardMaterial({vertexColors:true, roughness:.86, flatShading:true});
-    const glow = new T.MeshBasicMaterial({vertexColors:true});
+    // Выцветший брезент. Продольное и поперечное плетение разбито пятнами потёртости.
+    const weave=new Uint8Array(256*256*4);
+    let seed=412;
+    for(let i=0;i<256*256;i++) {
+      const u=i%256, v=i>>8;
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const grain=seed/4294967296;
+      const tone=211+grain*35+8*Math.sin((u+v)*Math.PI/2)
+        +8*Math.sin(v*Math.PI/32)*Math.cos(u*Math.PI/64)+4*Math.cos(v*Math.PI/8);
+      const value=Math.min(tone,255);
+      weave.set([value,value,value,255],i*4);
+    }
+    const cloth=new T.DataTexture(weave,256,256);
+    cloth.wrapS=cloth.wrapT=T.RepeatWrapping;
+    cloth.generateMipmaps=true;
+    cloth.magFilter=T.LinearFilter;cloth.minFilter=T.LinearMipmapLinearFilter;cloth.needsUpdate=true;
+    const finishes=[
+      new T.MeshStandardMaterial({vertexColors:true,roughness:.88,map:cloth,bumpMap:cloth,bumpScale:.001}),
+      new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),
+      new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.67}),
+      new T.MeshStandardMaterial({vertexColors:true,roughness:.18,metalness:.36}),
+      new T.MeshStandardMaterial({vertexColors:true,roughness:.66})
+    ];
     const buckets = new Map(), colours = new Map();
     const vec = p => new T.Vector3(...p);
-    function geometry(part, light) {
-      if (!buckets.has(part)) buckets.set(part, [null,null]);
-      const list = buckets.get(part), i = light ? 1 : 0;
-      return list[i] || (list[i] = {positions:[], colours:[]});
+    function geometry(part, finish) {
+      if (!buckets.has(part)) buckets.set(part, []);
+      const list=buckets.get(part);
+      return list[finish] || (list[finish]={positions:[],normals:[],colours:[],indices:[]});
     }
     function add(part, shape, colour, centre, rot, light=false) {
       if (!colours.has(colour)) colours.set(colour, new T.Color(colour));
-      const c = colours.get(colour), b = geometry(part,light);
+      const finish=light?1:colour===steel||colour===brass?2:colour===lens?3:colour===skin||colour===tan?4:0;
+      const c=colours.get(colour), b=geometry(part,finish);
+      if (!shape.attributes.normal) shape.computeVertexNormals();
       if (Array.isArray(rot)) shape.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(...rot)));
       else if (rot) shape.applyQuaternion(rot);
       shape.translate(...centre);
-      const verts = shape.attributes.position, indices = shape.index;
-      const count = indices ? indices.count : verts.count;
-      for (let i=0;i<count;i++) {
-        const k = indices ? indices.getX(i) : i;
-        b.positions.push(verts.getX(k),verts.getY(k),verts.getZ(k));
-        b.colours.push(c.r,c.g,c.b);
+      const {position,normal,wear}=shape.attributes, offset=b.positions.length/3;
+      for(let i=0;i<position.count;i++){
+        b.positions.push(position.getX(i),position.getY(i),position.getZ(i));
+        b.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i));
+        const f=wear?wear.getX(i):1;
+        b.colours.push(c.r*f,c.g*f,c.b*f);
       }
+      for(const i of shape.index.array)b.indices.push(offset+i);
       shape.dispose();
     }
-    const box = (g,c,p,size,r,light)=>add(g,new T.BoxGeometry(...size),c,p,r,light);
-    const oval = (g,c,p,r,rot) => add(g,new T.SphereGeometry(1,10,7).scale(...r),c,p,rot);
-    function bar(g,c,start,end,a,b=a,facets=10) {
+    // Фаски на ремнях, накладках и карманах. Отдельная нормаль на каждой кромке.
+    function box(g,c,p,size,r,light) {
+      const radius=Math.min(.016,.36*Math.min(...size)), segments=radius<.002?1:4;
+      const shape=new T.BoxGeometry(...size,segments,segments,segments);
+      if(segments>1) {
+        const {position,normal}=shape.attributes, v=new T.Vector3(), core=new T.Vector3();
+        const hi=vec(size).multiplyScalar(.5).addScalar(-radius), lo=hi.clone().negate();
+        for(let i=0;i<position.count;i++){
+          v.fromBufferAttribute(position,i);
+          core.copy(v).clamp(lo,hi);v.sub(core).normalize();
+          normal.setXYZ(i,v.x,v.y,v.z);
+          core.addScaledVector(v,radius);position.setXYZ(i,core.x,core.y,core.z);
+        }
+      }
+      add(g,shape,c,p,r,light);
+    }
+    const oval=(g,c,p,r,rot)=>add(g,new T.SphereGeometry(1,20,13).scale(...r),c,p,rot);
+    function bar(g,c,start,end,a,b=a,facets=16) {
       const v = vec(start), w = vec(end), axis = w.clone().sub(v);
       const shape = new T.CylinderGeometry(b,a,axis.length(),facets);
       const rotation = new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize());
@@ -50,25 +89,51 @@
     }
     // A series of elliptical cross-sections [height, half-width, depth, offset x, offset z].
     function loft(g,c,sections,n=14) {
-      const points=[], indices=[];
-      sections.forEach(([y,w,d,x=0,z=0],r)=>{
+      n*=2;
+      const points=[],indices=[],wear=[], folded=c===cargo||c===olive;
+      function ring(y,w,d,x,z) {
+        const r=points.length/(3*n);
         for(let i=0;i<n;i++) {
-          const theta = (i+.5)*Math.PI*2/n;
-          points.push(x+w*Math.sin(theta),y,z+d*Math.cos(theta));
+          const theta=(i+.5)*Math.PI*2/n;
+          // Мягкие складки расходятся от пояса, колен и подвёрнутых рукавов.
+          const wave=theta+x*9+.5*Math.sin(5*y);
+          const tension=c===cargo ? .43+.57*Math.cos(11*y+.35)**4 : .45+.55*Math.cos(9*y)**4;
+          const ridge=folded?tension*(.64*Math.sin(79*y+3.4*Math.cos(2*wave)+Math.sin(4*theta+17*y))+
+            .36*Math.cos(136*y+Math.sin(4*theta-8*y)+2*Math.cos(wave))):0;
+          const crease=folded ? .0034*ridge+.0024*Math.cos(theta*8+y*11+Math.sin(wave*3)):0;
+          points.push(x+(w+crease)*Math.sin(theta),y,z+(d+crease)*Math.cos(theta));
+          wear.push(folded ? .97+.11*ridge:1);
           const a=r*n+i, b=r*n+(i+1)%n;
           if(r) indices.push(a-n,b-n,b,b,a,a-n);
         }
+      }
+      sections.forEach(([y,w,d,x=0,z=0],r)=>{
+        if(r&&folded){
+          const [h,a,b,u=0,v=0]=sections[r-1], steps=Math.ceil((y-h)/.011);
+          for(let j=1;j<steps;j++){
+            const t=j/steps;
+            ring(h+t*(y-h),a+t*(w-a),b+t*(d-b),u+t*(x-u),v+t*(z-v));
+          }
+        }
+        ring(y,w,d,x,z);
       });
-      const top=(sections.length-1)*n;
-      for (let i=1;i<n-1;i++) indices.push(0,i+1,i,top,top+i,top+i+1);
+      // Duplicate cap vertices to keep their normals independent from the side wall.
+      const last=points.length/3-n;
+      for(const start of [0,last]){
+        const base=points.length/3;
+        points.push(...points.slice(start*3,(start+n)*3));
+        wear.push(...wear.slice(start,start+n));
+        for(let i=1;i<n-1;i++)indices.push(base,base+i+(start?0:1),base+i+(start?1:0));
+      }
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+      geo.setAttribute('wear',new T.Float32BufferAttribute(wear,1));
       geo.setIndex(indices);
       add(g,geo,c,[0,0,0]);
     }
 
-    const soot=0x14191c, rubber=0x25292a, steel=0x949e9d, brass=0xcb9b55, amber=0xe38e38;
-    const leather=0x604839, cuff=0x373f3d, canvas=0x505751, cargo=0x313d44, olive=0x68776b;
+    const soot=0x14191c, rubber=0x25292a, steel=0x949e9d, brass=0xb89569, amber=0xb27b43, lens=0x284451;
+    const leather=0x604839, cuff=0x373f3d, canvas=0x505751, cargo=0x313d44, olive=0x646e64;
     const skin=0xbf8766, tan=0xa57356, glove=0x443832, seam=0x817666;
 
     // Weight rests on the back leg. Toes point outwards on independent axes.
@@ -191,9 +256,9 @@
     for(const s of [-1,1]) {
       const rot=[-.09,s*.31,0];
       box(head,soot,[s*.05,.132,.096],[.098,.057,.032],rot);
-      box(head,0x43545b,[s*.05,.132,.106],[.083,.042,.021],rot);
-      box(head,0x93afbb,[s*.049,.144,.118],[.068,.004,.003],rot);
-      box(head,0xb4dae7,[s*.022,.136,.128],[.006,.019,.002],[-.06,s*.31,-.42]);
+      box(head,lens,[s*.05,.132,.104],[.085,.044,.024],rot);
+      oval(head,lens,[s*.052,.132,.115],[.039,.02,.005],rot);
+      bar(head,steel,[s*.09,.132,.08],[s*.1,.132,.08],.0035);
     }
     loft(head,rubber,[
       [.006,.041,.045,0,.067],[.023,.074,.061,0,.075],[.066,.084,.063,0,.083],
@@ -204,6 +269,10 @@
       bar(head,cuff,a,b,.035,.035);
       bar(head,amber,b,c,.034,.033);
       bar(head,soot,c,[s*.1,.054,.148],.029,.029);
+      for(let j=-3;j<=3;j++){
+        const w=Math.sqrt(.026**2-(.006*j)**2)*.68;
+        bar(head,canvas,[s*(.101-w),.054+.006*j,.149+w],[s*(.101+w),.054+.006*j,.149-w],.00145,.00145,6);
+      }
     }
     bar(head,canvas,[0,.062,.133],[0,.062,.151],.031,.029);
     for(let i=-1;i<=1;i++) box(head,soot,[0,.062+.012*i,.151],[.036,.005,.004]);
@@ -214,16 +283,22 @@
       const wrist=s>0?[.168,1.139,.278]:hand.position.toArray();
       const p=t=>vec(sh).lerp(vec(elbow),t).toArray();
       oval(torso,olive,sh,[.091,.077,.089]);
-      bar(torso,olive,sh,p(.47),.091,.077,12);
-      bar(torso,cuff,p(.44),p(.5),.081,.08,12);
-      bar(torso,skin,p(.46),elbow,.067,.054);
+      const sleeve=group(torso,'Rolled sleeve',sh);
+      sleeve.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),vec(elbow).sub(vec(sh)).normalize());
+      loft(sleeve,olive,[[0,.087,.089],[.053,.091,.088],[.123,.082,.084],[.148,.088,.085],
+        [.164,.079,.078],[.19,.084,.085],[.204,.075,.077],[.223,.079,.079]]);
+      bar(torso,cuff,p(.64),p(.73),.084,.081,24);
+      bar(torso,olive,p(.66),p(.715),.085,.084,24);
+      bar(torso,skin,p(.69),elbow,.064,.054);
       oval(torso,tan,elbow,[.057,.059,.058]);
       const f=t=>vec(elbow).lerp(vec(wrist),t).toArray();
       bar(torso,skin,elbow,f(.35),.052,.059);
+      oval(torso,skin,f(.31),[.055,.052,.054]);
       bar(torso,skin,f(.35),f(.88),.059,.04);
       bar(torso,glove,f(.81),wrist,.05,.044);
       oval(torso,glove,wrist,[.04,.04,.04]);
       bar(torso,soot,f(.85),f(.905),.052,.05);
+      bar(torso,leather,f(.86),f(.879),.053,.052);
       box(torso,canvas,[s*.312,1.373,.036],[.018,.076,.087],[0,0,.21*s]);
       box(torso,amber,[s*.322,1.38,.036],[.004,.013,.068],[0,0,.21*s]);
     }
@@ -277,9 +352,13 @@
       batches.forEach((batch,i)=>{
         if(!batch) return;
         const target=geometry(parent,i), v=new T.Vector3();
+        const offset=target.positions.length/3;
+        for(const k of batch.indices)target.indices.push(k+offset);
         for(let n=0;n<batch.positions.length;n+=3) {
           v.fromArray(batch.positions,n).applyMatrix4(part.matrix);
           target.positions.push(v.x,v.y,v.z);
+          v.fromArray(batch.normals,n).transformDirection(part.matrix);
+          target.normals.push(v.x,v.y,v.z);
           target.colours.push(batch.colours[n],batch.colours[n+1],batch.colours[n+2]);
         }
       });
@@ -291,9 +370,18 @@
         const geo=new T.BufferGeometry();
         geo.setAttribute('position',new T.Float32BufferAttribute(batch.positions,3));
         geo.setAttribute('color',new T.Float32BufferAttribute(batch.colours,3));
-        geo.computeVertexNormals();
-        const mesh=new T.Mesh(geo,i?glow:fabric);
-        mesh.castShadow=mesh.receiveShadow=!i;
+        geo.setIndex(batch.indices);
+        geo.setAttribute('normal',new T.Float32BufferAttribute(batch.normals,3));
+        if(i===0){
+          const uv=[];
+          for(let j=0;j<batch.positions.length;j+=3){
+            const x=batch.positions[j],y=batch.positions[j+1],z=batch.positions[j+2];
+            uv.push((x+z*.65)*5,(y-z*.38)*5);
+          }
+          geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        }
+        const mesh=new T.Mesh(geo,finishes[i]);
+        mesh.castShadow=mesh.receiveShadow=i!==1;
         part.add(mesh);
       });
     }
