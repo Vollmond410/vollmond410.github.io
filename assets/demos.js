@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const ink = '#0a0a0a', paper = '#efefef', red = '#ca6573';
+  const ink = '#0a0a0a', paper = '#efefef', accent = 'var(--accent)';
   const round = n => Math.round(n * 100) / 100;
   const pt = (x, y) => [round(x), round(y)];
   const path = (d, stroke = paper, width = 1, fill = 'none', dash = '') =>
@@ -111,7 +111,7 @@
       line(main,'#dcd3b6',18);line(main,'#494945',16.5);
       c.setLineDash([6,5]);line(main,'#ceb580',1.25);
     });
-    s += circle(79,45,22,'#acac997a','#161718b3') + pg([[79,29],[88,57],[79,52]],red)
+    s += circle(79,45,22,'#acac997a','#161718b3') + pg([[79,29],[88,57],[79,52]],accent)
       + pg([[79,29],[70,57],[79,52]],paper);
     s += path('M51 251H137V291H51Z','#acac997a',.6,'#161719c7') + label(94,263,'20 м')
       + path('M63 276v5h62.4v-5M94.2 276v5',paper,1.4);
@@ -129,7 +129,7 @@
       return pt(256 + (12 * x + 5 * y) / 13, 150 + (-5 * x + 12 * y) / 13);
     });
     // Секции проходят по одной ломаной. Свет, кромки и швы следуют её изгибу.
-    let s=pl([knots[0],knots[count]],'#da8f9580',.85,'none','5 4');
+    let s=pl([knots[0],knots[count]],'color-mix(in srgb, var(--accent) 50%, transparent)',.85,'none','5 4');
     const shift=(x,y)=>knots.map(([a,b])=>pt(a+x,b+y));
     s+=pl(shift(10,15),'#070d1088',32)+pl(shift(8,12),'#060c0ea6',29);
     s+=circle(112,210,12,'none','#444441')+circle(400,90,12,'none','#444441');
@@ -147,8 +147,8 @@
       }
       s+='</g>';
     });
-    return s + circle(90,174,13,red,ink)+label(90,174,'А') +
-      circle(422,126,13,red,ink)+label(422,126,'Б');
+    return s + circle(90,174,13,accent,ink)+label(90,174,'А') +
+      circle(422,126,13,accent,ink)+label(422,126,'Б');
   }
 
   const iso = (x, y, z = 0) => pt(256 + .866 * (x - y), 183 + .46 * (x + y) - z);
@@ -213,7 +213,7 @@
       ramp('roof',['#969284','#6d736f','#757573','#64635c','#8c877c'],'x2="1" y2=".65"')+
       ramp('gate',['#191c1f','#595c58','#313535','#1c2526'])+'</defs>';
     return s + path('M79 246L107 261L135 246M107 261V232','#e2dad2',1.5)
-      + label(68,241,'Y') + label(146,241,'X','wd-red') + label(107,221,'Z');
+      + label(68,241,'Y') + label(146,241,'X','wd-accent') + label(107,221,'Z');
   }
 
   function building({ x, y, angle },uid) {
@@ -304,7 +304,7 @@
       roof(u,v,z+h,w,d,top);
     }
     for(const u of [-1,1]) for(const v of [-1,1]) {
-      s += pl([project(50*u,44*v,1),project(65*u,44*v,1),project(65*u,29*v,1)],red,2.4);
+      s += pl([project(50*u,44*v,1),project(65*u,44*v,1),project(65*u,29*v,1)],accent,2.4);
     }
     box(-60,-39,0,120,78,6,'#898579','#343531','#262827');
     for(let i=-48;i<60;i+=12){
@@ -360,14 +360,14 @@
     let s = `<defs><pattern id="${uid}-section" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7L7 0" stroke="#858187" stroke-width="1"/></pattern></defs>`;
     s += circle(cx,cy,104,paper,'#151518',1.65) + circle(cx,cy,99,'#716e72') +
       circle(cx,cy,48,paper,ink,1.3) + circle(cx,cy,44,'#716e72') + circle(cx,cy,33,paper,ink,1.7);
-    s += `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${red}" fill="none" stroke-dasharray="${center}"/>`;
-    s += path('M53 148H420M174 31V264', '#c4707c', 1, 'none', center);
+    s += `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${accent}" fill="none" stroke-dasharray="${center}"/>`;
+    s += path('M53 148H420M174 31V264', 'var(--accent)', 1, 'none', center);
     const holes=series(count,i=>{
       const t=i*Math.PI*2/count;
       return pt(cx+r*Math.sin(t),cy-r*Math.cos(t));
     });
     for (const [x,y] of holes) {
-      s += circle(x,y,bore,paper,ink,1.5) + path(`M${x-10} ${y}h20M${x} ${y-10}v20`,red,.9);
+      s += circle(x,y,bore,paper,ink,1.5) + path(`M${x-10} ${y}h20M${x} ${y-10}v20`,accent,.9);
     }
     const [hx,hy]=holes[Math.max(1,Math.round(count/8))];
     const h0 = pt(hx+bore*.707,hy-bore*.707);
@@ -380,10 +380,10 @@
       const v=d=>round(cy+sign*d), holeY=v(r);
       s += pg([[330,v(104)],[363,v(104)],[363,v(r+bore)],[330,v(r+bore)]],hatch,paper,1.4);
       s += pg([[330,v(r-bore)],[363,v(r-bore)],[363,v(48)],[394,v(48)],[398,v(44)],[398,v(33)],[330,v(33)]],hatch,paper,1.4);
-      s += path(`M315 ${holeY}H437`,red,1,'none',center);
-      s += pg([[430,holeY],[427,v(r-10)],[433,v(r-10)]],red,red);
+      s += path(`M315 ${holeY}H437`,accent,1,'none',center);
+      s += pg([[430,holeY],[427,v(r-10)],[433,v(r-10)]],accent,accent);
     }
-    s += pl([[430,cy-r],[430,cy+r]],red) + label(445,148,`Ø${pitch}`,'wd-red',-90);
+    s += pl([[430,cy-r],[430,cy+r]],accent) + label(445,148,`Ø${pitch}`,'wd-accent',-90);
     return s;
   }
 

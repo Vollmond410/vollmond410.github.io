@@ -97,7 +97,7 @@
       ink.save();
       ink.fillStyle='#35271550';ink.fillRect(25,118,718,2);
       ink.fillStyle='#17213a';ink.textAlign='center';ink.textBaseline='middle';
-      ink.font='italic bold 69px Georgia, serif';
+      ink.font='69px Terminus, monospace';
       ink.translate(384,80);ink.rotate(-.021);ink.fillText(name,0,0,690);
       ink.restore();texture.needsUpdate=true;
     }

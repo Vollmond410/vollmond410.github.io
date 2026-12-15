@@ -142,7 +142,7 @@
           c.fillStyle='#31393d';c.fillRect(i+3,138,52,365);
           c.fillStyle='#47535a';c.fillRect(i+5,141,48,357);
         }
-        c.fillStyle='#f0e2ba90'; c.font='900 158px monospace';c.textAlign='center';
+        c.fillStyle='#f0e2ba90'; c.font='158px Terminus, monospace';c.textAlign='center';
         c.fillText('04',640,364);
         c.fillStyle='#dbaf5e91';c.fillRect(266,381,748,10);
         c.fillStyle='#1e2528';c.fillRect(637,128,7,384);

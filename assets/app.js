@@ -5,6 +5,16 @@
   const root = document.documentElement;
   root.classList.remove('no-js');
 
+  // Значок вкладки повторяет знак в шапке, включая цвет из редактора.
+  const icon = $('.brand svg').cloneNode(true);
+  icon.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  icon.setAttribute('viewBox', '0 0 48 48');
+  icon.setAttribute('height', '48');
+  icon.setAttribute('fill', '#efefef');
+  icon.style.background = '#0a0a0a';
+  icon.querySelector('.brand-stripe').setAttribute('fill', root.style.getPropertyValue('--accent'));
+  $('link[rel=icon]').href = 'data:image/svg+xml,' + encodeURIComponent(icon.outerHTML);
+
   const make = (tag, cls, label) => {
     const el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -214,7 +224,12 @@
       else if(dialog.open) dialog.close();
     }
     window.addEventListener('hashchange',linkedExample);
-    linkedExample();
+    // При входе по прямой ссылке надписи на 3D-текстурах рисуются один раз.
+    const startHash=location.hash;
+    if(startHash.startsWith('#demo-') && document.fonts && !document.fonts.check('16px Terminus')) {
+      const ready=()=>{if(location.hash===startHash && !dialog.open) linkedExample();};
+      document.fonts.load('16px Terminus').then(ready,ready);
+    } else linkedExample();
   }
   const number = n => n.toLocaleString('ru-RU', {useGrouping: 'always'});
   const date = stamp => new Date(stamp).toLocaleDateString('ru-RU', {timeZone:'UTC'});

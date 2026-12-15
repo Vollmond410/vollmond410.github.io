@@ -2,7 +2,7 @@
   'use strict';
   // Сцены портфолио полностью локальны. Все координаты условные.
   let serial = 0;
-  const rose='#ee8998', milk='#e8e4dc', ink='#101114', grey='#979096';
+  const accent='var(--accent)', milk='#e8e4dc', ink='#101114', grey='#979096';
   const times = (count, f) => Array.from({length:count}, (_,i)=>f(i)).join('');
   const clamp = (n,l,h) => Math.min(h,Math.max(l,n));
   const rnd = seed => () => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296);
@@ -153,7 +153,7 @@
       line('M-5 72L50 140 86 230 123 278 213 333M375 -8L434 65 546 138 643 183','#181918',3)+
       line('M-5 72L50 140 86 230 123 278 213 333M375 -8L434 65 546 138 643 183','#c3beb0',1.8,'stroke-dasharray="6 3"')+
       rect(0,0,600,294,mat('scratches'))+
-      group(560,33,dot(0,0,20,'#111a1ed9','#bfc4bb88')+path('M0 -16L9 12L0 6L-9 12Z',milk)+path('M0 -16L9 12L0 6Z',rose))+
+      group(560,33,dot(0,0,20,'#111a1ed9','#bfc4bb88')+path('M0 -16L9 12L0 6L-9 12Z',milk)+path('M0 -16L9 12L0 6Z',accent))+
       line('M24 258v7h65v-7M56 265v-6',milk,1.3);
   }
   function vehicle(color){
@@ -163,7 +163,7 @@
   }
 
   function race({q,scene,svg,position,status,actions,run,stop}){
-    const names=['Маяк','Север','Пепел'],colors=[rose,'#83cef1','#f8c175'];
+    const names=['Маяк','Север','Пепел'],colors=[accent,'#83cef1','#f8c175'];
     const sample=()=>[[115,178],[218,64],[328,38],[400,94],[494,234],[346,231],[266,216]];
     let points=sample(),phase=0;
     const base=chart();
@@ -171,8 +171,8 @@
       phase=0;
       const d='M'+points.join(' L');
       scene('План спринта. Нажмите на карту, чтобы добавить контрольную точку.',base+
-        (points.length>1?line(d,ink,8)+line(d,rose,4):'')+
-        points.map(([x,y],i)=>dot(x,y,12,i?ink:rose,milk)+text(x,y+5,i||'С',i?milk:ink,16)).join(''));
+        (points.length>1?line(d,ink,8)+line(d,accent,4):'')+
+        points.map(([x,y],i)=>dot(x,y,12,i?ink:accent,milk)+text(x,y+5,i||'С',i?milk:ink,16)).join(''));
       status.textContent=points.length>1?'Спринт · '+(points.length-1)+' КП · добавляй точки на схеме':'Поставь на схеме старт и хотя бы одну точку.';
       actions(row(btn('undo','Убрать КП',null,!points.length),btn('reset','Очистить',null,!points.length),btn('sample','Пример'),btn('go','Старт',null,points.length<2)));
     }
@@ -310,11 +310,11 @@
     const equipment=equipmentSet();
     function display(note){
       const bag=labels.map((t,i)=>group(382,13+88*i,
-        rect(0,0,198,79,'#121315',i===mode?rose:'#433e40')+icons[i](34,49,i===2?.62:1.28)+
+        rect(0,0,198,79,'#121315',i===mode?accent:'#433e40')+icons[i](34,49,i===2?.62:1.28)+
         text(126,29,t,grey,19)+text(126,62,counts[i],colors[i],28))).join('');
       scene('Инвентарь. '+labels.map((name,i)=>name+' '+counts[i]).join(', '),bench+equipment[mode]+bag+
         text(177,34,['СБОР РУДЫ','ПРОМЫВКА','ПЛАВКА'][mode],milk,19)+
-        rect(35,270,287,5,'#433f41')+'<rect class="aw-progress" x="35" y="270" width="0" height="5" fill="#ef8297"/>');
+        rect(35,270,287,5,'#433f41')+'<rect class="aw-progress" x="35" y="270" width="0" height="5" fill="var(--accent)"/>');
       status.textContent=note;
       actions(busy?row(btn('cancel','Отменить действие')):row(...slots.map((t,i)=>btn(String(i),t,null,i>0&&!counts[i-1]))));
     }
@@ -490,7 +490,7 @@
     scene('Участок для размещения деревьев и камней. Можно рисовать с зажатой кнопкой или клавишей ввода.',base+
       '<defs>'+times(4,i=>`<g id="AW-pine${i}">${oval(-5,0,26,6,mat('shadow'))+use('fir'+i)}</g>`)+'</defs>'+
       '<g class="aw-scatter"></g><g class="aw-cursor" transform="translate(300 150)">'+
-      '<circle fill="#e4778422" stroke="#f398a3" stroke-width="2" stroke-dasharray="6 4"/>'+line('M-7 0H7M0 -7V7',rose,1.8)+'</g>');
+      '<circle fill="color-mix(in srgb, var(--accent) 13%, transparent)" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>'+line('M-7 0H7M0 -7V7',accent,1.8)+'</g>');
     svg.setAttribute('tabindex','0');
     svg.classList.add('aw-paint');
     const cursor=q('.aw-cursor'),layer=q('.aw-scatter');
@@ -701,8 +701,8 @@
   function overhead(type,compact,t){
     const w=(type==='box'?61:81)*(compact ? .8 : 1),h=compact?147:180;
     const swing=t*1.86,d=w*.72,side=styles[type][0];
-    const gates=type==='shed'?line(`M${-d+2*d*t} 0h${2*d}`,rose,6):
-      [-1,1].map(k=>line(`M${k*d} 0l${-Math.cos(swing)*d*k} ${Math.sin(swing)*d}`,rose,5)).join('');
+    const gates=type==='shed'?line(`M${-d+2*d*t} 0h${2*d}`,accent,6):
+      [-1,1].map(k=>line(`M${k*d} 0l${-Math.cos(swing)*d*k} ${Math.sin(swing)*d}`,accent,5)).join('');
     return rect(-w,-h,2*w,h,mat('iron'),side)+rect(-w,-h,2*w,h,mat('scratches'))+
       line(`M${-d} 0H${-w}V${-h}H${w}V0H${d}`,side,7)+
       group(0,-h/2,oval(0,0,45,77,mat('shadow'))+round(-27,-51,54,102,5,mat('copper'),ink)+
@@ -724,7 +724,7 @@
       const views=[false,true].map((small,i)=>group(142+302*i-(type==='shed'?33:0),plan?205:221,
         plan?overhead(type,small,t):facade(type,small,t),plan ? .89 : size)).join('');
       scene(title,views+rect(0,266,600,28,ink)+
-        text(142,286,'ОБЫЧНЫЙ',milk,18)+text(444,286,'КОМПАКТНЫЙ',rose,18),plan?blueprint:back);
+        text(142,286,'ОБЫЧНЫЙ',milk,18)+text(444,286,'КОМПАКТНЫЙ',accent,18),plan?blueprint:back);
     }
     function menu(){
       actions(modes(entries,type)+row(btn('gate',opened?'Закрыть ворота':'Открыть ворота'),btn('plan',plan?'Вид спереди':'Вид сверху')));
@@ -754,7 +754,7 @@
       const target=sites.map(([label,x,y],i)=>group(x,y,
         oval(i===2?52:-44,0,53,60,mat('lamp'))+
         (i===1?pine(-39,14,.85)+pine(-62,0,.65)+pine(-18,37,.61):i===0?mast(-40,25,.66):crate(53,15,.98))+
-        dot(0,0,22,ink,rose)+text(0,7,label,milk,22))).join('');
+        dot(0,0,22,ink,accent)+text(0,7,label,milk,22))).join('');
       scene('Три гаража. У первого вышка, у второго сосны, у третьего ящики.',map+target);
       status.textContent=(wrong?'Пусто. ':'')+'«Старый пикап в гараже у трёх сосен»';
       actions(row(btn('a','А · Вышка'),btn('b','Б · Сосны'),btn('c','В · Ящики')));

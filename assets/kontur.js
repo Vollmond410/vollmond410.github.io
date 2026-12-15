@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   // Демонстрационные сценарии КОНТУРА. Расчёты и справка работают локально.
-  const pink='#fa8e9a', edge='#aaa9ab', white='#f4ecec';
+  const accent='var(--accent)', edge='#aaa9ab', white='#f4ecec';
   const num=(value,digits=0) => value.toLocaleString('ru-RU',{maximumFractionDigits:digits,minimumFractionDigits:digits});
   const rect=(x,y,w,h,fill,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"/>`;
   const line=(d,stroke=edge,width=1,fill='none',dash='')=>
@@ -166,13 +166,13 @@
     const base=front(-122,122,72,-42,-23)+right(122,-72,72,-42,-23)+top(-122,122,-72,72,-23,'#47474e');
     let body='', path='', lip='', cutterX=0,cutterY=0,z=-23;
     const t=position/100;
-    const guide=(points)=>line('M'+points.map(pt=>point(...pt)).join('L'),pink,2.2,'none','4 3');
+    const guide=(points)=>line('M'+points.map(pt=>point(...pt)).join('L'),accent,2.2,'none','4 3');
     if(type===0){
-      body=front(-122,122,20,-23,0,'#854454')+right(122,-72,20,-23,0)+top(-122,122,-72,20);
+      body=front(-122,122,20,-23,0,'color-mix(in srgb, var(--accent) 44%, #242628)')+right(122,-72,20,-23,0)+top(-122,122,-72,20);
       cutterX=-93+186*t;cutterY=46;
       path=guide([[-122,46,z],[122,46,z]]);
     }else if(type===1){
-      body=front(-122,122,-26,-23,0,'#824553')+right(122,-72,-26,-23,0)+top(-122,122,-72,-26);
+      body=front(-122,122,-26,-23,0,'color-mix(in srgb, var(--accent) 44%, #242628)')+right(122,-72,-26,-23,0)+top(-122,122,-72,-26);
       path=guide([[-122,0,z],[122,0,z]]);
       body+=path;path='';
       body+=front(-122,122,72,-23,0)+right(122,26,72,-23,0)+top(-122,122,26,72);
@@ -180,7 +180,7 @@
       cutterX=-93+186*t;
     }else if(type===2){
       body=front(-122,122,72,-23,0)+right(122,-72,72,-23,0)+top(-122,122,-72,72);
-      body+=top(-122,122,-24,24,0,'#80515b');
+      body+=top(-122,122,-24,24,0,'color-mix(in srgb, var(--accent) 44%, #242628)');
       cutterX=-93+186*t;z=0;
       path=guide([[-122,0,0],[122,0,0]]);
     }else{
@@ -188,8 +188,8 @@
       const transfer=23/.58;
       // Проецируем стык стенок с дном на верхнюю плоскость и скрываем фрезу за передним бортом.
       const u=-90+transfer,v=-49+transfer;
-      body+=face([[-90,-49],[90,-49],[90,v],[u,v]],'#824553');
-      body+=face([[-90,-49],[-90,49],[u,49],[u,v]],'#4b3b40');
+      body+=face([[-90,-49],[90,-49],[90,v],[u,v]],'color-mix(in srgb, var(--accent) 44%, #242628)');
+      body+=face([[-90,-49],[-90,49],[u,49],[u,v]],'color-mix(in srgb, var(--accent) 20%, #28282d)');
       body+=top(u,90,v,49,0,'#4c4a51');
       path=guide([[-64,-23,z],[64,-23,z]]);
       lip=face([[-122,49],[90,49],[90,-49],[122,-49],[122,72],[-122,72]],'#5e6067','none')+
@@ -205,10 +205,10 @@
       ${line('M-37 -76H37V-56Q0 -35 -37 -56Z',edge,1,'#56555b')}
       <ellipse cx="0" cy="-76" rx="37" ry="11" fill="#9a989e" stroke="#eeeeee"/>
       <ellipse cx="0" cy="-76" rx="14" ry="4.5" fill="#25252b" stroke="#c3bfc7"/>
-      <ellipse cx="0" cy="0" rx="37" ry="11" stroke="${pink}" fill="#9b435888" stroke-width="1.6"/>
+      <ellipse cx="0" cy="0" rx="37" ry="11" stroke="${accent}" fill="color-mix(in srgb, var(--accent) 32%, transparent)" stroke-width="1.6"/>
       ${line('M0 -100V23',white,.8,'none','8 3 2 3')}</g>`;
     return svg('Обрабатываемая поверхность, инструмент и направление перемещения',480,265,
-      base+body+path+tool+lip+line('M26 42V20M26 42L50 49M26 42L7 48',edge,1.3)+circle(26,42,2,pink,pink));
+      base+body+path+tool+lip+line('M26 42V20M26 42L50 49M26 42L7 48',edge,1.3)+circle(26,42,2,accent,accent));
   }
   function milling(root){
     const notes=[
@@ -243,14 +243,14 @@
     const plate=rect(28,high,66,108-high,'#36383e',edge)+rect(108,high,66,108-high,'#36383e',edge);
     const sparks=seq(12,i=>{
       const side=i%2?1:-1,y=high+(108-high)*(i+1)/13;
-      return line(`M101 ${y}l${side*3} -2 1 4 ${side*4-1} -2`,i%3?pink:white,1.3);
+      return line(`M101 ${y}l${side*3} -2 1 4 ${side*4-1} -2`,i%3?accent:white,1.3);
     });
     return svg('Сечение детали и проволоки, толщина условно в масштабе',200,154,
       plate+line(`M21 ${high}H7M21 108H7M13 ${high}V108`,guide)+
       line(`M10 ${high+4}l3 -4 3 4M10 104l3 4 3 -4`,white)+
       line('M80 8H122V20L107 27H95L80 20ZM80 143H122V131L107 124H95L80 131Z',edge,1,'#494c54')+
       line('M101 0V154',white,1.8)+sparks+
-      (secondPass?line(`M91 ${high}V108M111 ${high}V108`,pink,2):''));
+      (secondPass?line(`M91 ${high}V108M111 ${high}V108`,accent,2):''));
   }
   function edm(root){
     root.innerHTML=header('DK7755 / AutoCut','Учебные карты')+
@@ -286,21 +286,21 @@
     const clock=circle(51,55,33,white,'#1b1b20')+seq(12,i=>{
       const a=i*Math.PI/6;
       return line(`M${51+25*Math.cos(a)} ${55+25*Math.sin(a)}l${5*Math.cos(a)} ${5*Math.sin(a)}`,edge,1.5);
-    })+line('M51 33V55L66 59',pink,3)+circle(51,55,3,pink,pink);
-    const advance=line('M104 55H191L183 50M191 55L183 60',pink,2)+seq(5,i=>line(`M${106+i*20} 69v8`));
+    })+line('M51 33V55L66 59',accent,3)+circle(51,55,3,accent,accent);
+    const advance=line('M104 55H191L183 50M191 55L183 60',accent,2)+seq(5,i=>line(`M${106+i*20} 69v8`));
     const drill=rect(39,73,125,18,'#45434a',edge)+rect(87,73,17,18,'#101016')+
       line('M86 10H105V48L95 55L86 48Z',white,1,'#4e4e53')+line('M86 20L105 13M86 33L105 26M86 46L105 39')+
       line('M26 13H178 M26 63H178',edge,1,'none','6 4');
     const views={
       origin:line('M32 13V84H185 M27 21L32 13L37 21 M177 79L185 84L177 89')+
-        line('M32 84L148 25',pink,2)+line('M148 84V25H32',edge,1,'none','5 3')+circle(148,25,5,white,pink)+circle(32,84,3,white),
-      turning:stock+line('M182 11V26H69L78 21M69 26L78 31',pink,2),
-      facing:stock+line('M192 17H173V53L168 45M173 53L178 45',pink,2),
+        line('M32 84L148 25',accent,2)+line('M148 84V25H32',edge,1,'none','5 3')+circle(148,25,5,white,accent)+circle(32,84,3,white),
+      turning:stock+line('M182 11V26H69L78 21M69 26L78 31',accent,2),
+      facing:stock+line('M192 17H173V53L168 45M173 53L178 45',accent,2),
       minute:clock+advance,
       revolution:circle(51,55,33,edge,'#35353a')+circle(51,55,18,edge,'#101012')+
-        line('M89 54A38 38 0 1 1 68 21L58 21M68 21L64 11',pink,2)+advance,
-      initial:drill+line('M134 83V13L128 21M134 13L140 21',pink,2),
-      plane:drill+line('M134 83V63L128 71M134 63L140 71',pink,2)
+        line('M89 54A38 38 0 1 1 68 21L58 21M68 21L64 11',accent,2)+advance,
+      initial:drill+line('M134 83V13L128 21M134 13L140 21',accent,2),
+      plane:drill+line('M134 83V63L128 71M134 63L140 71',accent,2)
     };
     return views[type];
   }

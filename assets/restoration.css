@@ -8,9 +8,9 @@
   padding-inline: 2px;
 }
 .work-demo .wd-restore button[aria-pressed="true"] {
-  border-color: #ef909e;
+  border-color: var(--accent-light);
   color: #0a0a0a;
-  background: #e48694;
+  background: var(--accent-light);
 }
 .work-demo .wd-board.wd-restore canvas {
   display: block;

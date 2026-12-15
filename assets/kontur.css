@@ -4,7 +4,7 @@
   border:1px solid #494349;
   color:#eee;
   min-width:0;
-  --kp:#ff96a2;
+  --kp:var(--accent-light);
   --kl:#3b393e;
   --sub:#c0bdc4;
   font:400 16px/1.26 Terminus,monospace;
@@ -37,15 +37,15 @@
   padding:5px 8px;
 }
 .kt-panel select{width:100%;margin-top:5px;cursor:pointer}
-.kt-panel button:is(:hover,[aria-pressed=true]){background:#351c24;border-color:#e87987;color:#ffafbb}
-.kt-panel :focus-visible{outline:2px solid #ffc5ce;outline-offset:1px}
+.kt-panel button:is(:hover,[aria-pressed=true]){background:var(--accent-dark);border-color:var(--accent-light);color:var(--accent-light)}
+.kt-panel :focus-visible{outline:2px solid var(--accent-light);outline-offset:1px}
 .kt-panel input[type=range]{
   cursor:pointer;
   min-width:0;
   height:32px;
   margin:0;
   width:100%;
-  accent-color:#e38492;
+  accent-color:var(--accent-light);
 }
 .kt-panel .kt-scrub{border-top:1px solid var(--kl);padding-block:6px}
 .kt-panel .kt-scrub input{flex:1 1 36%}
@@ -59,11 +59,11 @@
   line-height:1.25;
 }
 .kt-hint{border-top:1px solid var(--kl);text-wrap:pretty;background:#151416}
-.kt-source{background:#201c20;color:#edbbc0}
+.kt-source{background:color-mix(in srgb, var(--accent) 6%, #151416);color:var(--accent-light)}
 .kt-editor{display:grid;grid-template-columns:1.18fr 1fr}
 .kt-row{display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:2px 6px}
 .kt-lines{max-height:254px;overflow:auto;background:#0b0b0d;scrollbar-color:#74686c #161617}
-.kt-row.kt-current{background:#272126;box-shadow:inset 2px 0 var(--kp)}
+.kt-row.kt-current{background:var(--accent-dark);box-shadow:inset 2px 0 var(--kp)}
 .kt-row small{color:#aba4a9;min-width:2ch;margin-right:3px;text-align:right}
 .kt-row button {
   background:transparent;
@@ -77,7 +77,7 @@
 .kt-row .kt-N{color:#aaa5ab}
 .kt-row .kt-G{color:#a6dcd0}
 .kt-row .kt-F{color:#ffb786}
-.kt-row button[aria-pressed=true]{color:#ffb5be}
+.kt-row button[aria-pressed=true]{color:var(--accent-light)}
 .kt-side{padding:16px;border-left:1px solid var(--kl);overflow-wrap:anywhere}
 .kt-side strong{display:block;font-size:clamp(22px,6cqw,38px);line-height:1;margin:13px 0}
 .kt-side b{color:#f3eeee;font-size:18px}

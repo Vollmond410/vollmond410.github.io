@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   let serial = 0;
-  const red = '#ed8899', edge = '#dfdbe0', ink = '#121216', muted = '#726d75';
+  const accent = 'var(--accent)', edge = '#dfdbe0', ink = '#121216', muted = '#726d75';
   const path = (d, fill = 'none', stroke = edge, width = 1.25) =>
     `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
   const oval = (cx, cy, rx, ry, fill = ink, stroke = edge) =>
@@ -23,18 +23,18 @@
     return `<g transform="translate(120 120)">
       ${repeat(60, i => `<path transform="rotate(${i * 6})" d="M0 -111v${i%5 ? 4:8}" stroke="${i%5?muted:edge}"/>`)}
       ${oval(0,0,96,96,'#141416','#474246')}
-      <circle r="96" fill="none" stroke="${red}" stroke-width="5" pathLength="100"
+      <circle r="96" fill="none" stroke="${accent}" stroke-width="5" pathLength="100"
         stroke-dasharray="${z * hundredths / .8} 100" transform="rotate(-90)"/>
       ${repeat(z, i => `<g transform="rotate(${i * 360 / z})">
         ${path('M0 -82Q'+point(77,.4)+' '+point(49,.82)+'L0 0Z','#37363b',edge)}
         ${path('M0 -82Q'+point(75,.26)+' '+point(35,.49)+'L0 -47Z','#85828a',ink)}
-        ${path('M0 -82L0 -39','none',red,3)}
-        ${path('M0 -81l-6 10v12l6 -3Z',red,red)}
+        ${path('M0 -82L0 -39','none',accent,3)}
+        ${path('M0 -81l-6 10v12l6 -3Z',accent,accent)}
       </g>`)}
       ${oval(0,0,37,37,'#1d1c20')}
       ${oval(0,0,29,29,'#49464d',muted)}
       ${oval(0,0,19,19,ink)}
-      ${path('M-28 0H28M0 -28V28','none',red,1)}
+      ${path('M-28 0H28M0 -28V28','none',accent,1)}
     </g>`;
   }
 
@@ -94,13 +94,13 @@
       path('M164 123L177 110V154L164 167Z','#232226') +
       repeat(4,i=>path(`M${98+i*8} 123v44`,'none',ink,1)) +
       '<path stroke="#e8e4ed" stroke-dasharray="14 5 2 5" d="M75 139H469"/>' +
-      path('M318 79C357 68 358 198 317 196','none',red,2.4) +
-      path('M317 196L330 188L328 201Z',red,red) +
+      path('M318 79C357 68 358 198 317 196','none',accent,2.4) +
+      path('M317 196L330 188L328 201Z',accent,accent) +
       path('M308 188L334 191L395 276H332L296 211Z','#413e45') +
       path('M309 204L350 276H332L296 211Z','#252328') +
-      path('M295 175L338 194L306 216Z','#9a4252',red,2) +
-      oval(312,195,5,5,ink,red) + oval(295,175,3,3,red,red) +
-      path('M263 218H205M213 212L205 218L213 224','none',red,2);
+      path('M295 175L338 194L306 216Z','color-mix(in srgb, var(--accent) 57%, #17191f)',accent,2) +
+      oval(312,195,5,5,ink,accent) + oval(295,175,3,3,accent,accent) +
+      path('M263 218H205M213 212L205 218L213 224','none',accent,2);
   }
 
   function milling(metal) {
@@ -114,7 +114,7 @@
         oval(x,y,15,7,ink) + oval(x,y+1,11,4,'#39373e',muted)).join('') +
       path('M173 162C137 148 169 132 208 145L315 181C355 194 316 211 280 199Z','#29282d') +
       path('M164 156Q180 149 206 157L309 192L322 197Q310 206 280 199L173 162Z','#514f58','none') +
-      path('M184 151L302 191','none',red,2.5) +
+      path('M184 151L302 191','none',accent,2.5) +
       path('M210 37H310V66L292 90H228L210 66Z',metal) +
       oval(260,37,50,13,'#49474c') +
       oval(260,37,35,8,'#2d2b31',muted) +
@@ -122,9 +122,9 @@
       oval(260,89,32,8,'#29272a') +
       path('M237 89Q260 97 283 89V175Q260 187 237 175Z',metal) +
       repeat(3,i=>path(`M237 ${110+i*22}Q256 ${127+i*22} 283 ${115+i*22}v10Q248 ${136+i*22} 237 ${116+i*22}Z`,ink,muted,1)) +
-      path('M237 175Q260 187 283 175','none',red,3) +
-      path('M308 98C354 119 189 132 203 102Q205 96 220 96M212 90L220 96L211 102','none',red,2) +
-      path('M306 142L357 159M350 149L357 159L345 163','none',red,2);
+      path('M237 175Q260 187 283 175','none',accent,3) +
+      path('M308 98C354 119 189 132 203 102Q205 96 220 96M212 90L220 96L211 102','none',accent,2) +
+      path('M306 142L357 159M350 149L357 159L345 163','none',accent,2);
   }
 
   function wire(metal) {
@@ -140,16 +140,16 @@
       path('M56 150L289 230L457 163','none',muted) +
       [[117,145],[221,104],[289,201],[401,160]].map(([x,y])=>
         oval(x,y,13,6,ink) + oval(x,y+1,9,3,'#36343a',muted)).join('') +
-      path(outline,ink,red,2.5) +
+      path(outline,ink,accent,2.5) +
       path('M175 143L214 126L264 144L294 132L313 141L289 152L246 166L202 169L218 159Z','#24232a',muted,1) +
       path('M214 126V147M264 144V160M294 132V149','none',muted) +
       path('M197 151L214 144L260 161L246 166L223 177L202 169L218 159Z',ink,ink) +
-      path(outline,'none',red,2) +
+      path(outline,'none',accent,2) +
       '<g transform="translate(289 22)">'+guide+'</g>' +
-      '<path d="M289 154V251" stroke="#f4b9bf" stroke-width="1.8" stroke-dasharray="4 5"/>' +
+      '<path d="M289 154V251" stroke="var(--accent-light)" stroke-width="1.8" stroke-dasharray="4 5"/>' +
       path('M289 1V22M289 64V152M289 251V261','none','#fff6ed',2) +
-      repeat(11,i=>`<path d="M289 143v-${i%2?7:13}" stroke="${i%2?edge:red}" stroke-width="1.8" transform="rotate(${i*360/11} 289 152)"/>`) +
-      oval(289,152,5,5,'#fff6ed',red);
+      repeat(11,i=>`<path d="M289 143v-${i%2?7:13}" stroke="${i%2?edge:accent}" stroke-width="1.8" transform="rotate(${i*360/11} 289 152)"/>`) +
+      oval(289,152,5,5,'#fff6ed',accent);
   }
 
   function cnc(board, uid) {

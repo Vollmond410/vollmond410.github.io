@@ -22,7 +22,7 @@
   line-height: 1;
 }
 .work-demo .eng-result small {
-  color: #ed8c99;
+  color: var(--accent-light);
   font-size: .9em;
 }
 .work-demo .eng-result b {
@@ -60,9 +60,9 @@
   min-height: 44px;
 }
 .work-demo .wd-controls.eng-modes button[aria-pressed=true] {
-  border-color: #e48694;
-  color: #ffabb7;
-  background: #30191e;
+  border-color: var(--accent-light);
+  color: var(--accent-light);
+  background: var(--accent-dark);
 }
 @container (max-width: 425px) {
   .work-demo .wd-controls.eng-feed {

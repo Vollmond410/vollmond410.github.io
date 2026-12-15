@@ -51,7 +51,7 @@
     const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,2200);
     const axis=new T.Line(new T.BufferGeometry().setFromPoints([
       new T.Vector3(-860,0,0),new T.Vector3(860,0,0)
-    ]),new T.LineDashedMaterial({color:0xdb8291,dashSize:10,gapSize:5,transparent:true,opacity:.63,depthWrite:false}));
+    ]),new T.LineDashedMaterial({dashSize:10,gapSize:5,transparent:true,opacity:.63,depthWrite:false}));
     axis.computeLineDistances();
     const key=new T.DirectionalLight(0xfffaf4,2.1),rim=new T.DirectionalLight(0xd0e3ff,1.3);
     key.position.set(6,8,4);rim.position.set(-5,3,-2);
@@ -196,10 +196,13 @@
       camera.left=cx-h*aspect;camera.right=cx+h*aspect;
       camera.bottom=cy-h;camera.top=cy+h;
       camera.updateProjectionMatrix();
+      const accent=getComputedStyle(el).getPropertyValue('--accent').trim();
+      axis.material.color.set(accent);
       for(const {group,tint,solid,lines} of finishes.values()){
         const on=active===group;
-        solid.color.setHex(on?0xe98599:tint);
-        lines.color.setHex(outline?(on?0xff96aa:tint):on?0x75283c:0x15191e);
+        solid.color.set(on?accent:tint);
+        lines.color.set(on?accent:(outline?tint:0x15191e));
+        if(on && !outline)lines.color.multiplyScalar(.26);
         lines.opacity=outline?(on ? .91 : active ? .19 : .51):.75;
       }
       renderer.render(scene,camera);
@@ -208,7 +211,11 @@
     wire.onclick=()=>{outline=!outline;wire.setAttribute('aria-pressed',outline);draw();};
     turn.oninput=gap.oninput=draw;
     dragAxis(canvas,turn,285);
+    // У уже открытой сборки цвет материала обновляется без сброса ракурса.
+    const theme=new MutationObserver(draw);
+    theme.observe(document.documentElement,{attributes:true,attributeFilter:['style']});
     return ()=>{
+      theme.disconnect();
       for(const {body,edge} of profiles.values()){body.dispose();edge.dispose();}
       for(const {solid,lines} of finishes.values()){solid.dispose();lines.dispose();}
       axis.geometry.dispose();axis.material.dispose();
@@ -232,16 +239,16 @@
     el.innerHTML=`<div class="ex-board">
       <svg class="ex-cam" viewBox="0 0 520 285" role="img" aria-label="Условная последовательность обработки внутренней втулки">
       <defs><linearGradient id="turned" x2="0" y2="100%"><stop stop-color="#535961"/><stop offset=".23" stop-color="#d0d5df"/><stop offset=".59" stop-color="#80848b"/><stop offset="1" stop-color="#34373b"/></linearGradient></defs>
-      <path d="M25 142H498 M200 10V275" stroke="#8f535f" stroke-dasharray="14 5 2 5"/>
+      <path d="M25 142H498 M200 10V275" stroke="color-mix(in srgb, var(--accent) 57%, #17191f)" stroke-dasharray="14 5 2 5"/>
       <path d="M211 96L452 96C496 96 496 188 452 188H211Z" fill="url(#turned)" stroke="#d1ced0"/>
       <path d="M198 28h36a85 114 0 0 1 0 228h-36Z" fill="url(#turned)" stroke="#edecec"/>
       <g transform="translate(198 142) scale(.74 1)">
       <circle r="114" fill="#909299" stroke="#f1eded" stroke-width="2"/>
-      <g data-slice="1"><circle r="53" fill="#36393d" stroke="#ece9ea" stroke-width="2"/><circle r="33" fill="#161619" stroke="#c7c9cb"/><circle r="53" fill="none" stroke="#fb98a9" stroke-dasharray="7 3" stroke-width="3"/></g>
-      <g data-slice="2">${Array.from({length:6},(_,i)=>'<g transform="rotate('+60*i+') translate(0 -82)"><circle r="12" fill="#282a30" stroke="#ececf0"/><path d="M-17 0H17M0-17V17" stroke="#f98a9f" stroke-width="2"/></g>').join('')}
-      <circle r="82" fill="none" stroke="#fc8ba4" stroke-dasharray="5 6" stroke-width="2"/></g></g>
-      <path d="M191 28H60V56" stroke="#f48998" fill="none"/><circle cx="191" cy="28" r="3" fill="#f48998"/>
-      <text x="34" y="77" fill="#f4b4bf" font-size="18">Втулка</text>
+      <g data-slice="1"><circle r="53" fill="#36393d" stroke="#ece9ea" stroke-width="2"/><circle r="33" fill="#161619" stroke="#c7c9cb"/><circle r="53" fill="none" stroke="var(--accent)" stroke-dasharray="7 3" stroke-width="3"/></g>
+      <g data-slice="2">${Array.from({length:6},(_,i)=>'<g transform="rotate('+60*i+') translate(0 -82)"><circle r="12" fill="#282a30" stroke="#ececf0"/><path d="M-17 0H17M0-17V17" stroke="var(--accent)" stroke-width="2"/></g>').join('')}
+      <circle r="82" fill="none" stroke="var(--accent)" stroke-dasharray="5 6" stroke-width="2"/></g></g>
+      <path d="M191 28H60V56" stroke="var(--accent)" fill="none"/><circle cx="191" cy="28" r="3" fill="var(--accent)"/>
+      <text x="34" y="77" fill="var(--accent-light)" font-size="18">Втулка</text>
       <text x="313" y="224" fill="#ccc" font-size="16">Схема / ADEM</text>
       </svg><div class="ex-switch" role="group" aria-label="Что показать на втулке"></div>
       <p class="ex-description" aria-live="polite"></p></div>`;

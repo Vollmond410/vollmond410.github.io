@@ -25,7 +25,7 @@
   dominant-baseline: central;
 }
 .work-demo .wd-board svg text.wd-ink { fill: #0a0a0a; }
-.work-demo .wd-board svg text.wd-red { fill: #e48694; }
+.work-demo .wd-board svg text.wd-accent { fill: var(--accent-light); }
 .work-demo .wd-board svg[data-move] { cursor: grab; touch-action: none; user-select: none; }
 .work-demo .wd-board svg[data-move]:active { cursor: grabbing; }
 .work-demo .wd-controls {
@@ -48,7 +48,7 @@
   font: inherit;
 }
 .work-demo .wd-controls output {
-  color: #e48694;
+  color: var(--accent-light);
   white-space: nowrap;
   font: inherit;
   font-variant-numeric: tabular-nums;
@@ -66,7 +66,7 @@
   border-radius: 0;
   background: transparent;
   cursor: pointer;
-  accent-color: #ca6573;
+  accent-color: var(--accent-light);
 }
 .work-demo .wd-controls input::-webkit-slider-runnable-track { height: 2px; background: #776d71; }
 .work-demo .wd-controls input::-moz-range-track { height: 2px; background: #776d71; }
@@ -75,14 +75,14 @@
   width: 12px;
   height: 18px;
   margin-top: -8px;
-  background: #ca6573;
+  background: var(--accent-light);
   border: 0;
   border-radius: 0;
 }
 .work-demo .wd-controls input::-moz-range-thumb {
   width: 12px;
   height: 18px;
-  background: #ca6573;
+  background: var(--accent-light);
   border: 0;
   border-radius: 0;
 }
@@ -96,7 +96,7 @@
   min-height: 40px;
   cursor: pointer;
 }
-.work-demo .wd-controls button:hover { border-color: #ca6573; color: #e48694; }
+.work-demo .wd-controls button:hover { border-color: var(--accent-light); color: var(--accent-light); }
 .work-demo .wd-controls :focus-visible { outline: 1px solid #efefef; outline-offset: 2px; }
 @container (max-width: 425px) {
   .work-demo .wd-board svg { aspect-ratio: 1.45; }
