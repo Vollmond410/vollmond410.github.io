@@ -1,0 +1,13 @@
+*.bat
+*.cmd
+*.ps1
+*.py
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env*
+local/
+settings.json

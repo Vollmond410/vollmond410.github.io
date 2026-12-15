@@ -1,0 +1,75 @@
+.work-demo .wd-board .eng-stage {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.08fr);
+  align-items: center;
+  background: #101011;
+  aspect-ratio: 512 / 300;
+  padding: 3% 3% 3% 1%;
+}
+.work-demo .wd-board .eng-stage svg {
+  background: transparent;
+  aspect-ratio: 1;
+}
+.work-demo .wd-board .eng-result {
+  display: grid;
+  font-size: clamp(14px, 3.5cqw, 21px);
+  gap: 1.1cqw;
+}
+.work-demo .eng-result strong {
+  font-size: clamp(30px, 11cqw, 70px);
+  color: #efefef;
+  line-height: 1;
+}
+.work-demo .eng-result small {
+  color: #ed8c99;
+  font-size: .9em;
+}
+.work-demo .eng-result b {
+  font-size: .91em;
+  color: #c4bdc1;
+  white-space: nowrap;
+}
+.work-demo .eng-result .eng-formula {
+  border-top: 1px solid #474246;
+  padding-top: 1.8cqw;
+  margin-top: 1.8cqw;
+  font-size: .88em;
+  white-space: nowrap;
+}
+.work-demo .wd-board .eng-caption {
+  font-size: clamp(14px, 3cqw, 18px);
+  color: #d3ced1;
+  padding: 0 12px 12px;
+  min-height: calc(2.4em + 12px);
+  display: grid;
+  align-content: center;
+  text-align: center;
+  text-wrap: balance;
+  background: #101011;
+}
+.work-demo .wd-controls.eng-modes {
+  grid-template-columns: 1fr 1.1fr 1.4fr;
+  gap: 1cqw;
+  padding: 2cqw;
+  font-size: clamp(13px, 4.65cqw, 18px);
+}
+.work-demo .wd-controls.eng-modes button {
+  padding: 3px 1px;
+  min-width: 0;
+  min-height: 44px;
+}
+.work-demo .wd-controls.eng-modes button[aria-pressed=true] {
+  border-color: #e48694;
+  color: #ffabb7;
+  background: #30191e;
+}
+@container (max-width: 425px) {
+  .work-demo .wd-controls.eng-feed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .work-demo .wd-board .eng-stage {
+    aspect-ratio: auto;
+    min-height: min(160px,62cqw);
+  }
+}

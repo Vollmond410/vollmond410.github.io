@@ -1,0 +1,39 @@
+.airfield{container-type:inline-size;border:1px solid #494349;background:#121417;color:#f3f2ee;min-width:0;font:17px/1.2 Terminus,monospace}
+.af-stage{isolation:isolate;position:relative;aspect-ratio:1.75;overflow:hidden;background:#050607}
+.af-stage canvas,.af-photo{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}
+.af-photo{background:#050607 url("img/airfield.png") center / contain no-repeat;cursor:auto}
+.af-stage:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#0103034d 100%)}
+.af-stage:has(.af-photo:not([hidden])):after{display:none}
+.airfield [hidden]{display:none!important}
+.af-readouts,.af-bar{position:absolute;pointer-events:none;text-shadow:0 1px 5px #000;z-index:1}
+.af-readouts{top:12px;left:14px;right:14px;display:flex;justify-content:space-between;font-size:clamp(14px,2.4cqw,19px)}
+.af-readouts :is(span,output),.af-bar{padding:4px 8px;background:#0b0e11ca;border-left:2px solid #f5bb76;letter-spacing:.04em}
+.af-bar{bottom:4%;left:50%;transform:translateX(-50%);white-space:nowrap;letter-spacing:0;border-left:none;color:#f3e5d7;font-size:clamp(14px,2.7cqw,19px)}
+.af-ui{padding:12px 14px;border-top:1px solid #414244}
+.af-travel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.af-travel label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:16px}
+.af-travel output,.af-info small{color:#f5bb76}
+.af-travel input{grid-column:span 2;width:100%;min-width:0;margin:0;height:36px;accent-color:#eeb37a;cursor:pointer}
+.af-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.airfield button{flex:1 1 auto;padding:7px 10px;min-height:42px;font:inherit;background:#1a1b1e;color:#eee;border:1px solid #59575b;white-space:nowrap}
+.airfield button.af-approach{color:#ffcb98;border-color:#bc8e65;background:#332820}
+.airfield button:disabled{opacity:.5;cursor:default}
+.airfield button:enabled:is(:hover,:focus-visible,[aria-pressed=true]){color:#171717;background:#eeb37a;border-color:#ffd198}
+.af-info{position:absolute;z-index:2;inset:0;background:#0a1014c7;backdrop-filter:blur(4px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:18px;gap:2.5cqw}
+.af-info strong{font-weight:400;font-size:clamp(20px,4.7cqw,34px);line-height:1.05}
+.af-info p{max-width:38ch;color:#dddedc;font-size:clamp(16px,3cqw,20px)}
+.af-info button{flex:none;padding-inline:16px}
+@container(max-width:565px){
+ .af-stage{aspect-ratio:1.18}
+ .af-actions{display:grid;grid-template-columns:1fr 1fr}
+ .af-ui{padding:9px}
+ .af-travel{gap:10px}
+ .af-travel label{font-size:15px}
+ .af-readouts{top:7px;left:8px;right:8px}
+ .airfield button{font-size:16px;padding:5px 3px;white-space:normal}
+ .af-info{padding:10px}
+}
+@container(max-width:320px){
+ .af-travel label{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:14px}
+ .af-info small{display:none}
+}

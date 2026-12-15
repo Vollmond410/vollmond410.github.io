@@ -1,0 +1,17 @@
+.work-demo .wd-restore .wd-controls {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 1.8cqw, 12px);
+  padding: clamp(8px, 2.2cqw, 14px);
+}
+.work-demo .wd-restore .wd-controls button {
+  min-height: 44px;
+  padding-inline: 2px;
+}
+.work-demo .wd-restore button[aria-pressed="true"] {
+  border-color: #ef909e;
+  color: #0a0a0a;
+  background: #e48694;
+}
+.work-demo .wd-board.wd-restore svg {
+  aspect-ratio: 512 / 300;
+}

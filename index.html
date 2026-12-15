@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ru" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="description" content="Vollmond — разработчик и технолог. Работа с ЧПУ, КОНТУР и КОМПАС-3D. Игровые системы и 3D-модели для Ashes World. Статистика с 2023 года.">
+  <title>VOLLMOND / Портфолио и статистика</title>
+  <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/Terminus.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/img/zone.webp" as="image">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/demos.css">
+  <link rel="stylesheet" href="assets/engineering.css">
+  <link rel="stylesheet" href="assets/restoration.css">
+  <link rel="stylesheet" href="assets/exhibits.css">
+  <link rel="stylesheet" href="assets/airfield.css">
+  <link rel="stylesheet" href="assets/cassette.css">
+  <link rel="stylesheet" href="assets/devices.css">
+  <link rel="stylesheet" href="assets/ash.css">
+  <link rel="stylesheet" href="assets/kontur.css">
+  <script defer src="assets/data/stats.js"></script>
+  <script defer src="assets/demos.js"></script>
+  <script defer src="assets/engineering.js"></script>
+  <script defer src="assets/restoration.js"></script>
+  <script defer src="assets/shelter.js"></script>
+  <script defer src="assets/exhibits.js"></script>
+  <script defer src="assets/devices.js"></script>
+  <script defer src="assets/ash.js"></script>
+  <script defer src="assets/kontur.js"></script>
+  <script defer src="assets/three.min.js"></script>
+  <script defer src="assets/data/deck.js"></script>
+  <script defer src="assets/deck-model.js"></script>
+  <script defer src="assets/cassette.js"></script>
+  <script defer src="assets/hangar.js"></script>
+  <script defer src="assets/mechanic.js"></script>
+  <script defer src="assets/airfield.js"></script>
+  <script defer src="assets/app.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#portfolio">К портфолио</a>
+  <header class="masthead">
+    <a class="brand" href="#top">
+      <span>VOLLMOND</span>
+      <small>Разработка и производство</small>
+    </a>
+    <button class="menu-button" aria-label="Открыть меню" aria-controls="navigation" aria-expanded="false" type="button"><span></span></button>
+    <nav id="navigation" aria-label="Основное меню">
+      <a href="#portfolio">{Портфолио}</a>
+      <a href="#stats">[Статистика]</a>
+      <a href="#about">{Обо мне}</a>
+      <a href="#contacts">[Контакты]</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-label="Vollmond">
+      <div class="backdrop" aria-hidden="true">
+        <img class="scene" src="assets/img/zone.webp" alt="" width="1670" height="942" fetchpriority="high">
+        <div class="mist"></div>
+        <canvas id="rain"></canvas>
+        <div class="shade"></div>
+        <div class="reticle"></div>
+      </div>
+      <div class="hero-bottom">
+        <div class="hero-copy">
+          <h1>Разработчик и технолог<span>КОНТУР, ЧПУ и&nbsp;Ashes&nbsp;World</span></h1>
+          <a class="action" href="#portfolio">Открыть портфолио</a>
+        </div>
+        <div class="telemetry">
+          <a href="#stats" class="hero-stats">
+            <span class="slits" aria-hidden="true"></span>
+            <span id="headline-data">Активность / с 2023 года</span>
+          </a>
+          <button class="motion" type="button" aria-label="Остановить анимацию" title="Остановить анимацию">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="pause-icon" d="M5 3h3v14H5zM12 3h3v14h-3z"/><path class="play-icon" d="M5 2l12 8L5 18Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="portfolio" id="portfolio" aria-labelledby="work-heading">
+      <div class="wrap">
+        <header class="section-title">
+          <h2 id="work-heading"><span>/</span> Портфолио</h2>
+        </header>
+        <div class="roles">
+          <article class="role production" id="production" aria-labelledby="production-name">
+            <header class="role-cover">
+              <span class="art" aria-hidden="true"></span><span class="x-grid" aria-hidden="true"></span>
+              <span class="role-code">{01}</span>
+              <h3 id="production-name">Работа</h3>
+              <p>Производство и автоматизация</p>
+            </header>
+            <div class="project-list">
+              <button type="button" data-work="kontur" aria-haspopup="dialog">
+                <strong>КОНТУР</strong><span>Анализ УП и расчёты</span>
+              </button>
+              <button type="button" data-work="cad" aria-haspopup="dialog">
+                <strong>КОМПАС-3D / ADEM</strong><span>Звёздочка конвейера</span>
+              </button>
+              <button type="button" data-work="cnc" aria-haspopup="dialog">
+                <strong>ЧПУ</strong><span>Обработка металла</span>
+              </button>
+              <button type="button" data-work="docs" aria-haspopup="dialog">
+                <strong>Документация</strong><span>Справочник в КОНТУРЕ</span>
+              </button>
+            </div>
+          </article>
+          <article class="role hobby" id="hobby" aria-labelledby="hobby-name">
+            <header class="role-cover">
+              <span class="art" aria-hidden="true"></span><span class="x-grid" aria-hidden="true"></span>
+              <span class="role-code">{02}</span>
+              <h3 id="hobby-name">Хобби</h3>
+              <p>Ashes World / FiveM</p>
+            </header>
+            <div class="project-list">
+              <button type="button" data-work="devices" aria-haspopup="dialog">
+                <strong>3D-устройства</strong><span>КПК, корпуса и плеер</span>
+              </button>
+              <button type="button" data-work="systems" aria-haspopup="dialog">
+                <strong>Игровые системы</strong><span>Находки, гонки, ресурсы</span>
+              </button>
+              <button type="button" data-work="world" aria-haspopup="dialog">
+                <strong>Редактор мира</strong><span>Локации и 3D-модели</span>
+              </button>
+              <button type="button" data-work="depth" aria-haspopup="dialog">
+                <strong>Объёмный интерфейс</strong><span>Ангар / механик</span>
+              </button>
+            </div>
+          </article>
+        </div>
+        <p class="role-hint">Открой проект и выбери пример. Схемы и интерактивные модели используют демонстрационные данные.</p>
+      </div>
+    </section>
+    <section id="stats" class="stats wrap" aria-labelledby="stats-heading">
+      <header class="section-title">
+        <p>Активность с 2023 года</p>
+        <h2 id="stats-heading"><span>/</span> Статистика</h2>
+      </header>
+      <noscript><p>Для интерактивных примеров и графиков нужен JavaScript.</p></noscript>
+      <div id="stat-content" hidden>
+        <dl class="counters">
+          <div><dt>Вклады на GitHub</dt><dd id="total"></dd></div>
+          <div><dt>Мои коммиты</dt><dd id="commit-count"></dd></div>
+          <div><dt>Исходные файлы</dt><dd id="files"></dd></div>
+          <div><dt>Файлы базы</dt><dd id="base-files"></dd></div>
+        </dl>
+        <div class="tabs" aria-label="Разделы статистики" role="group">
+          <button type="button" data-tab="contributions" data-history="days" aria-controls="contributions" aria-pressed="true">Вклады</button>
+          <button type="button" data-tab="contributions" data-history="commits" aria-controls="contributions" aria-pressed="false">Коммиты</button>
+          <button type="button" data-tab="languages" aria-controls="languages" aria-pressed="false">Языки</button>
+          <button type="button" data-tab="file-chart" aria-controls="file-chart" aria-pressed="false">Файлы</button>
+        </div>
+        <div class="charts">
+          <section id="contributions" aria-label="Календарь активности">
+            <header class="chart-top">
+              <h3 id="period" aria-live="polite"></h3>
+              <div id="years" class="years" role="group" aria-label="Выбор года"></div>
+            </header>
+            <div class="scale-row">
+              <label class="date-label">Дата <input type="date" id="pick-date" aria-label="День в календаре"></label>
+              <output id="day-focus" for="pick-date"></output>
+              <span class="scale" aria-label="От нуля до десяти и более за день">0 <i></i><i></i><i></i><i></i><i></i> 10+</span>
+            </div>
+            <div class="calendar" id="calendar"></div>
+            <p class="note" id="snapshot"></p>
+          </section>
+          <section id="languages" aria-label="Языки и разметка" hidden>
+            <header class="chart-top"><h3>Языки и разметка</h3>
+              <div role="group" class="years" aria-label="Показатель">
+                <button type="button" data-unit="count" aria-pressed="true">Количество</button>
+                <button type="button" data-unit="share" aria-pressed="false">Доля, %</button>
+              </div>
+            </header>
+            <div id="language-bars" aria-live="polite"></div>
+            <p class="note">Количество файлов в выбранных игровых и инженерных проектах. Каждый файл учитывается один раз, независимо от его размера.</p>
+          </section>
+          <section id="file-chart" aria-label="Файлы базы" hidden>
+            <header class="chart-top"><h3>Файлы базы</h3><span id="file-stamp"></span></header>
+            <div id="file-bars"></div>
+            <p class="note">Здесь собраны программы для станков, проекты, чертежи и заметки из рабочей и учебной базы. Каждый файл учтён один раз. Длина полосы показывает долю категории в общем числе файлов.</p>
+          </section>
+        </div>
+      </div>
+      <p class="no-data" hidden>Сводка недоступна.</p>
+    </section>
+    <section id="about" class="about" aria-labelledby="about-title">
+      <div class="wrap bio">
+        <div class="portrait"><img src="assets/img/portrait.svg" width="404" height="351" alt="ASCII-портрет Vollmond" loading="lazy"></div>
+        <div>
+          <header class="section-title">
+            <p>Об авторе / @Vollmond410</p>
+            <h2 id="about-title"><span>/</span> Vollmond</h2>
+          </header>
+          <p>На работе занимаюсь обработкой металла на станках с ЧПУ. В КОМПАС-3D создаю модели деталей и оформляю чертежи. Для расчётов и разбора управляющих программ разрабатываю КОНТУР.</p>
+          <p>В свободное время развиваю Ashes World. Придумываю игровые механики, пишу серверную логику и делаю 3D-модели. Для сборки локаций разрабатываю собственный редактор мира.</p>
+          <div class="contacts" id="contacts"><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span>.vollmond</span> <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span>@vollmond410</span> <span class="out" aria-hidden="true">↗</span></a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a href="#top">VOLLMOND</a><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span class="out" aria-hidden="true">↗</span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span class="out" aria-hidden="true">↗</span></a><a href="#top">[Наверх ↑]</a></footer>
+  <dialog id="work" aria-labelledby="work-title">
+    <div class="work-head"><span id="work-label"></span><button id="close-work" type="button" aria-label="Закрыть пример" autofocus>[ Закрыть × ]</button></div>
+    <div class="work-modes years" role="group" aria-label="Примеры проекта" hidden></div>
+    <div class="work-body">
+      <div class="work-copy">
+        <h2 id="work-title" aria-live="polite"></h2>
+        <p id="work-text"></p>
+        <div id="work-task" aria-live="polite"></div>
+        <p id="work-note" class="note"></p>
+      </div>
+      <div class="work-demo"></div>
+    </div>
+    <div class="work-nav"><button id="prev-work" type="button">← Назад</button><span id="work-number"></span><button id="next-work" type="button">Далее →</button></div>
+  </dialog>
+</body>
+</html>
