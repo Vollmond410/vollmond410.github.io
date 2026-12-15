@@ -176,7 +176,7 @@ nav a { display:inline-flex; align-items:center; gap: 3px; white-space: nowrap; 
 }
 .stats { padding-top: var(--section); padding-bottom:var(--section) }
 .counters { display:grid; grid-template-columns: repeat(4,1fr); margin: 0 0 64px; padding:30px 0; border-block:1px solid var(--line); gap:8px }
-.counters div { display:flex; flex-direction:column-reverse; gap:5px }
+.counters div { display:flex; flex-direction:column-reverse; justify-content:flex-end; gap:5px }
 .counters dt { font-size:clamp(15px,1.34vw,21px); color:#c6c4c5;text-transform:uppercase }
 .counters dd { font-size:clamp(43px,4.9vw,76px); line-height:1.05; color:white }
 .counters div:not(:first-child) { border-left:1px solid var(--line);padding-left:clamp(13px,3vw,52px) }

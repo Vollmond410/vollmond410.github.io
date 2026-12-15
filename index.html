@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="assets/devices.css">
   <link rel="stylesheet" href="assets/ash.css">
   <link rel="stylesheet" href="assets/kontur.css">
-  <script defer src="assets/data/stats.js"></script>
+  <script defer src="assets/data/stats.js?v=2"></script>
   <script defer src="assets/demos.js"></script>
   <script defer src="assets/engineering.js"></script>
   <script defer src="assets/restoration.js"></script>
@@ -35,7 +35,7 @@
   <script defer src="assets/hangar.js"></script>
   <script defer src="assets/mechanic.js"></script>
   <script defer src="assets/airfield.js"></script>
-  <script defer src="assets/app.js"></script>
+  <script defer src="assets/app.js?v=2"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -139,19 +139,18 @@
       <noscript><p>Для интерактивных примеров и графиков нужен JavaScript.</p></noscript>
       <div id="stat-content" hidden>
         <dl class="counters">
-          <div><dt>Вклады на GitHub</dt><dd id="total"></dd></div>
-          <div><dt>Мои коммиты</dt><dd id="commit-count"></dd></div>
+          <div><dt>Коммиты и другие действия</dt><dd id="total"></dd></div>
+          <div><dt>Активные дни</dt><dd id="active-days"></dd></div>
           <div><dt>Исходные файлы</dt><dd id="files"></dd></div>
           <div><dt>Файлы базы</dt><dd id="base-files"></dd></div>
         </dl>
         <div class="tabs" aria-label="Разделы статистики" role="group">
-          <button type="button" data-tab="contributions" data-history="days" aria-controls="contributions" aria-pressed="true">Вклады</button>
-          <button type="button" data-tab="contributions" data-history="commits" aria-controls="contributions" aria-pressed="false">Коммиты</button>
+          <button type="button" data-tab="activity" aria-controls="activity" aria-pressed="true">Коммиты</button>
           <button type="button" data-tab="languages" aria-controls="languages" aria-pressed="false">Языки</button>
           <button type="button" data-tab="file-chart" aria-controls="file-chart" aria-pressed="false">Файлы</button>
         </div>
         <div class="charts">
-          <section id="contributions" aria-label="Календарь активности">
+          <section id="activity" aria-label="Активность на GitHub">
             <header class="chart-top">
               <h3 id="period" aria-live="polite"></h3>
               <div id="years" class="years" role="group" aria-label="Выбор года"></div>
@@ -177,7 +176,7 @@
           <section id="file-chart" aria-label="Файлы базы" hidden>
             <header class="chart-top"><h3>Файлы базы</h3><span id="file-stamp"></span></header>
             <div id="file-bars"></div>
-            <p class="note">Здесь собраны программы для станков, проекты, чертежи и заметки из рабочей и учебной базы. Каждый файл учтён один раз. Длина полосы показывает долю категории в общем числе файлов.</p>
+            <p class="note">Здесь собраны программы для станков, проекты, чертежи и заметки из рабочей и учебной базы. Для ADEM учитываются только проекты .adm. Каждый файл учтён один раз. Длина полосы показывает долю категории в общем числе файлов.</p>
           </section>
         </div>
       </div>

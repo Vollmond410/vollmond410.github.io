@@ -257,19 +257,16 @@
   const date = stamp => new Date(stamp).toLocaleDateString('ru-RU', {timeZone:'UTC'});
   const sum = (items, field) => items.reduce((v, item) => v + item[field], 0);
   const plural = new Intl.PluralRules('ru');
-  const contributions = value => number(value) + ' ' + ({
-    one:'вклад', few:'вклада', many:'вкладов'
+  const actions = value => number(value) + ' ' + ({
+    one:'действие', few:'действия', many:'действий'
   })[plural.select(value)];
   function choose(buttons, selected) {
     for (const button of buttons) button.setAttribute('aria-pressed', button === selected);
   }
 
-  const commits = value => number(value) + ' ' + ({
-    one:'коммит', few:'коммита', many:'коммитов'
-  })[plural.select(value)];
   const countAll = values => values.reduce((a,b) => a+b, 0);
 
-  function yearRow({year, values}, format) {
+  function yearRow({year, days:values}) {
     const total = countAll(values);
     const row = make('div', 'cal-row');
     const heading = make('div', 'cal-year');
@@ -302,7 +299,7 @@
       cell.dataset.date = day.toISOString().slice(0, 10);
       const value = values[i-offset];
       cell.dataset.level = value >= 10 ? 4 : value >= 6 ? 3 : value >= 3 ? 2 : value > 0 ? 1 : 0;
-      cell.title = date(day) + ' · ' + format(value);
+      cell.title = date(day) + ' · ' + actions(value);
       cell.setAttribute('aria-label', cell.title);
       grid.append(cell);
     }
@@ -311,40 +308,34 @@
     return row;
   }
 
-  function calendar({years, asOf, repositoryCount}) {
+  function calendar({years, asOf}) {
     const grid = $('#calendar');
     const output = $('#day-focus');
     const picker = $('#pick-date');
     const group = $('#years');
-    let mode = 'days';
-    let selected = years;
     const filters = [null, ...years].map(entry => {
       const button = make('button', '', entry ? entry.year : 'Все');
       button.type = 'button';
       group.append(button);
       button.addEventListener('click', () => {
         choose(filters, button);
-        selected = entry ? [entry] : years;
-        render();
+        render(entry ? [entry] : years);
       });
       return button;
     });
-    function render() {
-      const entries = selected.map(entry => ({year:entry.year, values:entry[mode]}));
-      const format = mode === 'days' ? contributions : commits;
-      const all = entries.flatMap(entry => entry.values);
+    function render(entries) {
+      const all = entries.flatMap(entry => entry.days);
       const active = all.filter(Boolean).length;
       const days = {one:'активный день', few:'активных дня', many:'активных дней'};
-      $('#period').textContent = format(countAll(all)) + ' · ' + number(active) + ' ' + days[plural.select(active)];
-      grid.replaceChildren(...entries.map(entry => yearRow(entry, format)));
+      $('#period').textContent = actions(countAll(all)) + ' · ' + number(active) + ' ' + days[plural.select(active)];
+      grid.replaceChildren(...entries.map(yearRow));
       picker.min = Math.min(...entries.map(y => y.year)) + '-01-01';
       const last = Math.max(...entries.map(y => y.year)) + '-12-31';
       picker.max = last < asOf ? last : asOf;
       const stamp = picker.value && picker.validity.valid ? picker.value : picker.max;
       select(grid.querySelector('[data-date="' + stamp + '"]'));
-      $('#snapshot').textContent = date(picker.min) + ' — ' + date(picker.max) + '. ' + (mode === 'days'
-        ? 'Календарь профиля GitHub включает коммиты и другие вклады. Выбери день, чтобы увидеть точное число.'
-        : 'Мои коммиты по дате авторства. Локальных репозиториев в выборке — ' + repositoryCount + '. Повторяющиеся коммиты учтены один раз.');
+      $('#snapshot').textContent = date(picker.min) + ' — ' + date(picker.max) +
+        '. График объединяет коммиты и все остальные действия, которые GitHub учитывает в календаре профиля. Выбери день, чтобы увидеть их число.';
     }
     function select(cell) {
       const tabStop = cell.parentElement.querySelector('[tabindex="0"]');
@@ -382,12 +373,7 @@
       if (next && next.matches('button')) next.focus();
     });
     choose(filters, filters[0]);
-    render();
-    return next => {
-      if (next === mode) return;
-      mode = next;
-      render();
-    };
+    render(years);
   }
 
   function bars(target, values, unit) {
@@ -439,20 +425,20 @@
       return;
     }
     const {years, languages, files} = data;
-    const total = countAll(years.flatMap(entry => entry.days));
-    $('#headline-data').textContent = contributions(total) + ' с ' + Math.min(...years.map(y => y.year)) + ' года';
+    const days = years.flatMap(entry => entry.days);
+    const total = countAll(days);
+    $('#headline-data').textContent = actions(total) + ' с ' + Math.min(...years.map(y => y.year)) + ' года';
     $('#total').textContent = number(total);
-    $('#commit-count').textContent = number(countAll(years.flatMap(entry => entry.commits)));
+    $('#active-days').textContent = number(days.filter(Boolean).length);
     $('#files').textContent = number(sum(languages, 'count'));
     $('#base-files').textContent = number(sum(files, 'count'));
     $('#stat-content').hidden = false;
     const tabs = $$('[data-tab]');
     const units = $$('[data-unit]');
-    const switchHistory = calendar(data);
+    calendar(data);
     tabs.forEach(tab => tab.addEventListener('click', () => {
       choose(tabs, tab);
-      for (const t of tabs) document.getElementById(t.dataset.tab).hidden = t.dataset.tab !== tab.dataset.tab;
-      if (tab.dataset.history) switchHistory(tab.dataset.history);
+      for (const t of tabs) document.getElementById(t.dataset.tab).hidden = t !== tab;
     }));
     units.forEach(button => button.addEventListener('click', () => {
       choose(units, button);
