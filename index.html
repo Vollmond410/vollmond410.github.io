@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Terminus.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/img/zone.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="assets/style.css?v=8">
+  <link rel="stylesheet" href="assets/style.css?v=9">
   <template id="demo-assets">
     <link rel="stylesheet" href="assets/demos.css?v=7">
     <link rel="stylesheet" href="assets/engineering.css?v=7">
@@ -37,7 +37,7 @@
     <script defer src="assets/airfield.js?v=4"></script>
   </template>
   <script defer src="assets/data/stats.js?v=3"></script>
-  <script defer src="assets/app.js?v=8"></script>
+  <script defer src="assets/app.js?v=9"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -58,7 +58,7 @@
     </nav>
   </header>
   <main>
-    <section class="hero" aria-label="Vollmond">
+    <section class="hero" aria-label="Vollmond" data-weather="rain">
       <div class="backdrop" aria-hidden="true">
         <img class="scene" src="assets/img/zone.webp" alt="" width="1670" height="942" fetchpriority="high">
         <div class="mist"></div>
@@ -81,14 +81,45 @@
           <span class="pulse-chart" aria-hidden="true"></span>
           <span id="headline-data">Статистика</span>
         </a>
-        <button class="motion" type="button" aria-label="Остановить анимацию" title="Остановить анимацию">
-          <span>Анимация</span>
-          <svg width="44" height="44" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
-            <circle cx="22" cy="22" r="21" fill="none" stroke="currentColor"/>
-            <path class="pause-icon" d="M17 15h3v14h-3zM24 15h3v14h-3z"/>
-            <path class="play-icon" d="M18 14l12 8-12 8Z"/>
-          </svg>
-        </button>
+        <div class="atmos" role="group" aria-label="Атмосфера главной страницы">
+          <button type="button" class="weather-toggle" aria-expanded="false" aria-controls="weather-panel" title="Погода и громкость">
+            <svg class="weather-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path id="cloud" d="M5 15a4 4 0 0 1 .8-7.9 6.4 6.4 0 0 1 12.35 1.1A3.5 3.5 0 0 1 19 15"/>
+              <path id="shower" d="m9 14-1 3m5-2-2 6m6-7-1 3"/>
+              <path id="haze" d="M4 8h8a2.5 2.5 0 1 0-2.5-2.5M2 12h17a2.5 2.5 0 1 0-2.5-2.5M5 16h9a2.5 2.5 0 1 1-2.5 2.5"/>
+              <path id="bolt" d="m13 11-4 6h5l-3 5"/>
+            </svg>
+            <span>Дождь</span>
+            <svg class="caret" viewBox="0 0 12 8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m1 7 5-5 5 5"/></svg>
+          </button>
+          <div id="weather-panel" hidden>
+            <div class="weather-options" role="radiogroup" aria-label="Погода">
+              <label><input type="radio" name="weather" value="rain" checked><span>Дождь</span></label>
+              <label><input type="radio" name="weather" value="fog"><span>Туман</span></label>
+              <label><input type="radio" name="weather" value="storm"><span>Гроза</span></label>
+            </div>
+            <div class="volume-row">
+              <label for="ambience-volume">Громкость</label>
+              <output for="ambience-volume" id="volume-value">35%</output>
+              <input id="ambience-volume" type="range" min="0" max="100" value="35">
+            </div>
+          </div>
+          <button class="sound-toggle" type="button" aria-label="Включить звук окружения" title="Включить звук окружения">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+              <path class="sound-off" d="m16 10 5 5m0-5-5 5"/>
+              <path class="sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10.5 10.5 0 0 1 0 14"/>
+            </svg>
+          </button>
+          <button class="motion" type="button" aria-label="Остановить анимацию" title="Остановить анимацию">
+            <svg width="40" height="40" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
+              <circle cx="22" cy="22" r="21" fill="none" stroke="currentColor"/>
+              <path class="pause-icon" d="M17 15h3v14h-3zM24 15h3v14h-3z"/>
+              <path class="play-icon" d="M18 14l12 8-12 8Z"/>
+            </svg>
+          </button>
+          <span class="audio-note" role="status"></span>
+        </div>
       </div>
     </section>
     <section class="portfolio" id="portfolio" aria-labelledby="work-heading">

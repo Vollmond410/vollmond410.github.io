@@ -85,14 +85,16 @@ img, canvas { display: block }
 .scene {
   object-fit:cover; object-position:64% 41%;
   filter:saturate(.58) contrast(1.11) brightness(.93);
+  transition:filter 1.2s ease;
 }
+.hero[data-weather=fog] .scene {filter:saturate(.36) contrast(.89) brightness(1.05)}
+.hero[data-weather=storm] .scene {filter:saturate(.76) contrast(1.15) brightness(.78)}
 .mist {
-  background:radial-gradient(ellipse at 38% 42%,#c2ced525,transparent 35%),radial-gradient(ellipse at 14% 66%,#ccd1d722,transparent 30%);
-  animation:fog 18s ease-in-out infinite alternate;
-  mix-blend-mode:screen;
+  background:radial-gradient(ellipse at 38% 42%,#c2ced555,transparent 41%),radial-gradient(ellipse at 14% 66%,#ccd1d744,transparent 41%);
+  opacity:.33;transition:opacity 1.2s;
 }
-#rain { opacity:.43 }
-@keyframes fog { from { transform:translateX(-8%); opacity:.5 } to { transform:translateX(18%); opacity:1 } }
+.hero[data-weather=fog] .mist {opacity:1}
+.hero[data-weather=storm] .mist {opacity:.14}
 .shade {
   background:
     linear-gradient(180deg,#050708bd,transparent 26%,transparent 60%,#08090ae0 96%,var(--bg)),
@@ -162,14 +164,46 @@ img, canvas { display: block }
 .hero-stats:is(:hover,:focus-visible) i {opacity:1}
 #headline-data {font-size:clamp(21px,1.65vw,31px)}
 #headline-data small {display:block; font-size:clamp(16px,1.14vw,21px); color:#b8bdc1; margin-top:.16em}
-.motion {display:flex;align-items:center;gap:15px; color:#cfd3d6; min-height:44px; font-size:clamp(17px,1.22vw,22px)}
-.motion svg {width:clamp(42px,2.7vw,50px);height:auto;color:#f3f5f7;transition:color .2s}
-.motion circle {stroke-opacity:.55}
-.motion:is(:hover,:focus-visible) svg {color:var(--accent-light)}
-.play-icon,.paused .pause-icon,.no-js .motion {display:none}
+.atmos {
+  position:relative;display:flex;align-items:center;gap:clamp(6px,1vw,18px);
+  flex:none;color:#edf0f3;font-size:clamp(18px,1.33vw,22px);
+}
+.atmos button {display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
+.weather-toggle {gap:10px;padding:0 6px}
+.weather-toggle .caret {color:var(--ash);transition:transform .24s}
+.weather-toggle[aria-expanded=true] .caret {transform:rotate(180deg)}
+.weather-icon,.sound-toggle.audible {color:var(--accent-light)}
+.hero:not([data-weather=storm]) #bolt,.hero:not([data-weather=rain]) #shower,
+.hero:not([data-weather=fog]) #haze,.hero[data-weather=fog] #cloud,
+.sound-toggle:not(.audible) .sound-on,.sound-toggle.audible .sound-off,
+.play-icon,.paused .pause-icon,.no-js .atmos {display:none}
 .paused .play-icon{display:inline}
-.paused .mist { animation-play-state:paused }
-.paused #rain { opacity:0 }
+.motion circle {stroke-opacity:.55}
+.motion svg {width:clamp(38px,2.7vw,50px);height:auto}
+#weather-panel,.audio-note:not(:empty) {
+  position:absolute;bottom:calc(100% + 15px);right:0;
+  width:min(312px,100vw - var(--edge)*2);
+  color:#f5f5f5;background:#0d1012f7;border:1px solid #ffffff36;
+  box-shadow:0 12px 40px #0007;padding:15px 18px;font-size:18px;
+}
+.weather-options {display:flex;gap:6px}
+.weather-options label {flex:1;position:relative;cursor:pointer}
+.weather-options input {position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;opacity:0}
+.weather-options span {display:block;text-align:center;line-height:44px;background:#ffffff0b}
+.weather-options label:hover span {color:var(--accent-light)}
+.weather-options input:checked+span {box-shadow:inset 0 -2px var(--accent-light);background:var(--accent-dark);color:var(--accent-light)}
+.weather-options input:focus-visible+span {outline:2px solid white;outline-offset:2px}
+.volume-row {margin-top:16px;display:grid;grid-template-columns:1fr auto;align-items:center}
+#volume-value {color:var(--accent-light)}
+#ambience-volume {grid-column:1/-1;width:100%;height:44px;margin:0 0 -10px;cursor:pointer}
+.audio-note:empty {display:none}
+@media(max-width:520px) {
+  .atmos {gap:0}
+  .weather-toggle {gap:5px;padding:0}
+  .weather-toggle span {display:none}
+  .weather-toggle .caret {width:10px}
+  .motion svg {width:34px}
+}
 @media(max-width:820px) {
   .masthead, .hero {--edge:clamp(20px,5.5vw,42px)}
   .masthead {min-height:78px;gap:14px}
@@ -208,16 +242,24 @@ img, canvas { display: block }
   .pulse-chart i {width:2px}
   #headline-data {font-size:19px}
   #headline-data small {font-size:15px}
-  .motion {justify-content:end; min-width:44px}
-  .motion span {display:none}
+  .hero-foot {gap:8px}
+}
+@media(min-width:375px) and (max-width:435px) {
+  .hero-stats {gap:8px}
+  .hero-stats .pulse-chart {gap:1px;min-width:0}
+  .hero-stats .pulse-chart i {width:2px}
+  #headline-data {flex:none;font-size:17px}
+}
+@media(max-width:374px) {
+  .hero-stats .pulse-chart {display:none}
+  #headline-data {font-size:18px}
 }
 @media(max-width:359px) {
   .hero-copy {padding-top:22svh}
   .action {--tile:46px;font-size:19px}
   .action [data-copy] {padding-inline:.82em}
-  .hero-foot, .hero-stats {gap:10px}
-  .pulse-chart {gap:1px}
-  #headline-data {font-size:18px}
+  .hero-foot {gap:4px}
+  #headline-data {font-size:17px}
 }
 @media(max-height:540px) and (orientation:landscape) {
   .masthead {min-height:60px}
@@ -566,7 +608,6 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 @media(prefers-reduced-motion:reduce){
  :root{scroll-behavior:auto}
  *,*::before,*::after{transition:none!important}
- .mist{animation:none}
 }
 
 /* Просмотр проекта */

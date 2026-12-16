@@ -46,69 +46,395 @@
     matchMedia('(max-width:820px)').addEventListener('change', () => setOpen(false));
   }
 
-  function atmosphere() {
-    const canvas = $('#rain');
+  // Весь звук синтезируем в браузере после нажатия, без загрузки записей.
+  function makeAmbience() {
+    let ctx, master, layers, rumble, mode, timer, active=false, ticket=0;
+    // Ветер, дождевой шум, капли, гул завода.
+    const levels={
+      rain:  [.37, .16, .43, .005],
+      fog:   [.49,   0,   0, .019],
+      storm: [.68, .27, .62, .006]
+    };
+
+    function build() {
+      ctx=new (window.AudioContext || window.webkitAudioContext)();
+      master=ctx.createGain();
+      master.gain.value=0;
+      master.connect(ctx.destination);
+      function input(src) {
+        const amp=ctx.createGain();
+        amp.gain.value=0;
+        src.connect(amp).connect(master);
+        return amp.gain;
+      }
+      function oscillator(hz) {
+        const osc=ctx.createOscillator();
+        osc.frequency.value=hz;
+        osc.start();
+        return osc;
+      }
+      function loop(seconds, fill) {
+        const src=ctx.createBufferSource();
+        const buffer=ctx.createBuffer(2,24000*seconds,24000);
+        for(let ch=0;ch<2;ch++) fill(buffer.getChannelData(ch));
+        src.buffer=buffer;
+        src.loop=true;
+        src.start();
+        return src;
+      }
+      const noise=loop(5, data=>{
+        for(let i=0;i<data.length;i++) data[i]=Math.random()-.5;
+      });
+      function low(hz) {
+        const filter=ctx.createBiquadFilter();
+        filter.frequency.value=hz;
+        noise.connect(filter);
+        return filter;
+      }
+      // Порывы ветра, шорох осадков и удары отдельных капель.
+      const wind=low(210), gust=ctx.createGain();
+      gust.gain.value=96;
+      oscillator(.083).connect(gust).connect(wind.frequency);
+      const drops=loop(9, data=>{
+        for(let i=0;i<700;i++) {
+          const at=Math.floor(Math.random()*data.length), pitch=.17+Math.random()*.61;
+          let a=.05+Math.random()**3*.32;
+          for(let j=0;j<280;j++,a*=.983) {
+            data[(at+j)%data.length]+=a*(Math.random()-.5+.23*Math.sin(pitch*j));
+          }
+        }
+      });
+      const motor=ctx.createGain();
+      oscillator(58).connect(motor);
+      oscillator(116.36).connect(motor);
+      layers=[wind,low(3100),drops,motor].map(input);
+      rumble=input(low(159));
+    }
+
+    function hush() {
+      const t=ctx.currentTime;
+      rumble.cancelScheduledValues(t);
+      rumble.setTargetAtTime(0,t,.045);
+    }
+    function thunder() {
+      if(!active || mode!=='storm' || ctx.state!=='running') return;
+      const t=ctx.currentTime, delay=.5+Math.random();
+      hush();
+      rumble.setTargetAtTime(2.35,t+.04,.095);
+      rumble.setTargetAtTime(.49,t+.34,.29);
+      rumble.setTargetAtTime(1.56,t+delay,.21);
+      rumble.setTargetAtTime(0,t+delay+.5,.67);
+    }
+    function tune(next, volume) {
+      if(!active) return;
+      mode=next;
+      const t=ctx.currentTime;
+      if(mode!=='storm') hush();
+      layers.forEach((g,i)=>g.setTargetAtTime(levels[mode][i],t,.28));
+      master.gain.setTargetAtTime(volume,t,.05);
+    }
+    function silence() {
+      if(!active) return;
+      active=false;
+      ++ticket;
+      hush();
+      master.gain.setTargetAtTime(0,ctx.currentTime,.018);
+      timer=setTimeout(()=>ctx.suspend().catch(()=>{}),180);
+    }
+    async function start(next, volume) {
+      clearTimeout(timer);
+      const id=++ticket;
+      let timeout;
+      try {
+        if(!ctx || ctx.state==='closed') {
+          active=false;
+          try { build(); }
+          catch(error) {
+            ctx?.close().catch(()=>{});
+            ctx=null;
+            throw error;
+          }
+        }
+        active=true;
+        tune(next,volume);
+        await Promise.race([ctx.resume(),new Promise((_,reject)=>{
+          timeout=setTimeout(()=>reject(new Error('Звук недоступен')),3000);
+        })]);
+        if(ctx.state!=='running') throw new Error('Воспроизведение приостановлено');
+      } catch(error) {
+        if(id===ticket) {
+          silence();
+          throw error;
+        }
+      } finally { clearTimeout(timeout); }
+    }
+    return {start,silence,tune,thunder};
+  }
+
+  function weatherScene(canvas, thunder) {
     const ctx = canvas.getContext('2d');
-    const button = $('.motion');
-    const media = matchMedia('(prefers-reduced-motion: reduce)');
-    let paused = media.matches;
-    let visible = true;
-    let frame = 0, last = 0;
-    let width, height, drops;
+    if (!ctx) return () => {};
+    const image = $('.scene');
+    const random = Math.random;
+    const lamps = [[465,68],[262,253],[654,233],[699,223],[843,286],[1019,223],[645,444],[1536,345],[1443,579]];
+    const towers = [[706,225],[842,289]];
+    let width, height, scale, left, top, drops;
+    let mode, running = false, frame, last, elapsed = 0;
+    let glowAt, rumbleAt, glowX;
+
+    // Мягкие пятна рисуем один раз. В кадре меняются только размер, положение и прозрачность.
+    function spot(rgb) {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 128;
+      const pen = tile.getContext('2d');
+      const gradient = pen.createRadialGradient(64,64,0,64,64,64);
+      for (const [radius,opacity] of [[0,1],[.28,.6],[.75,.09],[1,0]]) {
+        gradient.addColorStop(radius,'rgba('+rgb+','+opacity+')');
+      }
+      pen.fillStyle = gradient;
+      pen.fillRect(0,0,128,128);
+      return tile;
+    }
+    const fog = spot('191,210,220'), light = spot('255,73,36'), sky = spot('194,218,255');
+    function stamp(tile,x,y,w,h,opacity) {
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(tile,x-w/2,y-h/2,w,h);
+    }
 
     function resize() {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      const ratio = Math.min(1.5, window.devicePixelRatio || 1);
-      canvas.width = width * ratio;
-      canvas.height = height * ratio;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      drops = Array.from({length: Math.min(600, Math.round(width * height / 2750))}, () => ({
-        x: Math.random() * width, y: Math.random() * height, size: 4 + Math.random() * 22
-      }));
+      if (!width || !height) return;
+      const ratio = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(2300000/(width*height)));
+      canvas.width = Math.round(width*ratio);
+      canvas.height = Math.round(height*ratio);
+      ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+      // Сопоставляем координаты на исходной обложке с областью object-fit: cover.
+      const [x,y] = getComputedStyle(image).objectPosition.split(' ').map(parseFloat);
+      const w = +image.getAttribute('width'), h = +image.getAttribute('height');
+      scale = Math.max(width/w,height/h);
+      left = (width-w*scale)*x/100;
+      top = (height-h*scale)*y/100;
+      drops = Array.from({length:Math.min(1100,Math.round(width*height/1520))},()=>
+        ({x:random()*width,y:random()*height,size:5+random()**2*24}));
+      if (!running && mode) draw(0);
     }
 
-    function rain(time) {
-      frame = requestAnimationFrame(rain);
-      const dt = Math.min(time - last, 65);
-      if (dt < 30) return;
-      last = time;
-      ctx.clearRect(0, 0, width, height);
-      ctx.strokeStyle = 'rgba(217,230,240,.48)';
-      ctx.lineWidth = .72;
+    function draw(dt) {
+      if (!width || !height) return;
+      elapsed += dt;
+      const storm = mode==='storm', mist = mode==='fog';
+      const t = elapsed, gust = Math.sin(.47*t)+.45*Math.sin(1.17*t);
+      ctx.clearRect(0,0,width,height);
+
+      // Пар от градирен поднимается и сносится ветром в верхних слоях.
+      for (const [x,y] of towers) {
+        for (let i=0;i<6;i++) {
+          const age = (i/6+t*(storm ? .144 : .089))%1;
+          const size = scale*(106+age*195);
+          stamp(fog,left+(x+age*(132+14*gust))*scale,top+(y-173*age)*scale,
+            size,size*.73,.084*Math.sin(Math.PI*age));
+        }
+      }
+      // Два плана дымки. Даже в портретной ориентации они остаются в кадре.
+      for (let i=0;i<8;i++) {
+        const pos = (i*.38197+t*(i%2 ? .014 : .023))%1;
+        stamp(fog,(pos*1.9-.45)*width,height*(.46+.075*(i%4)+.036*Math.sin(i+t*.3)),
+          width*.88,height*(i%2 ? .35 : .23),mist ? .29 : storm ? .045 : .064);
+      }
+      for (const [i,[x,y]] of lamps.entries()) {
+        const pulse = Math.max(0,Math.cos(t*2.15+i*1.7))**5;
+        const size = (22+16*pulse)*scale;
+        stamp(light,left+x*scale,top+y*scale,size,size,.09+.49*pulse);
+      }
+
+      // Одна плавная зарница в облаках, затем запаздывающий раскат.
+      if (running && storm) {
+        const age = t-glowAt;
+        if (age>=0 && age<1.6) {
+          stamp(sky,glowX*width,.12*height,width*.96,height*.94,.28*Math.sin(Math.PI*age/1.6)**2);
+        }
+        if (t>=rumbleAt) {
+          thunder();
+          scheduleGlow(15+random()*21);
+        }
+      }
+      if (mist) return;
+      const slope = storm ? .34+.079*gust : .17+.036*gust;
+      const count = storm ? drops.length : Math.floor(drops.length*.58);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = storm ? 'rgba(204,222,239,.29)' : 'rgba(217,230,240,.21)';
+      ctx.lineWidth = storm ? .88 : .74;
       ctx.beginPath();
-      for (const drop of drops) {
-        const shift = dt * (.29 + .03 * drop.size);
-        drop.y += shift;
-        drop.x -= .24 * shift;
-        if (drop.y > height + drop.size) { drop.y = -drop.size; drop.x = Math.random() * width; }
-        if (drop.x < -drop.size) drop.x = width;
-        ctx.moveTo(drop.x, drop.y);
-        ctx.lineTo(drop.x + .24 * drop.size, drop.y - drop.size);
+      for (let i=0;i<count;i++) {
+        const d = drops[i], length = d.size*(storm?1.38:1);
+        const travel = dt*(245+31*length);
+        d.y += travel;
+        d.x -= slope*travel;
+        if (d.y>height+length) { d.y = -random()*30; d.x = random()*width; }
+        if (d.x< -length) d.x += width+length;
+        ctx.moveTo(d.x,d.y);
+        ctx.lineTo(d.x+length*slope,d.y-length);
       }
       ctx.stroke();
     }
 
-    function refresh() {
-      cancelAnimationFrame(frame);
-      root.classList.toggle('paused', paused);
-      button.title = paused ? 'Включить анимацию' : 'Остановить анимацию';
-      button.setAttribute('aria-label', button.title);
-      if (ctx && !paused && visible && !document.hidden) frame = requestAnimationFrame(rain);
+    function scheduleGlow(delay) {
+      glowAt = elapsed+delay;
+      rumbleAt = glowAt+2.6+random()*1.7;
+      glowX = .32+.4*random();
     }
-
-    if (ctx) {
+    function tick(now) {
+      frame = requestAnimationFrame(tick);
+      const dt = now-last;
+      if (dt<(mode==='fog'?62:32)) return;
+      last = now;
+      draw(Math.min(dt,100)/1000);
+    }
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+    else {
       resize();
-      new ResizeObserver(resize).observe(canvas);
-      new IntersectionObserver(([entry]) => {
+      window.addEventListener('resize',resize);
+    }
+    return (weather,animate)=>{
+      if (weather===mode && running===animate) return;
+      cancelAnimationFrame(frame);
+      mode = weather;
+      running = animate;
+      scheduleGlow(2+random()*3);
+      draw(0);
+      if (running) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    };
+  }
+
+  function atmosphere() {
+    const hero = $('.hero'), work = $('#work'), canvas = $('#rain');
+    const controls = $('.atmos'), toggle = $('.weather-toggle'), panel = $('#weather-panel');
+    const sound = $('.sound-toggle'), motion = $('.motion'), note = $('.audio-note');
+    const volume = $('#ambience-volume'), readout = $('#volume-value');
+    const options = $$('.weather-options input');
+    const media = matchMedia('(prefers-reduced-motion: reduce)');
+    const key = 'vollmond.atmosphere';
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+    const choice = options.find(input=>input.value===saved?.weather) || options[0];
+    let weather = choice.value;
+    let manualPause = saved?.paused===true;
+    let paused = media.matches || manualPause;
+    let visible = !window.IntersectionObserver, away = false;
+    let ambience, enabled = false, playing = false, attempt = 0, noteTimer;
+    volume.value = Number.isInteger(saved?.volume) ? saved.volume : 35;
+    const scene = weatherScene(canvas,()=>ambience?.thunder());
+
+    // Сохраняем настройки на этом устройстве. После перезагрузки звук всегда выключен.
+    function save() {
+      try {
+        localStorage.setItem(key,JSON.stringify({weather,volume:+volume.value,paused:manualPause}));
+      } catch {}
+    }
+    function describe(button,text) {
+      button.title = text;
+      button.setAttribute('aria-label',text);
+    }
+    function openPanel(open) {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded',String(open));
+    }
+    function refresh() {
+      const active = visible && !away && !document.hidden && !work.open;
+      if (!active) openPanel(false);
+      root.classList.toggle('paused',paused);
+      describe(motion,paused?'Включить анимацию':'Остановить анимацию');
+      scene(weather,active && !paused);
+      readout.value = volume.value+'%';
+      volume.setAttribute('aria-valuetext',readout.value);
+      describe(sound,enabled?'Выключить звук окружения':'Включить звук окружения');
+      sound.classList.toggle('audible',enabled);
+      const audible = active && enabled;
+      const gain = volume.value/100;
+      if (playing===audible) {
+        if (playing) ambience.tune(weather,gain);
+        return;
+      }
+      const ticket = ++attempt;
+      playing = audible;
+      if (!playing) return ambience.silence();
+      ambience ||= makeAmbience();
+      note.textContent = '';
+      ambience.start(weather,gain).catch(()=>{
+        if (ticket!==attempt) return;
+        enabled = false;
+        refresh();
+        openPanel(false);
+        note.textContent = 'Не удалось включить звук. Попробуй ещё раз.';
+        clearTimeout(noteTimer);
+        noteTimer = setTimeout(()=>{ note.textContent = ''; },4000);
+      });
+    }
+    function select(input) {
+      input.checked = true;
+      hero.dataset.weather = weather = input.value;
+      const label = input.nextElementSibling.textContent;
+      toggle.querySelector('span').textContent = label;
+      toggle.setAttribute('aria-label','Погода и громкость. Сейчас '+label.toLowerCase());
+      refresh();
+    }
+    toggle.addEventListener('click',()=>{
+      note.textContent = '';
+      openPanel(panel.hidden);
+    });
+    controls.addEventListener('keydown',event=>{
+      if (event.key==='Escape' && !panel.hidden) {
+        openPanel(false);
+        toggle.focus({preventScroll:true});
+      }
+    });
+    document.addEventListener('pointerdown',event=>{
+      if (!controls.contains(event.target)) openPanel(false);
+    });
+    controls.addEventListener('focusout',event=>{
+      if (event.relatedTarget && !controls.contains(event.relatedTarget)) openPanel(false);
+    });
+    for (const input of options) input.addEventListener('change',()=>{
+      select(input);
+      save();
+    });
+    volume.addEventListener('input',()=>{
+      enabled = +volume.value>0;
+      refresh();
+    });
+    volume.addEventListener('change',save);
+    sound.addEventListener('click',()=>{
+      enabled = !enabled;
+      if (enabled && +volume.value===0) {
+        volume.value = 35;
+        save();
+      }
+      refresh();
+    });
+    motion.addEventListener('click',()=>{
+      manualPause = paused = !paused;
+      save();
+      refresh();
+    });
+    media.addEventListener('change',()=>{
+      paused = media.matches || manualPause;
+      refresh();
+    });
+    select(choice);
+    if (window.IntersectionObserver) {
+      new IntersectionObserver(([entry])=>{
         visible = entry.isIntersecting;
         refresh();
       }).observe(canvas);
     }
-    button.addEventListener('click', () => { paused = !paused; refresh(); });
-    media.addEventListener('change', () => { paused = media.matches; refresh(); });
-    document.addEventListener('visibilitychange', refresh);
-    refresh();
+    new MutationObserver(refresh).observe(work,{attributes:true,attributeFilter:['open']});
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('pagehide',()=>{ away = true; refresh(); });
+    window.addEventListener('pageshow',()=>{ away = false; refresh(); });
   }
 
   function whenNear(element, margin, prepare) {
