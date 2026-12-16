@@ -111,7 +111,22 @@
     refresh();
   }
 
+  function whenNear(element, margin, prepare) {
+    if(!window.IntersectionObserver) return prepare();
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)) start();
+    },{rootMargin:margin+'px 0px'});
+    function start() {
+      observer.disconnect();
+      element.removeEventListener('focusin',start);
+      prepare();
+    }
+    element.addEventListener('focusin',start);
+    observer.observe(element);
+  }
+
   function portfolio() {
+    whenNear($('#portfolio .wrap'), 70, ()=>$('#portfolio').classList.add('with-art'));
     const dialog = $('#work');
     const demo = $('.work-demo');
     const modes = $('.work-modes');
@@ -135,19 +150,81 @@
       make('span', '', countLabel(cards.length, {one:'проект',few:'проекта',many:'проектов'})),
       make('span', '', countLabel(byId.size, {one:'пример',few:'примера',many:'примеров'}))
     );
-    function mount({id,group}) {
-      if(['cad','world','ui'].includes(id)) return window.mountWorkDemo(demo,id);
-      if(['cnc','feed'].includes(id)) return window.mountEngineeringDemo(demo,id==='feed'?'kontur':'cnc');
-      if(id==='depth') return window.mountAirfield(demo);
-      if(id==='cassette') return window.mountCassette(demo);
-      if(['sprocket','cam','gallery','docs'].includes(id)) return window.mountExhibit(demo,id);
-      if(id==='shelter') return window.mountShelterDemo(demo);
-      if(id==='restoration') return window.mountRestorationDemo(demo);
-      if(group==='kontur') return window.mountKontur(demo,id);
-      if(group==='devices') return window.mountDevice(demo,id);
-      return window.mountAsh(demo,id);
+    // Файлы и версии объявлены в инертном шаблоне index.html. В автономном
+    // HTML шаблона нет: стили и скрипты уже встроены при сборке.
+    const template=$('#demo-assets');
+    const urls=new Map();
+    const cache=new Map();
+    for(const node of template?.content.children || []) {
+      const url=node.getAttribute('src') || node.getAttribute('href');
+      urls.set(url.split('/').pop().split('?')[0],url);
     }
-    let current, cleanup;
+    function load(name) {
+      if(cache.has(name)) return cache.get(name);
+      const url=urls.get(name);
+      if(!url) throw new Error('В списке ресурсов нет '+name);
+      const css=name.endsWith('.css');
+      const tag=document.createElement(css?'link':'script');
+      if(css) { tag.rel='stylesheet'; tag.href=url; }
+      else tag.src=url;
+      const task=new Promise((resolve,reject)=>{
+        tag.onload=()=>resolve();
+        tag.onerror=()=>{
+          cache.delete(name);
+          tag.remove();
+          reject(new Error('Не удалось загрузить '+name));
+        };
+        document.head.append(tag);
+      });
+      // Одновременные переходы используют один и тот же запрос.
+      cache.set(name,task);
+      return task;
+    }
+    const modules=new Map();
+    function register(ids, assets, mount) {
+      const files=assets.split(' ');
+      for(const id of ids.split(' ')) modules.set(id,{files,mount});
+    }
+    register('analysis compare milling edm guide','kontur.css kontur.js','mountKontur');
+    register('cnc feed','demos.css engineering.css engineering.js','mountEngineeringDemo');
+    register('cad world ui','demos.css demos.js','mountWorkDemo');
+    register('sprocket','exhibits.css three.min.js exhibits.js','mountExhibit');
+    register('gallery cam docs','exhibits.css exhibits.js','mountExhibit');
+    register('pda shells','devices.css three.min.js devices.js','mountDevice');
+    register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js','mountCassette');
+    register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js','mountAirfield');
+    register('shelter','demos.css shelter.js','mountShelterDemo');
+    register('restoration','demos.css restoration.css restoration.js','mountRestorationDemo');
+    // После находки в амбаре можно перейти к восстановлению, не меняя вкладку.
+    register('barn','demos.css restoration.css ash.css restoration.js ash.js','mountAsh');
+    register('race gather camp brush hideouts','ash.css ash.js','mountAsh');
+
+    let current, cleanup, generation=0;
+    async function showDemo(id) {
+      const ticket=++generation;
+      const active=()=>ticket===generation && dialog.open;
+      const state=make('div','demo-state','Загружаю пример…');
+      state.setAttribute('role','status');
+      demo.setAttribute('aria-busy','true');
+      demo.replaceChildren(state);
+      try {
+        const {files,mount}=modules.get(id);
+        if(template) await Promise.all(files.map(load));
+        if(!active()) return;
+        demo.replaceChildren();
+        cleanup=window[mount](demo,id==='feed'?'kontur':id);
+      } catch(error) {
+        if(!active()) return;
+        console.error(error);
+        const retry=make('button','','Повторить');
+        retry.type='button';
+        retry.onclick=()=>showDemo(id);
+        state.replaceChildren('Не удалось открыть пример.',retry);
+        demo.replaceChildren(state);
+      } finally {
+        if(active()) demo.removeAttribute('aria-busy');
+      }
+    }
     function linkToExample(id) {
       const hash='#demo-'+id;
       if(location.hash===hash) return;
@@ -160,6 +237,8 @@
       }
     }
     function teardown() {
+      generation++;
+      demo.removeAttribute('aria-busy');
       if(typeof cleanup==='function') cleanup();
       cleanup=null;
       demo.replaceChildren();
@@ -196,7 +275,7 @@
       if(!dialog.open) dialog.showModal();
       (focusTab ? active : $('#close-work')).focus({preventScroll:true});
       dialog.scrollTop=0;
-      cleanup=mount(item);
+      showDemo(id);
     }
     function cycle(dir) {
       const seq=sections.get(current.section);
@@ -231,8 +310,9 @@
       document.fonts.load('16px Terminus').then(ready,ready);
     } else linkedExample();
   }
-  const number = n => n.toLocaleString('ru-RU', {useGrouping: 'always'});
-  const date = stamp => new Date(stamp).toLocaleDateString('ru-RU', {timeZone:'UTC'});
+  const number = new Intl.NumberFormat('ru-RU', {useGrouping:'always'}).format;
+  const dayFormat = new Intl.DateTimeFormat('ru-RU', {timeZone:'UTC'});
+  const date = stamp => dayFormat.format(new Date(stamp));
   const sum = (items, field) => items.reduce((v, item) => v + item[field], 0);
   const plural = new Intl.PluralRules('ru');
   const commits = value => number(value) + ' ' + ({
@@ -244,7 +324,7 @@
 
   const countAll = values => values.reduce((a,b) => a+b, 0);
 
-  function yearRow({year, days:values}) {
+  function yearRow({year, days:values}, reserve) {
     const total = countAll(values);
     const row = make('div', 'cal-row');
     const heading = make('div', 'cal-year');
@@ -258,6 +338,14 @@
     grid.setAttribute('aria-label', year + ' год. Выбор дня стрелками');
     const offset = new Date(Date.UTC(year, 0, 1)).getUTCDay();
     const names = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+    pane.append(months, grid);
+    row.append(heading, pane);
+    if(reserve) {
+      // Одна пустая неделя задаёт точную высоту семи строк до отрисовки дней.
+      months.append(make('span','',names[0]));
+      for(let i=0;i<7;i++) grid.append(make('i'));
+      return row;
+    }
     let first = true;
     for (let i = 0; i < offset + values.length; i++) {
       if (i < offset) {
@@ -281,8 +369,6 @@
       cell.setAttribute('aria-label', cell.title);
       grid.append(cell);
     }
-    pane.append(months, grid);
-    row.append(heading, pane);
     return row;
   }
 
@@ -301,17 +387,22 @@
       });
       return button;
     });
-    function render(entries) {
+    let pending=true;
+    function render(entries, reserve=false) {
+      pending=reserve;
       const all = entries.flatMap(entry => entry.days);
       const active = all.filter(Boolean).length;
       const days = {one:'активный день', few:'активных дня', many:'активных дней'};
       $('#period').textContent = commits(countAll(all)) + ' · ' + number(active) + ' ' + days[plural.select(active)];
-      grid.replaceChildren(...entries.map(yearRow));
+      grid.replaceChildren(...entries.map(entry=>yearRow(entry,reserve)));
       picker.min = Math.min(...entries.map(y => y.year)) + '-01-01';
       const last = Math.max(...entries.map(y => y.year)) + '-12-31';
       picker.max = last < asOf ? last : asOf;
       const stamp = picker.value && picker.validity.valid ? picker.value : picker.max;
-      select(grid.querySelector('[data-date="' + stamp + '"]'));
+      if(reserve) {
+        picker.value=stamp;
+        output.textContent=date(stamp);
+      } else select(grid.querySelector('[data-date="' + stamp + '"]'));
       $('#snapshot').textContent = date(picker.min) + ' — ' + date(picker.max) +
         '. Под «Коммитами» здесь собрана вся активность из календаря профиля GitHub. Выбери день, чтобы увидеть точное число.';
     }
@@ -351,7 +442,11 @@
       if (next && next.matches('button')) next.focus();
     });
     choose(filters, filters[0]);
-    render(years);
+    if(['#stats','#about','#contacts'].includes(location.hash)) render(years);
+    else {
+      render(years,true);
+      whenNear($('#stats'),480,()=>{if(pending) render(years);});
+    }
   }
 
   function bars(target, values, unit) {
