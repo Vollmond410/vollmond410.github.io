@@ -57,6 +57,11 @@ img, canvas { display: block }
 .brand {display:inline-flex; align-items:center; gap:clamp(15px,1.3vw,26px)}
 .brand svg {width:clamp(39px,3.4vw,63px); height:auto; flex:none}
 .brand-stripe {fill:var(--accent-light)}
+.brand path {stroke:var(--accent-light);stroke-width:1.35;stroke-linejoin:round;stroke-opacity:0}
+.brand .tool-tip {
+  fill:none;opacity:0;stroke:#fff;stroke-width:3.3;stroke-linecap:round;
+  stroke-opacity:1;filter:drop-shadow(0 0 2px var(--accent-light))
+}
 .brand small {
   color:#d5d9db; font-size:clamp(16px,1.22vw,22px); line-height:1.05;
   max-width:22ch; text-wrap:balance; overflow-wrap:anywhere;
@@ -129,6 +134,13 @@ img, canvas { display: block }
 .split-grip:is(:focus-visible,:hover,:active) svg {color:#080a0c}
 .split-grip:focus-visible {outline:2px solid white;outline-offset:3px}
 .hero.dragging {cursor:ew-resize;user-select:none}
+.drawing::before {
+  content:"";position:absolute;inset:0 auto 0 var(--split);width:clamp(28px,5vw,86px);
+  background:linear-gradient(90deg,currentColor,transparent);opacity:0;
+  transition:opacity .32s ease-out;
+}
+.hero.dragging .drawing::before {opacity:.24;transition-duration:.08s}
+.hero.dragging .drawing::after {filter:drop-shadow(0 0 3px currentColor)}
 .hero-foot {position:relative}
 .hero.switch-view .drawing {transition:clip-path .54s cubic-bezier(.22,.74,.18,1)}
 .hero.switch-view .split-grip {transition:left .54s cubic-bezier(.22,.74,.18,1),top .54s cubic-bezier(.22,.74,.18,1)}
@@ -181,10 +193,26 @@ img, canvas { display: block }
 .action:is(:hover,:focus-visible,:active) svg {transform:translateY(var(--tile))}
 .action:is(:hover,:focus-visible,:active) [data-copy] {transform:translateX(-.3em)}
 @media(prefers-reduced-motion:no-preference) {
-  .action {animation:open-action .72s .1s cubic-bezier(.2,.8,.25,1) backwards}
+  .opening .action {animation:open-action .72s .1s cubic-bezier(.2,.8,.25,1) backwards}
   @keyframes open-action {
     from {clip-path:inset(0 100% 0 0);transform:translateX(-26px)}
     to {clip-path:inset(0 0 0 0);transform:none}
+  }
+  @supports (background-clip:text) {
+    /* Один блик на гранях букв при загрузке. В покое остаётся обычный текст. */
+    .opening .hero h1 {
+      animation:metal 1.15s .07s cubic-bezier(.36,.03,.24,1);
+      background-clip:text;
+    }
+    @keyframes metal {
+      from,to {
+        color:transparent;
+        background-image:linear-gradient(112deg,#f8f8f5 38%,#fff 42%,var(--accent-light) 45%,#fff 46%,#f8f8f5 55%);
+        background-size:300% 100%;
+      }
+      from {background-position:100% center}
+      to {background-position:0 center}
+    }
   }
 }
 .hero-foot {
@@ -196,6 +224,7 @@ img, canvas { display: block }
 .pulse-chart {display:flex;align-items:end;gap:clamp(2px,.21vw,4px);height:clamp(33px,2.7vw,50px)}
 .pulse-chart:empty {display:none}
 .pulse-chart i {
+  transform-origin:center bottom;
   height:var(--amount); min-height:2px; width:clamp(3px,.3vw,6px);
   background:var(--accent-light); opacity:var(--intensity);transition:opacity .23s;
 }
@@ -625,7 +654,45 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 @media(prefers-reduced-motion:no-preference) {
   .work-demo[aria-busy=true] .demo-state::before {animation:loading-demo .72s ease-in-out infinite alternate}
   @keyframes loading-demo {from{transform:scaleX(.25)}to{transform:scaleX(1)}}
+  :root:not(.paused) #work[open],
+  :root:not(.paused) #work[open]::backdrop {animation:work-appear .2s ease-out}
+  @keyframes work-appear {from{opacity:0}to{opacity:1}}
+  :root:not(.paused) #weather-panel,
+  :root:not(.paused) .masthead.open nav {animation:unfold .22s cubic-bezier(.2,.8,.25,1)}
+  #weather-panel {transform-origin:bottom right}
+  .masthead.open nav {transform-origin:top right}
+  @keyframes unfold {
+    from{opacity:.3;transform:scaleY(.9)}
+    to{opacity:1;transform:none}
+  }
+  :root:not(.paused) .bar-track i {
+    transform-origin:left;
+    animation:fill-track .54s cubic-bezier(.2,.75,.22,1) backwards;
+  }
+  @keyframes fill-track {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  /* Проход по строке целиком, без отдельных анимаций для каждого дня. */
+  .heat {position:relative}
+  .in-view .heat::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(90deg,transparent 42%,#c6ffe531 49%,#e0ffeb75 50%,transparent 50.3%) 0 0 / 220% 100%;
+    opacity:0;animation:calendar-sweep .85s ease-in-out backwards;
+  }
+  .cal-row:nth-child(2) .heat::after {animation-delay:.06s}
+  .cal-row:nth-child(3) .heat::after {animation-delay:.12s}
+  .cal-row:nth-child(4) .heat::after {animation-delay:.18s}
+  @keyframes calendar-sweep {
+    from{opacity:1;background-position:100% 0}
+    to{opacity:1;background-position:0 0}
+  }
 }
+:root.paused {scroll-behavior:auto}
+:root.paused .drawing::before {display:none}
+:root.paused :is(.hero,.masthead,.role-cover,.project-list) *,
+:root.paused :is(.hero,.masthead,.role-cover,.project-list) *::before,
+:root.paused :is(.hero,.masthead,.role-cover,.project-list) *::after,
+:root.paused .role-cover::after {transition:none!important}
+:root.paused .demo-state::before,:root.paused .heat::after {animation:none!important}
+@media(forced-colors:active){.opening .hero h1{animation:none}}
 @media(max-width:980px){
   .cal-row{gap:4px}
   .calendar{--label:66px}

@@ -22,6 +22,52 @@
     return el;
   };
 
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const motionAllowed = () => !reduced.matches && !root.classList.contains('paused');
+  // Только декоративные эффекты страницы. Не трогаем проигрывание и управление 3D-моделями.
+  const effects = new Map();
+  function playEffect(node, frames, duration, delay=0, easing='cubic-bezier(.19,.8,.24,1)') {
+    effects.get(node)?.cancel();
+    if (!motionAllowed() || !node.animate) return;
+    const effect=node.animate(frames,{duration,delay,easing,fill:'backwards'});
+    effects.set(node,effect);
+    effect.oncancel=effect.onfinish=()=>{
+      if (effects.get(node)===effect) effects.delete(node);
+    };
+  }
+
+  function millLogo() {
+    const brand=$('.brand'), svg=brand.querySelector('svg');
+    // Вторая линия с круглым торцом — точка на той же траектории, что и рез.
+    const tracks=[...svg.querySelectorAll('path')].map(path=>{
+      const tip=path.cloneNode();
+      tip.setAttribute('class','tool-tip');
+      svg.append(tip);
+      return {path,tip,length:path.getTotalLength()};
+    });
+    function run() {
+      if (!motionAllowed()) return;
+      tracks.forEach(({path,tip,length},i)=>{
+        const delay=i?615:0, duration=i?395:690;
+        const tail=[{strokeDashoffset:length},{strokeDashoffset:0}];
+        path.style.strokeDasharray=length;
+        tip.style.strokeDasharray='0 '+length;
+        playEffect(path,[
+          {...tail[0],fillOpacity:.22,strokeOpacity:1},
+          {fillOpacity:.22,strokeOpacity:1,offset:.7},
+          {...tail[1],fillOpacity:1,strokeOpacity:0}
+        ],duration,delay,'ease-in-out');
+        playEffect(tip,[
+          {...tail[0],opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.85},
+          {...tail[1],opacity:0}
+        ],duration,delay,'ease-in-out');
+      });
+    }
+    if (!location.hash || location.hash==='#top') run();
+    brand.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') run(); });
+    brand.addEventListener('focus',()=>{ if(brand.matches(':focus-visible')) run(); });
+  }
+
   function navigation() {
     const header = $('.masthead');
     const toggle = $('.menu-button');
@@ -178,8 +224,9 @@
     const random = Math.random;
     const lamps = [[465,68],[262,253],[654,233],[699,223],[843,286],[1019,223],[645,444],[1536,345],[1443,579]];
     const towers = [[706,225],[842,289]];
+    let fogMix=0, stormMix=0, fromFog=0, fromStorm=0, transition=1;
     let width, height, scale, left, top, drops;
-    let mode, running = false, frame, last, elapsed = 0;
+    let mode, running = false, frame, last, elapsed = 0, steam = 0;
     let glowAt, rumbleAt, glowX;
 
     // Мягкие пятна рисуем один раз. В кадре меняются только размер, положение и прозрачность.
@@ -196,6 +243,95 @@
       return tile;
     }
     const fog = spot('191,210,220'), light = spot('255,73,36'), sky = spot('194,218,255');
+    // У прожектора мягкие края и более плотная сердцевина. Градиент строим один раз.
+    const beam = document.createElement('canvas');
+    beam.width=448;
+    beam.height=176;
+    const pen=beam.getContext('2d');
+    const cone=pen.createLinearGradient(0,0,beam.width,0);
+    cone.addColorStop(0,'#e1f3ff');
+    cone.addColorStop(.24,'#c7e1ff80');
+    cone.addColorStop(.78,'#b7d3fa30');
+    cone.addColorStop(1,'#b7d3fa00');
+    pen.fillStyle=cone;
+    pen.globalAlpha=.085;
+    for(let i=1;i<=16;i++) {
+      pen.beginPath();
+      pen.moveTo(0,88);
+      pen.lineTo(448,88-5*i);
+      pen.lineTo(448,88+5*i);
+      pen.fill();
+    }
+
+    function bridge(t) {
+      // Светильник на ферме и сварка на дальнем переходе в координатах фотографии.
+      ctx.save();
+      ctx.translate(left,top);
+      ctx.scale(scale,scale);
+      const angle=1.69+.67*Math.sin(t*.53)+.07*Math.sin(t*1.12);
+      ctx.save();
+      ctx.translate(823,405);
+      ctx.rotate(angle);
+      ctx.globalAlpha=.68+.22*fogMix;
+      ctx.drawImage(beam,0,-59,267,118);
+      ctx.restore();
+      stamp(sky,823,405,50,45,.54);
+      stamp(sky,823,405,10,9,.92);
+
+      // Две короткие дуги за цикл, без мигания всей сцены. Частицы движутся по параболе.
+      const phase=t%13;
+      const age=phase<6 ? phase-.65 : phase-8.3;
+      if (age>=0 && age<2.1) {
+        const x=phase<6 ? 873 : 750;
+        const y=phase<6 ? 555 : 548;
+        const arc=Math.sin(Math.PI*Math.min(1,age/1.26))**2;
+        stamp(sky,x,y,96,79,.62*arc);
+        stamp(sky,x,y,20,16,arc);
+        ctx.lineWidth=1.6;
+        ctx.strokeStyle='#ffc180';
+        for(let i=0;i<42;i++) {
+          const a=age-i*.026;
+          if (a<0 || a>.94) continue;
+          const vx=57*Math.sin(i*17), vy=-22-33*Math.cos(i*23);
+          const px=x+vx*a, py=y+(vy+136*a)*a;
+          ctx.globalAlpha=.94*(1-a/.94);
+          ctx.beginPath();
+          ctx.moveTo(px,py);
+          ctx.lineTo(px-vx*.034,py-(vy+272*a)*.034);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    // Вода отскакивает от кромки капюшона и плеча. При кадрировании на телефоне
+    // эти точки остаются на ткани, даже когда мост уже за границей экрана.
+    const seams=[[1110,174],[1146,137],[1182,112],[1215,102],[1248,103],[1284,118],
+      [1005,493],[1034,467],[1066,448],[1092,423],[1119,404]];
+    function splashes(t) {
+      ctx.save();
+      ctx.translate(left,top);
+      ctx.scale(scale,scale);
+      ctx.strokeStyle='#e2f5ff';
+      ctx.lineWidth=1.4;
+      ctx.lineCap='round';
+      for (let i=0;i<seams.length;i++) {
+        const age=(t+i*.491)%(1.12+.05*(i%4));
+        if (age>.32) continue;
+        const [x,y]=seams[i];
+        ctx.globalAlpha=(.56+.25*stormMix)*(1-age/.32)*(1-fogMix);
+        ctx.beginPath();
+        for(let j=0;j<4;j++) {
+          const vx=(j-1.9)*36-18*stormMix;
+          const vy=-85-39*Math.cos(i+4*j)-20*stormMix;
+          const px=x+vx*age, py=y+(vy+388*age)*age;
+          ctx.moveTo(px,py);
+          ctx.lineTo(px-vx*.017,py-(vy+776*age)*.017);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function stamp(tile,x,y,w,h,opacity) {
       ctx.globalAlpha = opacity;
       ctx.drawImage(tile,x-w/2,y-h/2,w,h);
@@ -223,14 +359,20 @@
     function draw(dt) {
       if (!width || !height) return;
       elapsed += dt;
-      const storm = mode==='storm', mist = mode==='fog';
+      const storm = mode==='storm';
+      transition=running?Math.min(1,transition+dt/1.2):1;
+      const mix=transition*transition*(3-2*transition);
+      fogMix=fromFog+(Number(mode==='fog')-fromFog)*mix;
+      stormMix=fromStorm+(Number(storm)-fromStorm)*mix;
+      steam=(steam+dt*(.089+.055*stormMix))%1;
       const t = elapsed, gust = Math.sin(.47*t)+.45*Math.sin(1.17*t);
       ctx.clearRect(0,0,width,height);
+      bridge(t);
 
       // Пар от градирен поднимается и сносится ветром в верхних слоях.
       for (const [x,y] of towers) {
         for (let i=0;i<6;i++) {
-          const age = (i/6+t*(storm ? .144 : .089))%1;
+          const age = (i/6+steam)%1;
           const size = scale*(106+age*195);
           stamp(fog,left+(x+age*(132+14*gust))*scale,top+(y-173*age)*scale,
             size,size*.73,.084*Math.sin(Math.PI*age));
@@ -240,7 +382,7 @@
       for (let i=0;i<8;i++) {
         const pos = (i*.38197+t*(i%2 ? .014 : .023))%1;
         stamp(fog,(pos*1.9-.45)*width,height*(.46+.075*(i%4)+.036*Math.sin(i+t*.3)),
-          width*.88,height*(i%2 ? .35 : .23),mist ? .29 : storm ? .045 : .064);
+          width*.88,height*(i%2 ? .35 : .23),.064+.226*fogMix-.019*stormMix);
       }
       for (const [i,[x,y]] of lamps.entries()) {
         const pulse = Math.max(0,Math.cos(t*2.15+i*1.7))**5;
@@ -259,15 +401,16 @@
           scheduleGlow(15+random()*21);
         }
       }
-      if (mist) return;
-      const slope = storm ? .34+.079*gust : .17+.036*gust;
-      const count = storm ? drops.length : Math.floor(drops.length*.58);
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = storm ? 'rgba(204,222,239,.29)' : 'rgba(217,230,240,.21)';
-      ctx.lineWidth = storm ? .88 : .74;
+      if (fogMix>=1) return;
+      if (running) splashes(t);
+      const slope=.17+.17*stormMix+(.036+.043*stormMix)*gust;
+      const count=Math.floor(drops.length*(.58+.42*stormMix));
+      ctx.globalAlpha = (.21+.08*stormMix)*(1-fogMix);
+      ctx.strokeStyle = '#d4e4f0';
+      ctx.lineWidth = .74+.14*stormMix;
       ctx.beginPath();
       for (let i=0;i<count;i++) {
-        const d = drops[i], length = d.size*(storm?1.38:1);
+        const d = drops[i], length = d.size*(1+.38*stormMix);
         const travel = dt*(245+31*length);
         d.y += travel;
         d.x -= slope*travel;
@@ -287,7 +430,7 @@
     function tick(now) {
       frame = requestAnimationFrame(tick);
       const dt = now-last;
-      if (dt<(mode==='fog'?62:32)) return;
+      if (dt<(fogMix===1 && mode==='fog'?62:32)) return;
       last = now;
       draw(Math.min(dt,100)/1000);
     }
@@ -299,6 +442,9 @@
     return (weather,animate)=>{
       if (weather===mode && running===animate) return;
       cancelAnimationFrame(frame);
+      fromFog=fogMix;
+      fromStorm=stormMix;
+      transition=mode && weather!==mode && animate ? 0 : 1;
       mode = weather;
       running = animate;
       scheduleGlow(2+random()*3);
@@ -316,7 +462,7 @@
     const sound = $('.sound-toggle'), motion = $('.motion'), note = $('.audio-note');
     const volume = $('#ambience-volume'), readout = $('#volume-value');
     const options = $$('.weather-options input');
-    const media = matchMedia('(prefers-reduced-motion: reduce)');
+    const media = reduced;
     const key = 'vollmond.atmosphere';
     let saved;
     try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
@@ -347,6 +493,10 @@
       const active = visible && !away && !document.hidden && !work.open;
       if (!active) openPanel(false);
       root.classList.toggle('paused',paused);
+      if (!motionAllowed()) {
+        root.classList.remove('opening');
+        for(const effect of effects.values()) effect.cancel();
+      }
       describe(motion,paused?'Включить анимацию':'Остановить анимацию');
       scene(weather,active && !paused);
       readout.value = volume.value+'%';
@@ -535,6 +685,7 @@
     }
     grip.addEventListener('pointerdown',e=>{
       if (e.button!==0 || !e.isPrimary || drag) return;
+      effects.get($('.engraving'))?.cancel();
       const box=hero.getBoundingClientRect();
       drag={id:e.pointerId,x:e.clientX,origin:grip.getBoundingClientRect().left+grip.offsetWidth/2-box.left,width:box.width,moved:false};
       grip.setPointerCapture(e.pointerId);
@@ -577,6 +728,8 @@
       set(start);
       $('.drawing').hidden=false;
       grip.hidden=false;
+      playEffect($('.engraving'),[{clipPath:'inset(0 '+(100-start)+'% 0 0)'},{clipPath:'inset(0)'}],640,0,'ease-out');
+      playEffect(grip,[{opacity:0,scale:.82},{opacity:1,scale:1}],330);
     });
   }
 
@@ -607,7 +760,16 @@
       if (shown===index) return;
       shown=index;
       const card=cards[index-1];
-      if (card) picture.setAttribute('href','#draft-'+card.dataset.work);
+      if (card) {
+        picture.setAttribute('href','#draft-'+card.dataset.work);
+        // Линии эскиза наследуют длину штриха. Оси со своим пунктиром остаются на месте.
+        playEffect(picture,[
+          {strokeDasharray:'4 1400', stroke:'currentColor', opacity:.65},
+          {strokeDasharray:'68 1400', opacity:1, offset:.36},
+          {strokeDasharray:'280 1400', offset:.69},
+          {strokeDasharray:'1400 0'}
+        ],680,cover.classList.contains('show-sketch')?0:80,'linear');
+      } else effects.get(picture)?.cancel();
       cover.classList.toggle('show-sketch',!!card);
       label.textContent=card?card.querySelector('strong').textContent:'';
       counter.textContent=card?index+' / '+cards.length:'Эскизы';
@@ -730,6 +892,7 @@
         if(!active()) return;
         demo.replaceChildren();
         cleanup=window[mount](demo,id==='feed'?'kontur':id);
+        playEffect(demo,[{opacity:.42},{opacity:1}],265);
       } catch(error) {
         if(!active()) return;
         console.error(error);
@@ -755,6 +918,8 @@
     }
     function teardown() {
       generation++;
+      effects.get(demo)?.cancel();
+      effects.get($('.work-copy'))?.cancel();
       demo.removeAttribute('aria-busy');
       if(typeof cleanup==='function') cleanup();
       cleanup=null;
@@ -786,10 +951,12 @@
           modes.append(button);
         }
       }
+      const step=dialog.open && n<seq.indexOf(current) ? -1 : 1;
       current=item;
       const active=modes.querySelector('[data-mode="'+id+'"]');
       choose([...modes.children],active);
       if(!dialog.open) dialog.showModal();
+      playEffect($('.work-copy'),[{opacity:.4,transform:'translateX('+step*15+'px)'},{opacity:1,transform:'none'}],300);
       (focusTab ? active : $('#close-work')).focus({preventScroll:true});
       dialog.scrollTop=0;
       showDemo(id);
@@ -1026,6 +1193,9 @@
       bar.style.setProperty('--intensity', .45 + .55 * n / peak);
       return bar;
     }));
+    [...chart.children].forEach((bar,i)=>{
+      playEffect(bar,[{transform:'scaleY(.08)'},{transform:'scaleY(1)'}],360,150+i*24);
+    });
     const unit = {one:'неделю', few:'недели', many:'недель'}[plural.select(weeks.length)];
     $('.hero-stats').title = 'Активность за ' + weeks.length + ' ' + unit + ' · Вся статистика';
   }
@@ -1047,6 +1217,7 @@
     const tabs = $$('[data-tab]');
     const units = $$('[data-unit]');
     calendar(data);
+    whenNear($('#calendar'),0,()=>$('#calendar').classList.add('in-view'));
     tabs.forEach(tab => tab.addEventListener('click', () => {
       choose(tabs, tab);
       for (const t of tabs) document.getElementById(t.dataset.tab).hidden = t !== tab;
@@ -1059,9 +1230,11 @@
     fileChart(data);
   }
 
+  atmosphere();
+  if(motionAllowed() && (!location.hash || location.hash==='#top')) root.classList.add('opening');
+  millLogo();
   navigation();
   portfolio();
   statistics(window.VOLLMOND_STATS);
-  atmosphere();
   revealDrawing();
 })();
