@@ -108,17 +108,123 @@
     const bounds=new T.Box3().setFromObject(body),center=bounds.getCenter(new T.Vector3());
     for(const part of body.children)part.position.sub(center);
     body.scale.setScalar(1/(bounds.max.y-bounds.min.y));
-    return {body,back:body.clone(),dispose(){
+    // Обмеряем детали один раз в прямом виде. Корпуса имеют разные габариты.
+    body.updateMatrixWorld(true);
+    function measure(name) {
+      const area=new T.Box3().setFromObject(body.getObjectByName(name));
+      return {point:area.getCenter(new T.Vector3()),size:area.getSize(new T.Vector3())};
+    }
+    const display=measure('display'), home=measure('home');
+    return {body,display,home,back:body.clone(),dispose(){
       for(const part of body.children)part.geometry.dispose();
       for(const item of [...images,...materials,lcd])item.dispose();
     }};
   }
 
+  // Растеризация для устройств без WebGL. Используем те же буферы, UV и матрицы,
+  // поэтому выбор кнопок лучом совпадает с видимым положением корпуса.
+  function softwareRenderer(canvas,T){
+    const pen=canvas.getContext('2d');
+    const textures=new WeakMap(),view=new T.Matrix4(),matrix=new T.Matrix4(),normal=new T.Matrix3();
+    let pixels,depth,vertices=new Float32Array(0);
+    const scratch=document.createElement('canvas'),read=scratch.getContext('2d',{willReadFrequently:true});
+    function texture(map){
+      if(!map)return null;
+      let sample=textures.get(map);
+      if(sample?.version===map.version)return sample;
+      const image=map.image,w=image.width,h=image.height;
+      if(map.isCanvasTexture){
+        sample=image.getContext('2d').getImageData(0,0,w,h);
+      }else{
+        scratch.width=w;scratch.height=h;
+        read.drawImage(image,0,0);
+        sample=read.getImageData(0,0,w,h);
+      }
+      sample.version=map.version;
+      textures.set(map,sample);
+      return sample;
+    }
+    function draw(mesh){
+      if(!mesh.isMesh)return;
+      const {geometry:g,material:m}=mesh;
+      const {position,uv,normal:n}=g.attributes;
+      const tri=g.index.array,P=position.array,N=n.array,V=uv.array;
+      const w=canvas.width,h=canvas.height,buf=pixels.data;
+      const mat=matrix.multiplyMatrices(view,mesh.matrixWorld).elements;
+      const rot=normal.setFromMatrix4(mesh.matrixWorld).elements;
+      const inv=1/Math.hypot(rot[0],rot[1],rot[2])/(n.normalized?127:1);
+      const tex=texture(m.map),tw=tex?.width,th=tex?.height;
+      const lit=!m.isMeshBasicMaterial,flip=m.map?.flipY;
+      const bias=(m.polygonOffsetUnits||0)*.000001;
+      const rgb=m.color;
+      if(vertices.length<position.count*4)vertices=new Float32Array(position.count*4);
+      const out=vertices;
+      for(let i=0,j=0;i<P.length;i+=3,j+=4){
+        const x=P[i],y=P[i+1],z=P[i+2];
+        out[j]=(mat[0]*x+mat[4]*y+mat[8]*z+mat[12]+1)*w*.5-.5;
+        out[j+1]=(1-mat[1]*x-mat[5]*y-mat[9]*z-mat[13])*h*.5-.5;
+        out[j+2]=mat[2]*x+mat[6]*y+mat[10]*z+mat[14]+bias;
+        const nx=N[i]*inv,ny=N[i+1]*inv,nz=N[i+2]*inv;
+        const a=rot[0]*nx+rot[3]*ny+rot[6]*nz,b=rot[1]*nx+rot[4]*ny+rot[7]*nz,c=rot[2]*nx+rot[5]*ny+rot[8]*nz;
+        const key=Math.max(0,-.47*a+.62*b+.63*c),rim=Math.max(0,.76*a+.56*b-.34*c);
+        out[j+3]=lit ? .55+.68*key+.56*rim+.25*Math.max(0,c):1;
+      }
+      for(let i=0;i<tri.length;i+=3){
+        const a=tri[i]*4,b=tri[i+1]*4,c=tri[i+2]*4;
+        const x=out[a],y=out[a+1],bx=out[b],by=out[b+1],cx=out[c],cy=out[c+1];
+        const area=(bx-x)*(cy-y)-(cx-x)*(by-y);
+        if(Math.abs(area)<.0001)continue;
+        const x0=Math.max(0,Math.ceil(Math.min(x,bx,cx))),x1=Math.min(w-1,Math.floor(Math.max(x,bx,cx)));
+        const y0=Math.max(0,Math.ceil(Math.min(y,by,cy))),y1=Math.min(h-1,Math.floor(Math.max(y,by,cy)));
+        const dx=(cy-y)/area,dy=(x-cx)/area,ex=(y-by)/area,ey=(bx-x)/area;
+        for(let row=y0;row<=y1;row++){
+          let s=(x0-x)*dx+(row-y)*dy,t=(x0-x)*ex+(row-y)*ey;
+          for(let col=x0,j=row*w+x0;col<=x1;col++,j++,s+=dx,t+=ex){
+            const r=1-s-t;
+            if(r<-.00001||s<-.00001||t<-.00001)continue;
+            const z=r*out[a+2]+s*out[b+2]+t*out[c+2];
+            if(z>=depth[j])continue;
+            depth[j]=z;
+            const k=r*out[a+3]+s*out[b+3]+t*out[c+3];
+            let red=255,green=255,blue=255;
+            if(tex){
+              const u=r*V[a/2]+s*V[b/2]+t*V[c/2],v=r*V[a/2+1]+s*V[b/2+1]+t*V[c/2+1];
+              const px=Math.floor((u-Math.floor(u))*tw),py=Math.floor((v-Math.floor(v))*th);
+              const p=4*((flip?th-1-py:py)*tw+px);
+              red=tex.data[p];green=tex.data[p+1];blue=tex.data[p+2];
+            }
+            buf[j*4]=red*rgb.r*k;buf[j*4+1]=green*rgb.g*k;buf[j*4+2]=blue*rgb.b*k;buf[j*4+3]=255;
+          }
+        }
+      }
+    }
+    return {
+      setSize(w,h){
+        const ratio=Math.min(1,Math.sqrt(550000/(w*h)));
+        w=Math.max(1,Math.round(w*ratio));h=Math.max(1,Math.round(h*ratio));
+        if(pixels&&canvas.width===w&&canvas.height===h)return;
+        canvas.width=w;canvas.height=h;
+        pixels=pen.createImageData(w,h);depth=new Float32Array(w*h);
+      },
+      clear(){pen.clearRect(0,0,canvas.width,canvas.height);},
+      render(scene,camera){
+        if(!pixels)this.setSize(canvas.width,canvas.height);
+        pixels.data.fill(0);depth.fill(Infinity);
+        camera.updateMatrixWorld();scene.updateMatrixWorld();
+        view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+        scene.traverseVisible(draw);
+        pen.putImageData(pixels,0,0);
+      },
+      dispose(){pixels=null;depth=null;vertices=null;scratch.width=scratch.height=1;},
+      forceContextLoss(){}
+    };
+  }
+
   function studio(canvas,panel){
     const T=window.THREE;
     const context=T&&(canvas.getContext('webgl2',{alpha:true,antialias:true})||canvas.getContext('webgl',{alpha:true,antialias:true}));
-    if(!context)return null;
-    const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+    if(!T)return null;
+    const renderer=context ? new T.WebGLRenderer({canvas,context,alpha:true,antialias:true}) : softwareRenderer(canvas,T);
     const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,8);
     camera.position.z=3;
     const ray=new T.Raycaster(),pointer=new T.Vector2();
@@ -183,17 +289,34 @@
         const ratio=Math.min(2,Math.max(1.5,window.devicePixelRatio||1));
         const width=Math.round(w*ratio),height=Math.round(h*ratio);
         if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
+        const {screenFocus:s=0,keyFocus:k=0}=st, amount=s+k;
         const dual=st.dual,aspect=w/h,yaw=st.angle*Math.PI/180,tilt=st.pitch*Math.PI/180;
-        const span=Math.max(dual?1.19:1.13,(dual?1.53:.82)/aspect);
-        canvas.parentNode.style.setProperty('--shift',dual?(.385*h/span)+'px':'0px');
+        const {display,home}=current;
+        const lcdSpan=1.075*Math.max(display.size.y,display.size.x/aspect);
+        const keySpan=Math.max(.31,.41/aspect);
+        const span=Math.max(dual?1.19:1.13,(dual?1.53:.82)/aspect)*(1-amount)
+          +s*lcdSpan+k*keySpan;
+        const offset=dual ? .385*(1-amount):0;
+        canvas.parentNode.style.setProperty('--shift',offset*h/span+'px');
         camera.top=span/2;camera.bottom=-span/2;
         camera.right=span*aspect/2;camera.left=-camera.right;
-        camera.updateProjectionMatrix();
-        current.body.position.x=dual?-.385:0;
-        current.body.rotation.set(tilt,yaw,0,'YXZ');
-        current.back.position.x=.385;
+        current.body.position.x=-offset;
+        current.body.rotation.set(tilt*(1-amount),yaw*(1-amount),0,'YXZ');
+        current.back.position.x=.385+amount*Math.max(.75,aspect*span*.65);
         current.back.rotation.set(-tilt,Math.PI+yaw,0,'YXZ');
-        current.back.visible=dual;
+        current.back.visible=dual && amount<.97;
+        camera.position.set(0,0,3);
+        if(amount) {
+          camera.position.x=s*display.point.x+k*home.point.x;
+          camera.position.y=s*display.point.y+k*(home.point.y+.1*keySpan);
+          // Наконечник выноски попадает на клавишу и правую кромку дисплея.
+          const pin=canvas.parentNode.querySelector('.detail-pin');
+          if(pin) {
+            pin.style.left=Math.min(w-32,w/2+35+s*display.size.x*h/(span*2))+'px';
+            pin.style.top=h*(.33*s+.60*k)-50+'px';
+          }
+        }
+        camera.updateProjectionMatrix();
         if(changed)screen.needsUpdate=true;
         renderer.render(scene,camera);
       },
@@ -287,7 +410,7 @@
     gloss.addColorStop(0,'#e1f3ff23');gloss.addColorStop(.42,'#e1f3ff05');gloss.addColorStop(1,'#00000012');
     fill(0,0,540,960,gloss);
   }
-  window.mountDevice=(container,id,mediaTail)=>{
+  window.mountDevice=(container,id,mediaTail,inspectModel)=>{
     const node=document.createElement('div'),shells=id==='shells';
     node.className='vm-device';
     const button=(key,label)=>'<button type="button" data-do="'+key+'">'+label+'</button>';
@@ -379,6 +502,7 @@
     }
     function action(k){
       if(!k||killed)return;
+      if(k==='reset'||k==='dual') inspection?.reset();
       if(k==='reset'){st.angle=0;st.pitch=0;}
       else if(k==='dual')st.dual=!st.dual;
       else if(k==='retry')return load();
@@ -403,7 +527,7 @@
       update();
     }
     node.addEventListener('click',e=>action(e.target.closest('[data-do]')?.dataset.do));
-    angle.addEventListener('input',()=>{st.angle=+angle.value;update();});
+    angle.addEventListener('input',()=>{inspection?.reset();st.angle=+angle.value;update();});
     theme?.addEventListener('change',()=>{
       st.theme=Number(theme.value);
       if(!st.power)action('power');else {sound('tap');update();}
@@ -418,6 +542,7 @@
       if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+      if(!drag.moved)inspection?.reset();
       drag.moved=true;
       st.angle=wrapped(drag.a+dx*260/canvas.clientWidth);
       st.pitch=limit(drag.p-dy*140/canvas.clientWidth,-65,65);
@@ -434,6 +559,7 @@
       if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key))return;
       e.preventDefault();
       if(e.key==='Home')return action('reset');
+      inspection?.reset();
       if(['ArrowLeft','ArrowRight'].includes(e.key))st.angle=wrapped(st.angle+(e.key==='ArrowRight'?10:-10));
       else st.pitch=limit(st.pitch+(e.key==='ArrowUp'?10:-10),-65,65);
       update();
@@ -441,7 +567,7 @@
     try{if(window.DecompressionStream)world=studio(canvas,panel);}catch{}
     if(world)load();
     else{
-      status.textContent='Для 3D нужен браузер с WebGL и поддержкой распаковки gzip.';
+      status.textContent='Не удалось запустить 3D. Доступен экран КПК.';
       canvas.replaceWith(panel);panel.className='vm-flat';
       panel.addEventListener('click',e=>{
         const r=panel.getBoundingClientRect();
@@ -450,11 +576,20 @@
       $('.vm-angle').parentElement.hidden=true;
       if(shells)$('.vm-console').hidden=true;
     }
+    const inspection=inspectModel?.($('.vm-stage'),[
+      ['Дисплей','На экране КПК работают карта и журнал. Нажми на вкладку внизу дисплея.'],
+      [world?'Клавиши':'Меню',world?'Центральная клавиша возвращает на главный экран. Боковые переключают страницы и тему.':'Нижняя строка экрана переключает страницы.']
+    ],(s,k)=>{
+      st.screenFocus=s;st.keyFocus=k;
+      if(!world)panel.style.transform='translateY('+(-45*k)+'%) scale('+(1+.55*s+1.25*k)+')';
+      schedule();
+    });
     const size=new ResizeObserver(schedule);
     size.observe(node);
     const clock=setInterval(schedule,30000);
     update();
     return ()=>{
+      inspection?.dispose();
       killed=true;
       cancelAnimationFrame(frame);clearTimeout(timer);clearInterval(clock);size.disconnect();
       document.removeEventListener('visibilitychange',onVisibility);

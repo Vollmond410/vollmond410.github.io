@@ -6,7 +6,7 @@
   const decode=(Type,value)=>new Type(Uint8Array.from(atob(value),char=>char.charCodeAt(0)).buffer);
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
   const ease=t=>t*t*(3-2*t);
-  window.mountCassetteModel=(canvas,onAction)=>{
+  window.mountCassetteModel=(canvas,onAction,point)=>{
     const T=window.THREE, data=window.deckParts;
     if(!T||!data)return null;
     const context=canvas.getContext('webgl2',{alpha:true,antialias:true})||canvas.getContext('webgl',{alpha:true,antialias:true});
@@ -19,6 +19,7 @@
     const scene=new T.Scene(),camera=new T.OrthographicCamera(-120,120,90,-90,1,1600);
     const ray=new T.Raycaster(),pointer=new T.Vector2(),parts={},loader=new T.TextureLoader();
     const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+    const paused=()=>reduce.matches||document.documentElement.classList.contains('paused');
     let frame=0,dead=false,last=0;
     function drawSoon(){
       if(dead)return;
@@ -128,6 +129,7 @@
     const shade=new T.Mesh(new T.PlaneGeometry(300,192),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadow),transparent:true,depthWrite:false}));
     shade.rotation.x=-Math.PI/2;shade.position.set(-45,-23.45,14);scene.add(shade);
     let yaw=0,tilt=0,aspect=1,hold=null,hover='',flash='',until=0;
+    let tapeFocus=0,keyFocus=0;
     let state,door=0,lift=0,hinge,travel;
     function center(){yaw=-7;tilt=62;drawSoon();}
     function resize(){
@@ -138,9 +140,13 @@
     function compose(){
       const a=yaw*degrees,b=tilt*degrees;
       const rotated=Math.abs(Math.sin(a));
-      const half=Math.max(86+rotated*36,119/aspect);
+      const rest=1-tapeFocus-keyFocus;
+      const half=rest*Math.max(86+rotated*36,119/aspect)
+        +tapeFocus*Math.max(47,58/aspect)+keyFocus*Math.max(37,61/aspect);
       camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();
-      const aim=new T.Vector3(-45,-2+door*6,14-door*7);
+      const aim=new T.Vector3(-45,-2+door*6,14-door*7).multiplyScalar(rest);
+      aim.addScaledVector(new T.Vector3(0,-5,0),tapeFocus);
+      aim.addScaledVector(new T.Vector3(-13,0,59),keyFocus);
       camera.position.setFromSphericalCoords(600,Math.PI/2-b,a).add(aim);
       camera.lookAt(aim);
       parts.ejectButton.rotation.x=-door*Math.PI/2;
@@ -150,7 +156,7 @@
       }
     }
     function animation(from,to,duration){
-      return {from,to,started:performance.now(),duration:reduce.matches?0:duration};
+      return {from,to,started:performance.now(),duration:paused()?0:duration};
     }
     function value(anim,t){
       const f=anim.duration?clamp((t-anim.started)/anim.duration,0,1):1;
@@ -164,7 +170,7 @@
       if(travel){lift=value(travel,now);if(lift===travel.to)travel=null;}
       if(now>=until)flash='';
       const speed=state.wind*5||(+state.playing)*.55;
-      if(!reduce.matches&&speed){
+      if(!paused()&&speed){
         parts.snippell.rotation.y+=dt*speed/1000;parts.snippelr.rotation.y+=dt*speed/1000;
       }
       for(const obj of Object.values(parts)){
@@ -174,7 +180,12 @@
       }
       compose();
       renderer.render(scene,camera);
-      if(hinge||travel||flash||(!reduce.matches&&speed))frame=requestAnimationFrame(draw);
+      if(point && (tapeFocus || keyFocus)){
+        const mark=tapeFocus>keyFocus ? parts.snippelr : marks[2];
+        const pin=mark.getWorldPosition(new T.Vector3()).project(camera);
+        point((1+pin.x)/2,(1-pin.y)/2);
+      }
+      if(hinge||travel||flash||(!paused()&&speed))frame=requestAnimationFrame(draw);
     }
     function update(s){
       if(!state||s.name!==state.name){
@@ -229,9 +240,14 @@
     listen('pointerleave',()=>{hover='';drawSoon();});
     listen('webglcontextlost',failed);
     const observer=new ResizeObserver(resize);observer.observe(canvas);
+    const motion=new MutationObserver(drawSoon);
+    motion.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+    reduce.addEventListener('change',drawSoon,{signal:abort.signal});
     center();resize();
-    return {center,update,destroy(){
-      if(dead)return;dead=true;abort.abort();observer.disconnect();cancelAnimationFrame(frame);
+    return {center,update,focus(tape,keys){
+      tapeFocus=tape;keyFocus=keys;drawSoon();
+    },destroy(){
+      if(dead)return;dead=true;abort.abort();observer.disconnect();motion.disconnect();cancelAnimationFrame(frame);
       scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();});
       marks.forEach(mark=>mark.material.map.dispose());
       for(const tex of [...maps,texture,shade.material.map])tex.dispose();

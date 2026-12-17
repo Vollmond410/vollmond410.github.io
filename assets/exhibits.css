@@ -13,8 +13,44 @@
 .assembly-photo{width:100%;height:clamp(210px,60cqw,430px);background:#454545 url("img/exploded.webp") center / contain no-repeat}
 .assembly-photo.assembled{background-image:url("img/sprocket.webp")}
 .sprocket,.ex-cam{display:block;width:100%;height:auto}
-.sprocket{touch-action:pan-y;cursor:grab;background-color:#101113;background-image:linear-gradient(#28282d 1px,transparent 1px),linear-gradient(90deg,#28282d 1px,transparent 1px);background-size:25px 25px;background-position:center}
+.ex-assembly{--frame:#353c44}
+.ex-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--frame)}
+.ex-stages button{padding-inline:3px;border:0;border-bottom:2px solid transparent;background:transparent}
+.ex-stages button[aria-pressed=true]{background:none;color:var(--accent-light);border-color:var(--accent-light)}
+.ex-viewport{
+ position:relative;isolation:isolate;
+ background:radial-gradient(ellipse at 60% 48%,#303b4890,transparent 71%),#10151b;
+}
+.ex-viewport::before,.ex-viewport::after{content:"";position:absolute;inset:0;pointer-events:none}
+.ex-viewport::before{
+ background-image:linear-gradient(to right,#a7c7f10d 1px,transparent 1px),linear-gradient(#a7c7f10d 1px,transparent 1px);
+ background-size:28px 28px;background-position:center;
+}
+.ex-viewport::after{background:repeating-linear-gradient(90deg,#9aa9bb99 0 1px,transparent 1px 12px) center bottom/100% 5px no-repeat}
+.sprocket{position:relative;touch-action:pan-y;cursor:grab;height:clamp(225px,min(46cqw,39dvh),510px)}
+#work.expanded .sprocket{height:clamp(245px,min(69cqw,100dvh - 365px),82dvh)}
 .sprocket:active{cursor:grabbing}
+.ex-callout{position:absolute;inset:0;pointer-events:none;color:var(--accent-light);font-size:15px;line-height:1}
+.ex-callout span{position:absolute;top:10px;left:11px;text-shadow:0 1px 3px #000}
+.ex-callout svg{display:block;position:absolute;overflow:hidden}
+.ex-callout path,.ex-callout circle{stroke:currentColor;fill:none}
+.ex-callout circle{fill:#15181ce6;stroke-width:1.75}
+.ex-caption{padding:9px 12px;min-height:calc(2.4em + 18px);font-size:16px;line-height:1.2;color:#d4d7de;border-top:1px solid var(--frame)}
+.ex-assembly .ex-bottom,.ex-assembly .ex-switch{padding:7px 10px}
+.ex-assembly .ex-switch button{min-height:36px}
+@container(max-width:470px){
+ .ex-stages button{font-size:15px;min-height:44px}
+ .ex-assembly .ex-bottom{display:grid;grid-template-columns:1fr 1fr auto;gap:7px}
+ .ex-assembly .ex-bottom label{font-size:14px;min-width:0;gap:0 2px}
+ .ex-assembly .ex-switch button{min-height:44px}
+ .ex-assembly .ex-switch button:nth-child(-n+3){flex-basis:27%}
+ .ex-callout{font-size:14px}
+ .ex-callout span{top:7px;left:7px}
+}
+@container(max-width:345px){
+ .ex-assembly .ex-bottom label{display:flex;flex-direction:column;align-items:start}
+ .ex-assembly .ex-bottom{gap:12px}
+}
 .ex-cam{background-color:#101113;background-image:linear-gradient(#45424b42 1px, transparent 1px),linear-gradient(90deg,#45424b42 1px, transparent 1px);background-size:22px 22px}
 .fanuc-panel{padding:3cqw;background:linear-gradient(130deg,#474541,#282929);border:6px solid #242427}
 .fanuc-brand{display:flex;justify-content:space-between;align-items:center;padding:3px 10px;background:#d7ac3b;color:#261c10;letter-spacing:.03em;font-size:clamp(14px,3cqw,21px)}

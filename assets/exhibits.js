@@ -27,27 +27,145 @@
     });
     el.addEventListener('pointermove',e => {
       if(slider.disabled || !drag || !el.hasPointerCapture(e.pointerId)) return;
-      slider.value=drag.from+(e.clientX-drag.x)*factor/el.clientWidth;
+      if(Math.abs(e.clientX-drag.x)<5)return;
+      const angle=drag.from+(e.clientX-drag.x)*factor/el.clientWidth;
+      slider.value=(angle%360+360)%360;
       slider.dispatchEvent(new Event('input'));
     });
     el.addEventListener('lostpointercapture',()=>{ drag=null; });
   }
+  // Без WebGL рисуем те же профили в той же ортографической проекции.
+  // Контуры, отверстия и направления боковых граней рассчитываются один раз.
+  function canvasAssembly(canvas,T){
+    const pen=canvas.getContext('2d'),cache=new Map();
+    function profile(shape){
+      if(cache.has(shape))return cache.get(shape);
+      const data=shape.extractPoints(15),face=new Path2D(),sides=[];
+      for(const [i,loop] of [data.shape,...data.holes].entries()){
+        const area=loop.reduce((v,p,j)=>v+p.x*loop[(j+1)%loop.length].y-p.y*loop[(j+1)%loop.length].x,0);
+        if((area>0)!==(i===0))loop.reverse();
+        face.moveTo(loop[0].x,loop[0].y);
+        for(let j=0;j<loop.length;j++){
+          const a=loop[j],b=loop[(j+1)%loop.length];
+          face.lineTo(b.x,b.y);
+          const len=a.distanceTo(b);
+          if(len>.01)sides.push([a,b,(b.x-a.x)/len,(b.y-a.y)/len]);
+        }
+        face.closePath();
+      }
+      const result={face,sides};
+      cache.set(shape,result);
+      return result;
+    }
+    const projection=new T.Matrix4(),matrix=new T.Matrix4();
+    return (camera,layers,metal,accent,seat)=>{
+      const w=canvas.width,h=canvas.height,ratio=w/canvas.clientWidth;
+      pen.resetTransform();
+      pen.clearRect(0,0,w,h);
+      const sx=w/(camera.right-camera.left);
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      function project(x){
+        const p=new T.Vector3(x,0,0).applyMatrix4(projection);
+        return [(p.x+1)*w/2,(1-p.y)*h/2];
+      }
+      pen.beginPath();pen.moveTo(...project(-1200));pen.lineTo(...project(1200));
+      pen.setLineDash([9*ratio,5*ratio]);pen.lineWidth=ratio;pen.strokeStyle=accent;
+      pen.globalAlpha=.6;pen.stroke();pen.setLineDash([]);pen.globalAlpha=1;
+      // Коаксиальные детали упорядочены вдоль X. У винтов скрываем только
+      // часть стержня внутри пакета, пока не перейдём к отдельному виду крепежа.
+      const positive=camera.position.x>=0;
+      const order=row=>{
+        const length=row.item.scale.z;
+        const key=row.group===1&&length>40?(positive?0:length):length*.5;
+        return (positive?1:-1)*(row.item.position.x+key)+.0005*row.item.position.z;
+      };
+      const visible=layers.filter(r=>r.item.visible).sort((a,b)=>order(a)-order(b));
+      for(const row of visible){
+        const {item,group,finish}=row;
+        const {face,sides}=profile(row.shape);
+        matrix.multiplyMatrices(projection,item.matrixWorld);
+        if(group===4&&item.scale.z>13){
+          const cut=Math.min(1,Math.max(0,(seat-item.position.x)/item.scale.z));
+          if(cut===1)continue;
+          matrix.multiply(new T.Matrix4().makeTranslation(0,0,cut)).multiply(new T.Matrix4().makeScale(1,1,1-cut));
+        }
+        const m=matrix.elements,dx=m[8]*w/2,dy=-m[9]*h/2;
+        const near=m[10]<0?1:0,sign=near*2-1;
+        const a=m[0]*w/2,b=-m[1]*h/2,c=m[4]*w/2,d=-m[5]*h/2;
+        const tx=(1+m[12])*w/2,ty=(1-m[13])*h/2;
+        const alpha=finish.alpha,border=(.76+.38*metal)*ratio;
+        const stroke=finish.lines.color.getStyle();
+        function plane(z){
+          pen.setTransform(a,b,c,d,tx+dx*z,ty+dy*z);
+          pen.lineWidth=Math.min(2.2,border/sx);
+          pen.strokeStyle=stroke;
+        }
+        pen.save();
+        plane(1-near);
+        pen.globalAlpha=(.36+.64*metal)*alpha;pen.fillStyle='#17222e';pen.fill(face,'evenodd');
+        if(metal<1){pen.globalAlpha=.15*(1-metal)*alpha;pen.stroke(face)}
+        pen.resetTransform();
+        pen.lineWidth=.6*ratio;
+        for(const [p,q,u,v] of sides){
+          const ux=a*u+c*v,uy=b*u+d*v;
+          if((ux*dy-uy*dx)*(a*d-b*c)*sign<0)continue;
+          const px=tx+a*p.x+c*p.y,py=ty+b*p.x+d*p.y,qx=tx+a*q.x+c*q.y,qy=ty+b*q.x+d*q.y;
+          if(metal>.01){
+            const shade=Math.round(9-4*u+v);
+            pen.globalAlpha=metal*alpha;pen.strokeStyle=pen.fillStyle=finish.shades[shade];
+            pen.beginPath();pen.moveTo(px,py);pen.lineTo(qx,qy);pen.lineTo(qx+dx,qy+dy);
+            pen.lineTo(px+dx,py+dy);pen.closePath();pen.fill();pen.stroke();
+          }
+          if(metal<1 && Math.abs(ux*dy-uy*dx)/sx<.26*Math.hypot(dx,dy)){
+            pen.globalAlpha=.33*(1-metal)*alpha;pen.strokeStyle=stroke;
+            pen.beginPath();pen.moveTo(px,py);pen.lineTo(px+dx,py+dy);pen.stroke();
+          }
+        }
+        plane(near);
+        const gradient=pen.createLinearGradient(-18,112,25,-110);
+        gradient.addColorStop(0,finish.shades[23]);gradient.addColorStop(.52,finish.shades[19]);
+        gradient.addColorStop(1,finish.shades[14]);
+        pen.fillStyle=metal<.1?'#13202e':gradient;pen.globalAlpha=(.28+.72*metal)*alpha;
+        pen.fill(face,'evenodd');pen.globalAlpha=finish.lines.opacity;pen.stroke(face);
+        pen.restore();
+      }
+    };
+  }
+
+  let introShown=false;
   function sprocket(el) {
     el.innerHTML=`
-    <div class="ex-board">
-      <canvas class="sprocket" width="1180" height="624" aria-label="Вращаемая схема звёздочки конвейера" role="img"></canvas>
+    <div class="ex-board ex-assembly">
+      <div class="ex-stages" role="group" aria-label="Вид звёздочки"></div>
+      <div class="ex-viewport">
+        <canvas class="sprocket" aria-label="Звёздочка конвейера. Выбери деталь или потяни, чтобы повернуть." role="img"></canvas>
+        <div class="ex-callout" aria-hidden="true">
+          <span></span>
+          <svg width="100%" height="100%"><path/><circle r="3.5"/></svg>
+        </div>
+      </div>
+      <div class="ex-caption" role="status"></div>
       <div class="ex-bottom">
         <label>Поворот <output></output><input type="range" min="0" max="360" value="34" aria-label="Поворот звёздочки"></label>
         <label>Разнос <output></output><input type="range" min="0" max="100" value="64" aria-label="Разнос сборки"></label>
         <button type="button" class="ex-wire" aria-pressed="false">Каркас</button>
       </div>
-      <div class="ex-switch" role="group" aria-label="Выделить часть сборки"></div>
+      <div class="ex-switch" role="group" aria-label="Рассмотреть часть сборки"></div>
     </div>`;
-    const canvas=el.querySelector('canvas'),T=window.THREE;
-    const context=T&&(canvas.getContext('webgl2',{alpha:true,antialias:true})||canvas.getContext('webgl',{alpha:true,antialias:true}));
-    if(!context)return gallery(el);
-    const [turn,gap]=el.querySelectorAll('input'),wire=el.querySelector('button');
-    const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+    const get=sel=>scope(el,sel),T=window.THREE;
+    if(!T)return gallery(el);
+    const [turn,gap]=el.querySelectorAll('input'),wire=get('.ex-wire');
+    let canvas=get('.sprocket'),renderer;
+    try{
+      const opt={alpha:true,antialias:true};
+      const context=canvas.getContext('webgl2',opt)||canvas.getContext('webgl',opt);
+      if(context)renderer=new T.WebGLRenderer({canvas,context,...opt});
+    }catch{
+      const blank=canvas.cloneNode();
+      canvas.replaceWith(blank);
+      canvas=blank;
+    }
+    const fallback=renderer?null:canvasAssembly(canvas,T);
     const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,2200);
     const axis=new T.Line(new T.BufferGeometry().setFromPoints([
       new T.Vector3(-860,0,0),new T.Vector3(860,0,0)
@@ -141,7 +259,7 @@
       item.scale.z=length-.025;
       item.position.set(pos,v,-u);
       item.add(mesh,edges);scene.add(item);
-      layers.push({item,mesh,pos,travel});
+      layers.push({item,mesh,pos,travel,group,shape,finish:finishes.get(tint)});
     }
 
     // Обе втулки направлены от своего фланца вправо. Малая входит в большую.
@@ -173,53 +291,238 @@
     screws(4,outerCircle,Math.PI/4,3.3,8.1,1,face,210);
     screws(3,innerCircle,Math.PI/2,4.1,9.7,-10,end,244);
 
-    let active=0,outline=false;
-    const bounds=new T.Box3(),box=new T.Box3(),transform=new T.Matrix4();
+    const stages=[
+      ['Эскиз',51,0,0,'Каркас показывает профиль лопастей и общую ось сборки.'],
+      ['В сборе',32,0,1,'Семь лопастей собраны на наружной втулке. Между ними стоят проставки.'],
+      ['Разнос',14,96,1,'Детали разнесены вдоль общей оси. Цветом выделены проставки.'],
+      ['Втулки',40,55,1,'Малая втулка входит в большую. Оба фланца обращены в одну сторону.']
+    ];
+    const groups=['Узел','Втулки','Лопасти','Проставки','Крепёж'];
+    const notes=['',stages[3][4],'Четыре отверстия на каждой лопасти служат для стяжных винтов.',
+      'Кольца разделяют лопасти. Справа показана торцевая шайба.',
+      'Четыре винта стягивают пакет, ещё три проходят через шайбу к внутренней втулке.'];
+    const stageButtons=get('.ex-stages'),groupButtons=get('.ex-switch');
+    const leader=get('.ex-callout'),legend=get('.ex-callout span');
+    const line=get('.ex-callout path'),pin=get('.ex-callout circle');
+    function controls(host,labels,handler){
+      return labels.map((label,i)=>{
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent=label;
+        if(host===stageButtons)button.dataset.stage=i;
+        else button.dataset.group=i;
+        button.onclick=()=>handler(i);
+        host.append(button);
+        return button;
+      });
+    }
+    const views=controls(stageButtons,stages.map(row=>row[0]),showStage);
+    const parts=controls(groupButtons,groups,showPart);
+
+    // Интерполируем ракурс, разнос, заливку и видимость четырёх групп.
+    const pose=[51,0,0,1,1,1,1],reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const page=document.documentElement;
+    const animated=()=>!page.classList.contains('paused') && !reduced.matches && !document.hidden;
+    let active=0,stage=0,target=pose.slice(),frame=0,disposed=false,waiting=false;
+    const bounds=new T.Box3(),box=new T.Box3(),transform=new T.Matrix4(),point=new T.Vector3();
+    const accent=new T.Color(),shade=new T.Color();
+    let ink;
+    function theme(){
+      ink=getComputedStyle(el).getPropertyValue('--accent').trim()||'#ff903e';
+      accent.set(ink);
+      axis.material.color.copy(accent);
+    }
+    function material(f){
+      const {group,tint,solid,lines}=f,metal=pose[2];
+      const marked=stage===2&&tint===0x98a5b2;
+      f.alpha=pose[group+2];
+      solid.color.set(tint);
+      if(marked)solid.color.copy(accent);
+      solid.opacity=metal*f.alpha;
+      if(solid.transparent!==(solid.opacity<1)){
+        solid.transparent=solid.opacity<1;solid.needsUpdate=true;
+      }
+      solid.depthWrite=solid.opacity>.58;
+      lines.color.set(group===2?'#b4d4ec':ink).lerp(shade.set(0x15191e),metal);
+      if(active===group&&stage!==3)lines.color.lerp(accent,.68);
+      lines.opacity=(.54+.24*metal)*f.alpha;
+      if(fallback){
+        // Общая таблица бликов каждого материала, без вычисления цвета на каждой грани.
+        if(f.last!==solid.color.getHex()){
+          f.last=solid.color.getHex();
+          f.shades=Array.from({length:24},(_,i)=>shade.copy(solid.color).multiplyScalar((i/20)**2).getStyle());
+        }
+      }
+    }
+    function annotate(){
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h)return;
+      const group=active||[2,2,3,1][stage];
+      const anchor=layers.find(row=>row.group===group);
+      const offsets=[[0,0],[0,51],[35,103],[0,54],[0,0]];
+      point.set(...offsets[group],1).applyMatrix4(anchor.item.matrixWorld).project(camera);
+      const x=(point.x+1)*w/2,y=(1-point.y)*h/2;
+      const start=legend.offsetLeft+legend.offsetWidth+6,startY=legend.offsetTop+legend.offsetHeight/2;
+      const bend=Math.max(start+10,x-Math.abs(startY-y));
+      line.setAttribute('d','M'+start+' '+startY+'H'+bend+'L'+x+' '+y);
+      pin.setAttribute('cx',x);pin.setAttribute('cy',y);
+    }
     function draw(){
-      const e=gap.valueAsNumber/100,a=rad(turn.valueAsNumber);
+      if(disposed||!canvas.clientWidth||!canvas.clientHeight)return;
+      const [angle,spread,metal]=pose,a=rad(angle),e=spread/100;
+      turn.value=angle===360?360:(Math.round(angle)%360+360)%360;
+      gap.value=Math.round(spread);
       turn.previousElementSibling.value=turn.value+'°';
       gap.previousElementSibling.value=gap.value+'%';
-      camera.position.set(920*Math.sin(a),169,920*Math.cos(a));
+      camera.position.set(920*Math.sin(a),224,920*Math.cos(a));
       camera.lookAt(0,0,0);camera.updateMatrixWorld();
       bounds.makeEmpty();
+      for(const f of finishes.values())material(f);
       for(const row of layers){
-        row.item.position.x=row.pos+e*row.travel;
-        row.item.updateMatrixWorld();
-        row.mesh.visible=!outline;
-        transform.multiplyMatrices(camera.matrixWorldInverse,row.item.matrixWorld);
-        box.copy(row.mesh.geometry.boundingBox).applyMatrix4(transform);
+        const {item,mesh,finish}=row;
+        item.position.x=row.pos+e*row.travel;
+        item.updateMatrixWorld();
+        item.visible=finish.alpha>.01;
+        mesh.visible=metal>.002;
+        transform.multiplyMatrices(camera.matrixWorldInverse,item.matrixWorld);
+        box.copy(mesh.geometry.boundingBox).applyMatrix4(transform);
+        box.min.multiplyScalar(finish.alpha);box.max.multiplyScalar(finish.alpha);
         bounds.union(box);
       }
       const cx=(bounds.max.x+bounds.min.x)/2,cy=(bounds.max.y+bounds.min.y)/2;
       const aspect=canvas.width/canvas.height;
-      const h=.549*Math.max(bounds.max.y-bounds.min.y,(bounds.max.x-bounds.min.x)/aspect);
+      const h=.57*Math.max(1.15*(bounds.max.y-bounds.min.y),(bounds.max.x-bounds.min.x)/aspect);
       camera.left=cx-h*aspect;camera.right=cx+h*aspect;
       camera.bottom=cy-h;camera.top=cy+h;
       camera.updateProjectionMatrix();
-      const accent=getComputedStyle(el).getPropertyValue('--accent').trim();
-      axis.material.color.set(accent);
-      for(const {group,tint,solid,lines} of finishes.values()){
-        const on=active===group;
-        solid.color.set(on?accent:tint);
-        lines.color.set(on?accent:(outline?tint:0x15191e));
-        if(on && !outline)lines.color.multiplyScalar(.26);
-        lines.opacity=outline?(on ? .91 : active ? .19 : .51):.75;
-      }
-      renderer.render(scene,camera);
+      if(fallback){
+        const seat=active===4?-Infinity:end+e*103;
+        fallback(camera,layers,metal,ink,seat);
+      }else renderer.render(scene,camera);
+      annotate();
     }
-    buttons(scope(el,'.ex-switch'),['Узел','Втулки','Лопасти','Проставки','Крепёж'],n=>{active=n;draw();});
-    wire.onclick=()=>{outline=!outline;wire.setAttribute('aria-pressed',outline);draw();};
-    turn.oninput=gap.oninput=draw;
+    function resize(){
+      if(disposed)return;
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h)return;
+      const ratio=Math.min(1.75,devicePixelRatio||1,Math.sqrt(2350000/(w*h)));
+      if(renderer){
+        renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
+      }else{
+        canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+      }
+      draw();
+    }
+    function finish(){
+      cancelAnimationFrame(frame);frame=0;
+      pose.splice(0,pose.length,...target);
+      draw();
+    }
+    function transition(next,duration=720){
+      cancelAnimationFrame(frame);
+      waiting=false;
+      target=next;
+      if(!animated()||!duration)return finish();
+      const from=pose.slice(),start=performance.now();
+      target[0]+=360*Math.round((from[0]-target[0])/360);
+      function tick(now){
+        if(disposed)return;
+        const t=Math.max(0,Math.min(1,(now-start)/duration));
+        if(t===1)return finish();
+        const ease=t*t*(3-2*t);
+        for(let i=0;i<pose.length;i++)pose[i]=from[i]+(target[i]-from[i])*ease;
+        draw();frame=requestAnimationFrame(tick);
+      }
+      frame=requestAnimationFrame(tick);
+    }
+    function describe(){
+      views.forEach((b,i)=>b.setAttribute('aria-pressed',i===stage&&(i===3||!active)));
+      parts.forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
+      wire.setAttribute('aria-pressed',target[2]===0);
+      legend.textContent=active?groups[active]:['Профиль','Лопасть','Проставка','Втулки'][stage];
+      get('.ex-caption').textContent=active?notes[active]:stages[stage][4];
+    }
+    function showStage(n,ms=780){
+      stage=n;
+      active=n===3?1:0;
+      const [,angle,spread,metal]=stages[n];
+      const others=active?0:1;
+      transition([angle,spread,metal,1,others,others,others],ms);
+      describe();
+      annotate();
+    }
+    function showPart(n){
+      if(!n||active===n)return showStage(target[2]===0?0:gap.valueAsNumber>0?2:1);
+      if(n===1)return showStage(3);
+      stage=1;
+      active=n;
+      const angle=n===4?28:40;
+      transition([angle,n===4?12:65,1,...[1,2,3,4].map(i=>Number(i===n))]);
+      describe();
+      annotate();
+    }
+    wire.onclick=()=>{
+      if(!active)stage=target[2]===1?0:gap.valueAsNumber>0?2:1;
+      transition([pose[0],pose[1],1-target[2],...target.slice(3)],320);
+      describe();
+    };
+    turn.oninput=gap.oninput=()=>{
+      const previous=stage;
+      if(!active&&target[2])stage=gap.valueAsNumber>0?2:1;
+      transition([turn.valueAsNumber,gap.valueAsNumber,target[2],...target.slice(3)],0);
+      if(previous!==stage){describe();annotate()}
+    };
     dragAxis(canvas,turn,285);
-    // У уже открытой сборки цвет материала обновляется без сброса ракурса.
-    const theme=new MutationObserver(draw);
-    theme.observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+    const ray=new T.Raycaster(),pointer=new T.Vector2();
+    let down;
+    canvas.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.button===0)down=[e.clientX,e.clientY]});
+    canvas.addEventListener('pointerup',e=>{
+      if(!down||!e.isPrimary||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+      down=null;
+      const r=canvas.getBoundingClientRect();
+      pointer.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
+      ray.setFromCamera(pointer,camera);
+      const hit=ray.intersectObjects(layers.filter(x=>x.item.visible).map(x=>x.mesh),false)[0];
+      if(hit)showPart(layers.find(x=>x.mesh===hit.object).group);
+    });
+
+    function onMotion(){
+      if(!animated()&&frame)finish();
+    }
+    const observer=new MutationObserver(records=>{
+      if(records.some(r=>r.attributeName==='style')){theme();draw()}
+      onMotion();
+    });
+    observer.observe(page,{attributes:true,attributeFilter:['style','class']});
+    reduced.addEventListener('change',onMotion);
+    document.addEventListener('visibilitychange',onMotion);
+    const size=new ResizeObserver(resize);
+    size.observe(canvas);
+    let enter;
+    theme();resize();
+    if(!introShown&&animated()&&window.IntersectionObserver){
+      showStage(0,0);
+      waiting=true;
+      enter=new IntersectionObserver(entries=>{
+        if(disposed||!entries.some(e=>e.isIntersecting))return;
+        enter.disconnect();
+        introShown=true;
+        if(waiting)showStage(1,1250);
+      });
+      enter.observe(canvas);
+    }else{
+      introShown=true;showStage(1,0);
+    }
     return ()=>{
-      theme.disconnect();
-      for(const {body,edge} of profiles.values()){body.dispose();edge.dispose();}
-      for(const {solid,lines} of finishes.values()){solid.dispose();lines.dispose();}
+      disposed=true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();size.disconnect();enter?.disconnect();
+      reduced.removeEventListener('change',onMotion);
+      document.removeEventListener('visibilitychange',onMotion);
+      for(const {body,edge} of profiles.values()){body.dispose();edge.dispose()}
+      for(const {solid,lines} of finishes.values()){solid.dispose();lines.dispose()}
       axis.geometry.dispose();axis.material.dispose();
-      renderer.dispose();renderer.forceContextLoss();
+      renderer?.dispose();renderer?.forceContextLoss();
     };
   }
 

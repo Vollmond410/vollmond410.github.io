@@ -16,7 +16,7 @@
   const limit=(v,min,max)=>Math.min(max,Math.max(min,v));
   const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
   // Доступен и на устройствах без WebGL. Все действия идут в один обработчик.
-  function simpleDeck(stage) {
+  function simpleDeck(stage,point) {
     const deck=document.createElement('div');
     deck.className='ct-simple';
     deck.innerHTML=`
@@ -36,9 +36,16 @@
     stage.append(deck);
     const tape=deck.querySelector('.ct-tape'), name=deck.querySelector('.ct-tape span');
     const box=deck.querySelector('.ct-case');
-    let angle=-9,pitch=11,drag;
+    let angle=-9,pitch=11,drag,target;
+    function annotate(){
+      if(!target)return;
+      const view=stage.getBoundingClientRect(), hit=target.getBoundingClientRect();
+      point((hit.left+hit.width*.5-view.left)/view.width,(hit.top+hit.height*.28-view.top)/view.height);
+    }
+    const observer=new ResizeObserver(annotate);
+    observer.observe(stage);
     function center(){angle=-9;pitch=11;pose();}
-    function pose(){box.style.transform='rotateX('+pitch+'deg) rotateY('+angle+'deg)';}
+    function pose(){box.style.transform='rotateX('+pitch+'deg) rotateY('+angle+'deg)';annotate();}
     center();
     deck.onpointerdown=e=>{
       if(!e.isPrimary || e.button!==0 || e.target.closest('button'))return;
@@ -53,7 +60,12 @@
     };
     deck.onlostpointercapture=()=>{drag=null;};
     return {
-      center, destroy:()=>deck.remove(),
+      center, destroy(){observer.disconnect();deck.remove();},
+      focus(tape,keys){
+        deck.style.transform='translate('+(-26*tape-23*keys)+'%,'+(14*tape-31*keys)+'%) scale('+(1+.86*tape+.75*keys)+')';
+        target=tape||keys?deck.querySelector(tape>keys?'.ct-tape i+i':'.ct-deck-keys [data-act=pause]'):null;
+        annotate();
+      },
       update(s) {
         deck.classList.toggle('ct-open',s.open);
         deck.classList.toggle('ct-spin',s.playing||s.wind!==0);
@@ -75,15 +87,15 @@
   const labels={backward:'Назад на 10 секунд',play:'Играть',pause:'Пауза',stop:'Стоп',forward:'Вперёд на 10 секунд',repeat:'Играть сначала'};
   const key=k=>`<button type="button" data-act="${k}" title="${labels[k]}" aria-label="${labels[k]}"><svg viewBox="0 0 21 20" aria-hidden="true"><path d="${symbols[k]}"/></svg></button>`;
 
-  window.mountCassette=(host,_id,mediaTail)=>{
+  window.mountCassette=(host,_id,mediaTail,inspectModel)=>{
     const node=document.createElement('div');
     node.className='ct-player';
     node.innerHTML=`
       <div class="ct-body">
-        <div class="ct-view">
+        <div class="ct-column"><div class="ct-view">
           <canvas aria-label="Кассетный плеер. Потяни для поворота, нажми клавишу или крышку." tabindex="0"></canvas>
           <button type="button" data-act="center" title="Вернуть исходный ракурс">Сбросить вид</button>
-        </div>
+        </div></div>
         <div class="ct-menu">
           <div class="ct-current">
             <span>Выбранная запись</span>
@@ -231,7 +243,7 @@
     }
     function act(k){
       if(!k||dead)return;
-      if(k==='center'){model?.center();return;}
+      if(k==='center'){inspection?.reset();model?.center();return;}
       if(k==='change'){swap(-1);return;}
       if(k==='volup'||k==='voldown'){
         state.volume=limit(Math.round(state.volume*10)+(k==='volup'?1:-1),0,10)/10;
@@ -298,21 +310,35 @@
       if(b.dataset.track!==undefined)swap(Number(b.dataset.track));
       else act(b.dataset.act);
     });
+    const stage=$('.ct-view');
+    let zoom=[0,0];
+    function point(x,y){
+      const pin=stage.querySelector('.detail-pin');
+      if(!pin||pin.hidden)return;
+      pin.style.visibility=x<0||x>1||y<0||y>1?'hidden':'';
+      pin.style.left=Math.min(stage.clientWidth-32,x*stage.clientWidth+35)+'px';
+      pin.style.top=Math.max(2,y*stage.clientHeight-50)+'px';
+    }
     function useSimple(){
       if(dead||fallback)return;
       fallback=true;
       canvas.hidden=true;
       model?.destroy();
-      model=simpleDeck($('.ct-view'));
+      model=simpleDeck(stage,point);
+      model.focus(...zoom);
       update();
     }
     canvas.addEventListener('error',useSimple);
     try{
-      const view=window.mountCassetteModel(canvas,act);
+      const view=window.mountCassetteModel(canvas,act,point);
       if(fallback)view?.destroy();
       else if(view)model=view;
       else useSimple();
     }catch{useSimple();}
+    const inspection=inspectModel?.($('.ct-view'),[
+      ['Кассета','Включи воспроизведение и проследи за катушками. При перемотке меняются скорость и направление.'],
+      ['Клавиши','Кнопками на корпусе можно запустить запись, поставить её на паузу или вернуться к началу.']
+    ],(tape,keys)=>{zoom=[tape,keys];model?.focus(...zoom);});
     function silence(){
       pause();clearWind();
       for(const effect of fx.values())effect.pause();
@@ -323,6 +349,7 @@
     window.addEventListener('pagehide',silence);
     update();
     return ()=>{
+      inspection?.dispose();
       dead=true;
       cancelAnimationFrame(frame);clearWind();
       clearTimeout(swapTimer);clearTimeout(insertTimer);
