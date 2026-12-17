@@ -437,6 +437,149 @@
     window.addEventListener('pageshow',()=>{ away = false; refresh(); });
   }
 
+  // Полутоновая гравюра в координатах исходной сцены. Сам снимок не меняется.
+  // Обрабатываем полосами только один раз, при перетаскивании меняется CSS-отсечение.
+  async function engrave(canvas, image) {
+    const ctx = canvas.getContext('2d',{alpha:false});
+    const {width:w, height:h} = canvas;
+    await image.decode();
+    ctx.drawImage(image,0,0,w,h);
+    const pixels = ctx.getImageData(0,0,w,h), ink = pixels.data;
+    const luminance = new Uint8Array(w*h);
+    for (let i=0;i<luminance.length;i++) luminance[i]=ink[4*i+1];
+    const next = ()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    let start = performance.now();
+    for (let y=0;y<h;y++) {
+      if (!(y%32) && performance.now()-start>7) {
+        await next();
+        start = performance.now();
+      }
+      for (let x=0,i=y*w;x<w;x++,i++) {
+        const value = luminance[i];
+        let edge=0;
+        if (x>2 && y>2 && x<w-3 && y<h-3) {
+          const fine = Math.abs(luminance[i+1]-luminance[i-1])+Math.abs(luminance[i+w]-luminance[i-w]);
+          const wide = Math.abs(luminance[i+3]-luminance[i-3])+Math.abs(luminance[i+w*3]-luminance[i-w*3]);
+          edge = Math.max(0,1.58*fine+.42*wide-14);
+        }
+        const hatch = (x+y)%7===0 ? .43 : (x-y)%7===0 && value>115 ? .24 : .055;
+        const level = Math.min(196,edge+hatch*value);
+        const k=i*4;
+        ink[k]=10+level*.91;
+        ink[k+1]=20+level;
+        ink[k+2]=27+level*1.04;
+      }
+    }
+    ctx.putImageData(pixels,0,0);
+    // Деления и линии построения остаются совмещены с фоном при любом object-fit.
+    ctx.strokeStyle='rgba(170,209,234,.145)';
+    ctx.beginPath();
+    for(let x=15.5;x<w;x+=50) { ctx.moveTo(x,0);ctx.lineTo(x,h); }
+    for(let y=18.5;y<h;y+=50) { ctx.moveTo(0,y);ctx.lineTo(w,y); }
+    ctx.stroke();
+    ctx.strokeStyle='rgba(198,224,242,.48)';
+    ctx.beginPath();
+    for(let x=65.5;x<w;x+=150) for(let y=68.5;y<h;y+=150) {
+      ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);
+    }
+    ctx.stroke();
+    const lines = (d,width)=>{ctx.lineWidth=width;ctx.stroke(new Path2D(d));};
+    ctx.strokeStyle='#c8dce7';
+    lines('M1078 217C1143 186 1150 92 1234 100S1358 159 1378 294L1401 407Q1400 431 1414 439L1442 470 1470 333M1441 470Q1487 519 1500 592L1534 725M1078 217Q1090 333 1125 365L1115 404Q1063 424 1054 447Q989 483 970 599L928 773M1413 558L1459 563 1450 666 1399 658Z',1.45);
+    lines('M659 230Q670 323 613 422M779 232Q770 305 805 395M800 293Q809 333 790 401M882 293Q872 340 906 398M1014 327V222H1024V329M987 356V266H995V353M465 70V249M410 80L566 148V208L410 148Z',1.2);
+    ctx.strokeStyle='rgba(212,230,242,.54)';
+    ctx.setLineDash([12,5,2,5]);
+    lines('M1254 55V316M1052 222H1433M1412 646L1489 239M717 168V488M841 247V423M550 417H934M598 231H814M465 30V462M36 564H1030M1361 575H1594',1);
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(1254,222,124,3.54,6.51);
+    ctx.moveTo(778,232);ctx.ellipse(718,232,60,8,0,0,Math.PI*2);
+    ctx.moveTo(882,293);ctx.ellipse(841,293,41,6,0,0,Math.PI*2);
+    ctx.stroke();
+    // Отдельный слой с цветом редактора, без повторного анализа пикселей.
+    const traces = new Path2D('M1198 377L1306 301H1496M1266 109L1352 54H1492M1444 579L1530 525H1637M721 230L796 155H923M843 286L898 248H969M467 68L522 40H626M1452 439L1539 370H1606M1055 444L982 391H915M268 374L313 332H416M1083 217H1014V383H1081M1009 223L1019 213M1009 388L1019 378M1314 286L1354 407 1401 407M662 216V168M780 216V168M648 181H794M654 188L667 175M773 188L786 175');
+    for (const [x,y] of [[1198,377],[1266,109],[1444,579],[721,230],[843,286],[467,68],[1452,439],[1055,444],[268,374]]) {
+      traces.moveTo(x+5,y);traces.arc(x,y,5,0,2*Math.PI);
+      traces.rect(x-1,y-1,2,2);
+    }
+    const highlight = ()=>{
+      ctx.strokeStyle = getComputedStyle(canvas).color;
+      ctx.lineWidth = 1.4;
+      ctx.stroke(traces);
+    };
+    if (window.frameElement) {
+      const base = ctx.getImageData(0,0,w,h);
+      new MutationObserver(()=>{
+        ctx.putImageData(base,0,0);
+        highlight();
+      }).observe(root,{attributes:true,attributeFilter:['style']});
+    }
+    highlight();
+  }
+
+  function revealDrawing() {
+    const hero=$('.hero'), image=$('.scene'), grip=$('.split-grip');
+    const start=78;
+    let value=start, drag=null;
+    function set(valueIn, animate=false) {
+      value=Math.max(0,Math.min(100,Math.round(valueIn)));
+      hero.classList.toggle('switch-view',animate && !root.classList.contains('paused'));
+      hero.style.setProperty('--split',value+'%');
+      if (value===100 || !value) hero.dataset.view=value?'photo':'draft';
+      else delete hero.dataset.view;
+      grip.setAttribute('aria-valuenow',value);
+      grip.setAttribute('aria-valuetext',!value?'Чертёж':value===100?'Фото':'Фото '+value+'%, чертёж '+(100-value)+'%');
+    }
+    function cycle() {
+      set(value===0?100:value===100?start:0,true);
+    }
+    grip.addEventListener('pointerdown',e=>{
+      if (e.button!==0 || !e.isPrimary || drag) return;
+      const box=hero.getBoundingClientRect();
+      drag={id:e.pointerId,x:e.clientX,origin:grip.getBoundingClientRect().left+grip.offsetWidth/2-box.left,width:box.width,moved:false};
+      grip.setPointerCapture(e.pointerId);
+      hero.classList.add('dragging');
+    });
+    grip.addEventListener('pointermove',e=>{
+      if (e.pointerId!==drag?.id) return;
+      const dx=e.clientX-drag.x;
+      if (!drag.moved && Math.abs(dx)<4) return;
+      drag.moved=true;
+      const x=drag.origin+dx;
+      set(x<=30 ? 0 : x>=drag.width-30 ? 100 : x/drag.width*100);
+    });
+    function stop(e) {
+      if (e.pointerId!==drag?.id) return;
+      const press=e.type==='pointerup' && !drag.moved;
+      drag=null;
+      hero.classList.remove('dragging');
+      if (press) cycle();
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) grip.addEventListener(type,stop);
+    grip.addEventListener('click',e=>{ if (!e.detail) cycle(); });
+    grip.addEventListener('keydown',e=>{
+      const steps={ArrowLeft:-2,ArrowRight:2,ArrowUp:2,ArrowDown:-2,PageUp:10,PageDown:-10};
+      if (Object.hasOwn(steps,e.key)) set(value+steps[e.key]);
+      else if (e.key==='Home') set(0,true);
+      else if (e.key==='End') set(100,true);
+      else if (e.key==='Escape') set(start,true);
+      else if (e.key==='Enter'||e.key===' ') cycle();
+      else return;
+      e.preventDefault();
+    });
+    whenNear(hero,0,async()=>{
+      try {
+        await engrave($('.engraving'),image);
+      } catch {
+        // Некоторые локальные просмотрщики блокируют чтение пикселей с диска.
+        return;
+      }
+      set(start);
+      $('.drawing').hidden=false;
+      grip.hidden=false;
+    });
+  }
+
   function whenNear(element, margin, prepare) {
     if(!window.IntersectionObserver) return prepare();
     const observer=new IntersectionObserver(entries=>{
@@ -451,7 +594,55 @@
     observer.observe(element);
   }
 
+  function projectSketches(role) {
+    const cover=role.querySelector('.role-cover');
+    const cards=[...role.querySelectorAll('[data-work]')];
+    const label=cover.querySelector('.sketch-label');
+    const picture=cover.querySelector('.sketch use');
+    cover.append($('#draft-controls').content.cloneNode(true));
+    const counter=cover.querySelector('.sketch-count');
+    // Обложка и четыре эскиза. Подсветка мышью не сбрасывает ручной выбор.
+    let pinned=0, shown=0;
+    function show(index) {
+      if (shown===index) return;
+      shown=index;
+      const card=cards[index-1];
+      if (card) picture.setAttribute('href','#draft-'+card.dataset.work);
+      cover.classList.toggle('show-sketch',!!card);
+      label.textContent=card?card.querySelector('strong').textContent:'';
+      counter.textContent=card?index+' / '+cards.length:'Эскизы';
+      for (const item of cards) item.classList.toggle('preview',item===card);
+    }
+    function step(direction) {
+      pinned=(pinned+direction+cards.length+1)%(cards.length+1);
+      show(pinned);
+    }
+    cover.querySelector('.sketch-next').onclick=()=>step(1);
+    cover.querySelector('.sketch-back').onclick=()=>step(-1);
+    cover.addEventListener('keydown',e=>{
+      if (e.key==='ArrowRight') step(1);
+      else if (e.key==='ArrowLeft') step(-1);
+      else if (e.key==='Escape') show(pinned=0);
+      else return;
+      e.preventDefault();
+    });
+    cards.forEach((card,i)=>{
+      card.addEventListener('pointerenter',e=>{
+        if(e.pointerType==='mouse') show(i+1);
+      });
+      card.addEventListener('focus',()=>{
+        if (card.matches(':focus-visible')) show(i+1);
+      });
+      card.addEventListener('blur',()=>show(pinned));
+    });
+    role.querySelector('.project-list').addEventListener('pointerleave',()=>{
+      const focus=cards.findIndex(card=>card.matches(':focus-visible'));
+      show(focus>=0?focus+1:pinned);
+    });
+  }
+
   function portfolio() {
+    $$('.role').forEach(projectSketches);
     whenNear($('#portfolio .wrap'), 70, ()=>$('#portfolio').classList.add('with-art'));
     const dialog = $('#work');
     const demo = $('.work-demo');
@@ -872,4 +1063,5 @@
   portfolio();
   statistics(window.VOLLMOND_STATS);
   atmosphere();
+  revealDrawing();
 })();
