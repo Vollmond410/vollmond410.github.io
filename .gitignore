@@ -11,3 +11,8 @@ Thumbs.db
 .env*
 local/
 settings.json
+
+/node_modules/
+/dist/
+/.wrangler/
+/.dev.vars*

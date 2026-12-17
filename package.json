@@ -1,0 +1,14 @@
+{
+  "name": "vollmond-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node deploy/build.mjs",
+    "test": "node --test deploy/test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "wrangler": "4.175.0"
+  }
+}
