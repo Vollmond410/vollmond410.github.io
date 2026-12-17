@@ -32,22 +32,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          ./node_modules/.bin/wrangler pages deploy dist --project-name=vollmond410 --branch=main --commit-hash="$GITHUB_SHA" --no-bundle
-      - name: Verify the production revision in Cloudflare
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          for i in {1..12}; do
-            if ./node_modules/.bin/wrangler pages deployment list --project-name=vollmond410 --environment=production --json |
-              jq -e --arg sha "$GITHUB_SHA" '.[0] | .Branch == "main" and .Environment == "Production" and (.Source as $s | ($s | length) >= 7 and ($sha | startswith($s)))' >/dev/null; then
-              echo "Published $GITHUB_SHA to https://vollmond410.pages.dev/"
-              exit 0
-            fi
-            sleep 5
-          done
-          exit 1
+        run: node deploy/publish.mjs
