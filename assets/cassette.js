@@ -75,7 +75,7 @@
   const labels={backward:'Назад на 10 секунд',play:'Играть',pause:'Пауза',stop:'Стоп',forward:'Вперёд на 10 секунд',repeat:'Играть сначала'};
   const key=k=>`<button type="button" data-act="${k}" title="${labels[k]}" aria-label="${labels[k]}"><svg viewBox="0 0 21 20" aria-hidden="true"><path d="${symbols[k]}"/></svg></button>`;
 
-  window.mountCassette=host=>{
+  window.mountCassette=(host,_id,mediaTail)=>{
     const node=document.createElement('div');
     node.className='ct-player';
     node.innerHTML=`
@@ -126,7 +126,8 @@
     let track=0,dead=false,swapping=false,fallback=false;
     let generation=0;
     function click(key){
-      if(!state.volume)return;
+      mediaTail?.stop();
+      if(!state.volume||document.hidden)return;
       const id=key==='eject'?(state.open?'open':'close'):
         ['change','insert'].includes(key)?'tape':key==='stop'?'stop':
         ['volup','voldown','backward','forward'].includes(key)?'adjust':'button';
@@ -158,7 +159,7 @@
       update();
     }
     function play(){
-      if(state.playing||state.open||!state.name)return;
+      if(document.hidden||state.playing||state.open||!state.name)return;
       $('.ct-alert').textContent='';
       if(media?.error)unmountTrack();
       if(!media){
@@ -323,13 +324,14 @@
     update();
     return ()=>{
       dead=true;
-      pause();clearWind();
+      cancelAnimationFrame(frame);clearWind();
       clearTimeout(swapTimer);clearTimeout(insertTimer);
       document.removeEventListener('visibilitychange',hide);
       window.removeEventListener('pagehide',silence);
       canvas.removeEventListener('error',useSimple);
-      unmountTrack();
-      for(const effect of fx.values()){effect.pause();effect.removeAttribute('src');effect.load();}
+      if(mediaTail)mediaTail.leave(media,fx.values());
+      else silence();
+      media=null;
       fx.clear();model?.destroy();node.remove();
     };
   };

@@ -287,7 +287,7 @@
     gloss.addColorStop(0,'#e1f3ff23');gloss.addColorStop(.42,'#e1f3ff05');gloss.addColorStop(1,'#00000012');
     fill(0,0,540,960,gloss);
   }
-  window.mountDevice=(container,id)=>{
+  window.mountDevice=(container,id,mediaTail)=>{
     const node=document.createElement('div'),shells=id==='shells';
     node.className='vm-device';
     const button=(key,label)=>'<button type="button" data-do="'+key+'">'+label+'</button>';
@@ -308,6 +308,7 @@
     const voices=new Map();
     function sound(key){
       if(killed||document.hidden||typeof Audio==='undefined')return;
+      mediaTail?.stop();
       const fx=voices.get(key)||new Audio(sounds[key]);
       voices.set(key,fx);fx.volume=.45;fx.currentTime=0;
       fx.play().catch(()=>{});
@@ -458,7 +459,9 @@
       cancelAnimationFrame(frame);clearTimeout(timer);clearInterval(clock);size.disconnect();
       document.removeEventListener('visibilitychange',onVisibility);
       window.removeEventListener('pagehide',silence);
-      silence();voices.clear();world?.dispose();node.remove();
+      if(mediaTail)mediaTail.leave(null,voices.values());
+      else silence();
+      voices.clear();world?.dispose();node.remove();
     };
   };
 })();

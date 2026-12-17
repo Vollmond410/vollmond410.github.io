@@ -34,6 +34,7 @@
     effect.oncancel=effect.onfinish=()=>{
       if (effects.get(node)===effect) effects.delete(node);
     };
+    return effect;
   }
 
   function millLogo() {
@@ -92,25 +93,48 @@
     matchMedia('(max-width:820px)').addEventListener('change', () => setOpen(false));
   }
 
-  // Весь звук синтезируем в браузере после нажатия, без загрузки записей.
+  // Фрагменты CC0. Фильтрация и нормализация, для петель — перекрытие концов.
+  // Kresiek The Furry https://opengameart.org/content/amb-rain-loop-2
+  // alxl https://opengameart.org/content/rain-on-window-loop
+  // Thimras https://opengameart.org/content/park-ambiences
+  // kindland https://opengameart.org/content/rain-and-thunders
   function makeAmbience() {
-    let ctx, master, layers, rumble, mode, timer, active=false, ticket=0;
-    // Ветер, дождевой шум, капли, гул завода.
+    const files={
+      rain:'assets/audio/weather/rain.ogg', drops:'assets/audio/weather/drops.ogg',
+      wind:'assets/audio/weather/wind.ogg', thunder:'assets/audio/weather/thunder.ogg'
+    };
+    let ctx, master, distance, tone, meter, rumble, roll, mode, timer, stormTimer;
+    let active=false, ticket=0, lastThunder=-Infinity;
+    const tracks=new Map();
+    const spectrum=new Uint8Array(256);
+    // Ветер, дождь вдалеке, капли рядом, гул подстанции.
     const levels={
-      rain:  [.37, .16, .43, .005],
-      fog:   [.49,   0,   0, .019],
-      storm: [.68, .27, .62, .006]
+      rain:  [.27, .65, .32, .004],
+      fog:   [.56,   0,   0, .012],
+      storm: [.61, .83, .51, .005]
     };
 
     function build() {
       ctx=new (window.AudioContext || window.webkitAudioContext)();
       master=ctx.createGain();
       master.gain.value=0;
+      meter=ctx.createAnalyser();
+      meter.fftSize=512;
+      meter.smoothingTimeConstant=.54;
       master.connect(ctx.destination);
+      master.connect(meter);
+      distance=ctx.createGain();
+      tone=ctx.createBiquadFilter();
+      tone.Q.value=-3;
+      tone.frequency.value=18000;
+      tone.connect(distance).connect(master);
+      tracks.clear();
+      mode=roll=null;
+      lastThunder=-Infinity;
       function input(src) {
         const amp=ctx.createGain();
         amp.gain.value=0;
-        src.connect(amp).connect(master);
+        src.connect(amp).connect(tone);
         return amp.gain;
       }
       function oscillator(hz) {
@@ -153,30 +177,112 @@
       const motor=ctx.createGain();
       oscillator(58).connect(motor);
       oscillator(116.36).connect(motor);
-      layers=[wind,low(3100),drops,motor].map(input);
+      // Тихий синтетический слой звучит сразу и страхует при недоступности Ogg.
+      for (const [name,src,scale] of [['wind',wind,2.1],['rain',low(3100),.57],
+          ['drops',drops,1.3],['motor',motor,1]]) {
+        tracks.set(name,{base:input(src),scale});
+      }
       rumble=input(low(159));
+      tracks.set('thunder',{});
+    }
+
+    function mix() {
+      const t=ctx.currentTime;
+      let i=0;
+      for(const track of tracks.values()) {
+        if(!track.base) continue;
+        const level=levels[mode][i++];
+        track.base.setTargetAtTime(level*track.scale*(track.audio ? .09 : 1),t,.38);
+        track.audio?.setTargetAtTime(level,t,.38);
+      }
+    }
+    async function load(name,context) {
+      const track=tracks.get(name);
+      if(track.loading || track.buffer) return;
+      track.loading=true;
+      try {
+        const response=await fetch(files[name]);
+        if(!response.ok) return;
+        const buffer=await context.decodeAudioData(await response.arrayBuffer());
+        if(ctx!==context || context.state==='closed') return;
+        track.buffer=buffer;
+        if(name==='thunder') return;
+        const source=ctx.createBufferSource(), gain=ctx.createGain();
+        source.buffer=buffer;
+        source.loop=true;
+        gain.gain.value=0;
+        source.connect(gain).connect(tone);
+        source.start(0,Math.random()*buffer.duration);
+        track.audio=gain.gain;
+        mix();
+      } catch {
+        // При следующем включении можно повторить загрузку.
+      } finally { track.loading=false; }
     }
 
     function hush() {
+      clearTimeout(stormTimer);
       const t=ctx.currentTime;
       rumble.cancelScheduledValues(t);
       rumble.setTargetAtTime(0,t,.045);
+      if(roll) {
+        roll.gain.setTargetAtTime(0,t,.14);
+        roll.source.stop(t+.8);
+        roll=null;
+      }
     }
     function thunder() {
       if(!active || mode!=='storm' || ctx.state!=='running') return;
-      const t=ctx.currentTime, delay=.5+Math.random();
-      hush();
-      rumble.setTargetAtTime(2.35,t+.04,.095);
-      rumble.setTargetAtTime(.49,t+.34,.29);
-      rumble.setTargetAtTime(1.56,t+delay,.21);
-      rumble.setTargetAtTime(0,t+delay+.5,.67);
-    }
-    function tune(next, volume) {
-      if(!active) return;
-      mode=next;
       const t=ctx.currentTime;
-      if(mode!=='storm') hush();
-      layers.forEach((g,i)=>g.setTargetAtTime(levels[mode][i],t,.28));
+      if(t-lastThunder<12) return;
+      lastThunder=t;
+      const {buffer}=tracks.get('thunder');
+      if(buffer) {
+        const source=ctx.createBufferSource(), amp=ctx.createGain();
+        source.buffer=buffer;
+        source.playbackRate.value=.87+Math.random()*.22;
+        amp.gain.value=.5+Math.random()*.22;
+        source.connect(amp).connect(tone);
+        roll={source,gain:amp.gain};
+        source.onended=()=>{ if(roll?.source===source) roll=null; };
+        source.start();
+      } else {
+        const delay=.5+Math.random();
+        rumble.setTargetAtTime(2.35,t+.04,.095);
+        rumble.setTargetAtTime(.49,t+.34,.29);
+        rumble.setTargetAtTime(1.56,t+delay,.21);
+        rumble.setTargetAtTime(0,t+delay+.5,.67);
+      }
+    }
+    // Вне обложки и при остановленной анимации у грозы свой ритм.
+    function distantStorm() {
+      stormTimer=setTimeout(()=>{
+        thunder();
+        distantStorm();
+      },16000+Math.random()*14000);
+    }
+    function tune(next, volume, presence, animated) {
+      if(!active) return;
+      const t=ctx.currentTime;
+      if(next!==mode) {
+        mode=next;
+        if(mode!=='storm') hush();
+        mix();
+        load('wind',ctx);
+        if(mode!=='fog') {
+          load('rain',ctx);
+          load('drops',ctx);
+        }
+        if(mode==='storm') load('thunder',ctx);
+      }
+      if(mode==='storm' && !animated) {
+        if(!stormTimer) distantStorm();
+      } else {
+        clearTimeout(stormTimer);
+        stormTimer=null;
+      }
+      distance.gain.setTargetAtTime(presence,t,.44);
+      tone.frequency.setTargetAtTime(1100+16900*presence**3,t,.4);
       master.gain.setTargetAtTime(volume,t,.05);
     }
     function silence() {
@@ -184,10 +290,11 @@
       active=false;
       ++ticket;
       hush();
+      stormTimer=null;
       master.gain.setTargetAtTime(0,ctx.currentTime,.018);
       timer=setTimeout(()=>ctx.suspend().catch(()=>{}),180);
     }
-    async function start(next, volume) {
+    async function start(next, volume, presence, animated) {
       clearTimeout(timer);
       const id=++ticket;
       let timeout;
@@ -202,7 +309,8 @@
           }
         }
         active=true;
-        tune(next,volume);
+        mode=null;
+        tune(next,volume,presence,animated);
         await Promise.race([ctx.resume(),new Promise((_,reject)=>{
           timeout=setTimeout(()=>reject(new Error('Звук недоступен')),3000);
         })]);
@@ -214,7 +322,11 @@
         }
       } finally { clearTimeout(timeout); }
     }
-    return {start,silence,tune,thunder};
+    function readMeter() {
+      meter.getByteFrequencyData(spectrum);
+      return spectrum;
+    }
+    return {start,silence,tune,thunder,readMeter};
   }
 
   function weatherScene(canvas, thunder) {
@@ -263,11 +375,67 @@
       pen.fill();
     }
 
+    // Слабый разряд в просвете между трубами. Геометрия не дрожит между кадрами.
+    let bolt;
+    function lightning() {
+      const line=new Path2D();
+      function branch(x,y,dx,n) {
+        line.moveTo(x,y);
+        for(let i=0;i<n;i++) {
+          x+=dx+random()*15-7.5;
+          y+=3+random()*6;
+          line.lineTo(x,y);
+          if(n>20 && (i===9 || i===16)) {
+            branch(x,y,-dx*2,9);
+            line.moveTo(x,y);
+          }
+        }
+      }
+      branch(0,-12,random()<.5?-1.8:1.8,31);
+      return line;
+    }
+
+    // Капли на нижней кромке поручня: собираются, вытягиваются и срываются.
+    function runoff(t) {
+      ctx.fillStyle='#bad9ec';
+      for(let i=0;i<16;i++) {
+        const x=298+((i*137)%595);
+        const y=1066-.435*x;
+        const period=2.3+(i%5)*.49;
+        const age=(t+i*.86)%period;
+        const fall=Math.max(0,age-period+.53);
+        const r=Math.min(1,age/(period-.57));
+        ctx.globalAlpha=(.28+.32*stormMix)*(1-fogMix)*r;
+        ctx.beginPath();
+        ctx.ellipse(x-44*fall*fall,y+2*r+740*fall*fall,1.35*r,2*r+fall*15,.08,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+
     function bridge(t) {
       // Светильник на ферме и сварка на дальнем переходе в координатах фотографии.
       ctx.save();
       ctx.translate(left,top);
       ctx.scale(scale,scale);
+      if(running && fogMix<1) runoff(t);
+      // Огни вагонетки движутся вдоль дальней эстакады, уходя за опоры.
+      const pass=(t+1.6)%18;
+      if(running && pass<10 && left+665*scale>0) {
+        const x=382+pass*26, y=450+(x-382)*.034;
+        const alpha=Math.min(1,pass,10-pass)*(.9-.35*fogMix);
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(.034);
+        ctx.fillStyle='#263641';
+        ctx.globalAlpha=.66*alpha;
+        ctx.fillRect(-28,-7,28,10);
+        ctx.globalAlpha=.51*alpha;
+        ctx.drawImage(beam,0,-12,85,27);
+        stamp(sky,0,0,37,22,.55*alpha);
+        stamp(sky,0,0,7,5,alpha);
+        stamp(light,-27,-1,12,10,.81*alpha);
+        ctx.restore();
+      }
       const angle=1.69+.67*Math.sin(t*.53)+.07*Math.sin(t*1.12);
       ctx.save();
       ctx.translate(823,405);
@@ -394,7 +562,22 @@
       if (running && storm) {
         const age = t-glowAt;
         if (age>=0 && age<1.6) {
-          stamp(sky,glowX*width,.12*height,width*.96,height*.94,.28*Math.sin(Math.PI*age/1.6)**2);
+          const x=left+glowX*scale;
+          stamp(sky,x,top+90*scale,width*.96,height*.94,.28*Math.sin(Math.PI*age/1.6)**2);
+          const power=Math.sin(Math.PI*Math.min(1,Math.max(0,age-.37)/.76))**4;
+          if(power>0) {
+            ctx.save();
+            ctx.translate(x,top);
+            ctx.scale(scale,scale);
+            ctx.strokeStyle='#d5ecff';
+            ctx.lineJoin='round';
+            for(const w of [9,3,1]) {
+              ctx.globalAlpha=.7*power/w;
+              ctx.lineWidth=w;
+              ctx.stroke(bolt);
+            }
+            ctx.restore();
+          }
         }
         if (t>=rumbleAt) {
           thunder();
@@ -425,7 +608,10 @@
     function scheduleGlow(delay) {
       glowAt = elapsed+delay;
       rumbleAt = glowAt+2.6+random()*1.7;
-      glowX = .32+.4*random();
+      if(mode==='storm' && running) {
+        glowX=(width>height*1.35 && random()<.5 ? 616 : 938)+random()*30;
+        bolt=lightning();
+      }
     }
     function tick(now) {
       frame = requestAnimationFrame(tick);
@@ -474,6 +660,32 @@
     let ambience, enabled = false, playing = false, attempt = 0, noteTimer;
     volume.value = Number.isInteger(saved?.volume) ? saved.volume : 35;
     const scene = weatherScene(canvas,()=>ambience?.thunder());
+    // После первого включения звук доступен и внизу страницы, и в модальном окне.
+    const remote=sound.cloneNode(true), inside=sound.cloneNode(true);
+    remote.classList.add('sound-remote');
+    document.body.append(remote);
+    $('#close-work').before(inside);
+    let exposure=1, onCover=true, used=false, meterTimer;
+    const buttons=[sound,remote,inside];
+    const bars=buttons.map(button=>button.querySelectorAll('.sound-on path'));
+    function showSound() {
+      remote.hidden=!used || onCover || work.open;
+      inside.hidden=!used;
+      for(const button of buttons) {
+        describe(button,enabled?'Выключить звук окружения':'Включить звук окружения');
+        button.classList.toggle('audible',enabled);
+      }
+    }
+    function meter() {
+      const current=bars[work.open ? 2 : onCover ? 0 : 1];
+      const data=ambience.readMeter();
+      // Три полосы значка соответствуют низким, средним и высоким частотам.
+      [1,9,37].forEach((start,i)=>{
+        let peak=0;
+        for(let k=start;k<start*4;k++) peak=Math.max(peak,data[k]);
+        current[i].style.transform='scaleY('+Math.min(1,.17+peak/155)+')';
+      });
+    }
 
     // Сохраняем настройки на этом устройстве. После перезагрузки звук всегда выключен.
     function save() {
@@ -501,12 +713,20 @@
       scene(weather,active && !paused);
       readout.value = volume.value+'%';
       volume.setAttribute('aria-valuetext',readout.value);
-      describe(sound,enabled?'Выключить звук окружения':'Включить звук окружения');
-      sound.classList.toggle('audible',enabled);
-      const audible = active && enabled;
-      const gain = volume.value/100;
+      used ||= enabled;
+      showSound();
+      const audible=enabled && !document.hidden && !away;
+      const gain=volume.value/100;
+      const presence=work.open ? (work.dataset.example==='cassette' ? .11 : .32) : .59+.41*exposure;
+      const mix=[weather,gain,presence,active && !paused];
+      if(audible && motionAllowed()) meterTimer ||= setInterval(meter,95);
+      else if(meterTimer) {
+        clearInterval(meterTimer);
+        meterTimer=null;
+        bars.forEach(group=>group.forEach(path=>path.style.removeProperty('transform')));
+      }
       if (playing===audible) {
-        if (playing) ambience.tune(weather,gain);
+        if (playing) ambience.tune(...mix);
         return;
       }
       const ticket = ++attempt;
@@ -514,7 +734,7 @@
       if (!playing) return ambience.silence();
       ambience ||= makeAmbience();
       note.textContent = '';
-      ambience.start(weather,gain).catch(()=>{
+      ambience.start(...mix).catch(()=>{
         if (ticket!==attempt) return;
         enabled = false;
         refresh();
@@ -557,7 +777,7 @@
       refresh();
     });
     volume.addEventListener('change',save);
-    sound.addEventListener('click',()=>{
+    for(const button of buttons) button.addEventListener('click',()=>{
       enabled = !enabled;
       if (enabled && +volume.value===0) {
         volume.value = 35;
@@ -576,12 +796,18 @@
     });
     select(choice);
     if (window.IntersectionObserver) {
-      new IntersectionObserver(([entry])=>{
-        visible = entry.isIntersecting;
+      new IntersectionObserver(entries=>{
+        const entry=entries[entries.length-1];
+        visible=entry.isIntersecting;
+        exposure=entry.intersectionRatio;
         refresh();
-      }).observe(canvas);
+      },{threshold:Array.from({length:13},(_,i)=>i/12)}).observe(canvas);
+      new IntersectionObserver(entries=>{
+        onCover=entries[entries.length-1].isIntersecting;
+        showSound();
+      }).observe(sound);
     }
-    new MutationObserver(refresh).observe(work,{attributes:true,attributeFilter:['open']});
+    new MutationObserver(refresh).observe(work,{attributes:true,attributeFilter:['open','data-example']});
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('pagehide',()=>{ away = true; refresh(); });
     window.addEventListener('pageshow',()=>{ away = false; refresh(); });
@@ -754,14 +980,32 @@
     const picture=cover.querySelector('.sketch use');
     cover.append($('#draft-controls').content.cloneNode(true));
     const counter=cover.querySelector('.sketch-count');
+    const sweep=make('span','section-plane');
+    cover.querySelector('.sketch').append(sweep);
+    whenNear(cover,0,()=>{
+      playEffect(cover.querySelector('.art'),[
+        {clipPath:'polygon(0 0,38% 0,25% 100%,0 100%)',opacity:.25},
+        {clipPath:'polygon(0 0,100% 0,87% 100%,0 100%)',opacity:1}
+      ],760);
+      cards.forEach((card,i)=>playEffect(card.querySelector('svg'),[
+        {strokeDasharray:'1 160',opacity:.3},{strokeDasharray:'160 0',opacity:1}
+      ],530,80*i,'ease-out'));
+    });
     // Обложка и четыре эскиза. Подсветка мышью не сбрасывает ручной выбор.
     let pinned=0, shown=0;
     function show(index) {
       if (shown===index) return;
+      const sign=index<shown ? -1 : 1;
       shown=index;
+      playEffect(counter,[{transform:'translateY('+sign*9+'px)',opacity:.25},{transform:'none',opacity:1}],220);
       const card=cards[index-1];
       if (card) {
         picture.setAttribute('href','#draft-'+card.dataset.work);
+        playEffect(sweep,[
+          {transform:'translateX('+(-sign*155)+'%)',opacity:0},
+          {opacity:.85,offset:.21},{opacity:.6,offset:.74},
+          {transform:'translateX('+(sign*155)+'%)',opacity:0}
+        ],780,0,'ease-in-out');
         // Линии эскиза наследуют длину штриха. Оси со своим пунктиром остаются на месте.
         playEffect(picture,[
           {strokeDasharray:'4 1400', stroke:'currentColor', opacity:.65},
@@ -878,6 +1122,59 @@
     register('barn','demos.css restoration.css ash.css restoration.js ash.js','mountAsh');
     register('race gather camp brush hideouts','ash.css ash.js','mountAsh');
 
+    // Отделяем уже звучащие записи от демо только на время затухания.
+    const mediaTail=(()=>{
+      let pending=[],timer;
+      function release(clip){
+        clip.pause();
+        clip.removeAttribute('src');
+        clip.load();
+      }
+      function stop(){
+        clearTimeout(timer);
+        for(const {clip} of pending)release(clip);
+        pending=[];
+      }
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+      window.addEventListener('pagehide',stop);
+      function leave(track,effects){
+        const next=[];
+        for(const clip of [track,...effects]){
+          if(!clip)continue;
+          clip.onended=clip.onerror=clip.onloadedmetadata=null;
+          if(document.hidden||clip.paused||clip.ended||clip.error||clip.readyState<2||!clip.volume||!clip.currentTime){
+            release(clip);
+            continue;
+          }
+          // Щелчки успевают прозвучать целиком. У музыки спад начинается сразу.
+          const song=clip===track;
+          next.push({clip,volume:clip.volume,hold:song?0:160,end:song?620:460});
+        }
+        if(!next.length)return;
+        stop();
+        pending=next;
+        const start=performance.now();
+        function step(){
+          const ms=performance.now()-start;
+          pending=pending.filter(({clip,volume,hold,end})=>{
+            if(ms<end&&!clip.paused&&!clip.ended&&!document.hidden){
+              if(ms<hold)return true;
+              const gain=volume*((end-ms)/(end-hold))**2;
+              try{
+                clip.volume=gain;
+                if(Math.abs(clip.volume-gain)<.02)return true;
+              }catch{} // Браузер может разрешать только системную регулировку.
+            }
+            release(clip);
+            return false;
+          });
+          if(pending.length)timer=setTimeout(step,16);
+        }
+        timer=setTimeout(step,16);
+      }
+      return {leave,stop};
+    })();
+
     let current, cleanup, generation=0;
     async function showDemo(id) {
       const ticket=++generation;
@@ -891,7 +1188,7 @@
         if(template) await Promise.all(files.map(load));
         if(!active()) return;
         demo.replaceChildren();
-        cleanup=window[mount](demo,id==='feed'?'kontur':id);
+        cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail);
         playEffect(demo,[{opacity:.42},{opacity:1}],265);
       } catch(error) {
         if(!active()) return;
@@ -928,6 +1225,7 @@
     function open(id, focusTab=false) {
       const item=byId.get(id);
       if(!item) return;
+      dialog.dataset.example=id;
       linkToExample(id);
       teardown();
       const seq=sections.get(item.section);
@@ -939,6 +1237,7 @@
       $('#work-note').textContent=item.note;
       $('#work-note').hidden=!item.note;
       $('#work-number').textContent=[n+1,seq.length].map(x=>String(x).padStart(2,'0')).join(' / ');
+      $('.work-nav').style.setProperty('--progress',(n+1)/seq.length);
       const group=work[item.group];
       if(current?.group!==item.group) {
         modes.replaceChildren();
@@ -952,6 +1251,9 @@
         }
       }
       const step=dialog.open && n<seq.indexOf(current) ? -1 : 1;
+      playEffect($('#work-number'),[
+        {transform:'translateY('+step*12+'px)',opacity:.25},{transform:'none',opacity:1}
+      ],260);
       current=item;
       const active=modes.querySelector('[data-mode="'+id+'"]');
       choose([...modes.children],active);
@@ -1200,6 +1502,51 @@
     $('.hero-stats').title = 'Активность за ' + weeks.length + ' ' + unit + ' · Вся статистика';
   }
 
+  function animatePortrait() {
+    const portrait=$('.portrait');
+    const sweep=make('span','portrait-scan');
+    sweep.setAttribute('aria-hidden','true');
+    portrait.append(sweep);
+    function scan(first) {
+      if (!motionAllowed() || sweep.getAnimations?.().length) return;
+      // В круге помещается 31 строка ASCII. При наведении подсвечиваем их без затемнения.
+      sweep.classList.toggle('develop',first);
+      playEffect(sweep,[
+        {transform:'translateY(0)',opacity:first ? .92 : 0},
+        {opacity:1,offset:.12},
+        {opacity:1,offset:.84},
+        {transform:'translateY(100%)',opacity:0}
+      ],first?970:680,0,'steps(31,end)');
+    }
+    whenNear(portrait,0,()=>scan(true));
+    portrait.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') scan(false); });
+  }
+
+  // Вращаем отдельно разряды счётчика. Настоящее значение всегда остаётся в тексте.
+  function rollCounters() {
+    if(!motionAllowed()) return;
+    $$('.counters dd').forEach((value,i)=>{
+      const total=value.textContent;
+      let digit=0, last;
+      const reels=[...total].map(char=>{
+        if(!/\d/.test(char)) return char;
+        const reel=make('span','reel'), strip=make('span','digits',char);
+        const previous=make('span','previous-digits');
+        previous.setAttribute('aria-hidden','true');
+        previous.dataset.strip=Array.from({length:4},(_,j)=>(Number(char)+6+j)%10).join('\n');
+        strip.prepend(previous);
+        reel.append(strip);
+        last=playEffect(strip,[{transform:'translateY(400%)'},{transform:'none'}],
+          490+digit++*73,i*68,'cubic-bezier(.15,.55,.18,1)');
+        return reel;
+      });
+      value.replaceChildren(...reels);
+      const done=()=>value.replaceChildren(total);
+      if(last) last.finished.then(done,done);
+      else done();
+    });
+  }
+
   function statistics(data) {
     if (!data || !data.years?.length) {
       $('.no-data').hidden = false;
@@ -1214,13 +1561,29 @@
     $('#files').textContent = number(sum(languages, 'count'));
     $('#base-files').textContent = number(sum(files, 'count'));
     $('#stat-content').hidden = false;
+    whenNear($('.counters'),0,rollCounters);
     const tabs = $$('[data-tab]');
     const units = $$('[data-unit]');
+    const line=make('span','selection-line');
+    tabs[0].append(line);
     calendar(data);
     whenNear($('#calendar'),0,()=>$('#calendar').classList.add('in-view'));
     tabs.forEach(tab => tab.addEventListener('click', () => {
+      const old=tabs.find(t=>t.getAttribute('aria-pressed')==='true');
+      if(tab===old) return;
       choose(tabs, tab);
       for (const t of tabs) document.getElementById(t.dataset.tab).hidden = t !== tab;
+      const section=document.getElementById(tab.dataset.tab);
+      const shift=tabs.indexOf(old)<tabs.indexOf(tab) ? 12 : -12;
+      playEffect(section,[{opacity:.55,transform:'translateX('+shift+'px)'},{opacity:1,transform:'none'}],290);
+      // Подчёркивание переезжает между вкладками с учётом разной длины надписей.
+      tab.append(line);
+      if(!motionAllowed()) return;
+      const from=old.getBoundingClientRect(), to=tab.getBoundingClientRect();
+      playEffect(line,[
+        {transform:'translateX('+(from.x-to.x)+'px) scaleX('+from.width/to.width+')'},
+        {transform:'none'}
+      ],325);
     }));
     units.forEach(button => button.addEventListener('click', () => {
       choose(units, button);
@@ -1231,6 +1594,7 @@
   }
 
   atmosphere();
+  animatePortrait();
   if(motionAllowed() && (!location.hash || location.hash==='#top')) root.classList.add('opening');
   millLogo();
   navigation();
