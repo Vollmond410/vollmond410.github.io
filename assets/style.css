@@ -991,8 +991,7 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
   #work .detail-strip button {font-size:15px;min-height:41px;padding:4px 2px}
   .detail-strip {padding:6px}
 }
-:root.paused .ct-spin .ct-tape i {animation-play-state:paused}
-:root.paused .ct-case * {transition:none!important}
+:root.paused .ct-player * {transition:none!important}
 
 /* Локальные реакции обложки и портрета */
 .brand svg>g {display:none}
