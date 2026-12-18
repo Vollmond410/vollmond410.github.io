@@ -259,13 +259,14 @@
       current.dispose();current=null;
     }
     return {
-      async select(i){
+        async select(i,progress){
         const seq=++generation;
         clear();
         renderer.clear();
         try{
           const source=await asset(i);
           if(dead||generation!==seq)return false;
+            progress();
           const item=await decode(T,source,screen);
           if(dead||generation!==seq){item.dispose();return false;}
           current=item;
@@ -489,13 +490,22 @@
     }
     async function load(){
       const which=shells?st.shell+1:0;
-      status.textContent='Загрузка '+codes[which]+'…';
+      const label=document.createElement('span'),meter=document.createElement('progress');
+      label.textContent='Загрузка '+codes[which]+'…';
+      meter.className='vm-progress';
+      meter.setAttribute('aria-label','Загрузка модели КПК');
+      status.replaceChildren(label,meter);
+      status.setAttribute('aria-busy','true');
       try{
-        if(await world.select(which)){
+        if(await world.select(which,()=>{
+          label.textContent='Сборка '+codes[which]+' · текстуры';
+        })){
+          status.removeAttribute('aria-busy');
           status.textContent='';
           schedule();
         }
       }catch{
+        status.removeAttribute('aria-busy');
         status.textContent='Не удалось открыть '+codes[which]+'. ';
         status.insertAdjacentHTML('beforeend',button('retry','Повторить'));
       }

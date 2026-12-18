@@ -132,6 +132,7 @@
 
   function radioControl(hero,send) {
     const key=$('.radio-point'), note=$('.radio-status');
+    window.vmChannel?.connect(send);
     let timer, presses=0;
     function locate() {
       const w=hero.clientWidth,h=hero.clientHeight;
@@ -151,10 +152,16 @@
       clearTimeout(timer);
       presses++;
       if(presses===3) {
+        presses=0;
+        if(window.vmChannel) {
+          window.vmChannel.radio(true);
+          return;
+        }
         const heard=send();
         note.textContent=heard?'Канал 03 · Сигнал принят':'Канал 03 · Включи звук окружения';
         presses=0;
-      } else note.textContent='Рация · '+presses+' / 3';
+      } else if(window.vmChannel)window.vmChannel.showMessage('Рация · '+presses+' / 3',1350);
+      else note.textContent='Рация · '+presses+' / 3';
       playEffect(key,[{boxShadow:'0 0 0 0 var(--accent-light)'},{boxShadow:'0 0 0 14px transparent'}],520);
       timer=setTimeout(()=>{note.textContent='';presses=0;},presses?1350:2600);
     };
@@ -197,6 +204,12 @@
     let ctx, master, distance, tone, meter, rumble, roll, mode, timer, stormTimer;
     let active=false, ticket=0, lastThunder=-Infinity;
     const tracks=new Map();
+    function loadingSound() {
+      const busy=[...tracks.values()].some(t=>t.loading);
+      for (const button of $$('.sound-toggle')) {
+        button.setAttribute('aria-busy',String(active && busy));
+      }
+    }
     const spectrum=new Uint8Array(256);
     // Ветер, дождь вдалеке, капли рядом, гул подстанции.
     const levels={
@@ -291,6 +304,7 @@
       const track=tracks.get(name);
       if(track.loading || track.buffer) return;
       track.loading=true;
+      loadingSound();
       try {
         const response=await fetch(files[name]);
         if(!response.ok) return;
@@ -308,7 +322,7 @@
         mix();
       } catch {
         // При следующем включении можно повторить загрузку.
-      } finally { track.loading=false; }
+      } finally { track.loading=false; loadingSound(); }
     }
 
     function hush() {
@@ -835,6 +849,7 @@
       }
 
       // Одна плавная зарница в облаках, затем запаздывающий раскат.
+      if (running) window.vmChannel?.draw(ctx,left,top,scale);
       if (running && storm) {
         const age = t-glowAt;
         if (age>=0 && age<1.6) {
@@ -937,7 +952,10 @@
     let ambience, enabled = false, playing = false, attempt = 0, noteTimer;
     volume.value = Number.isInteger(saved?.volume) ? saved.volume : 35;
     radioControl(hero,()=>playing && ambience?.signal());
-    const scene = weatherScene(canvas,()=>ambience?.thunder());
+    const scene = weatherScene(canvas,()=>{
+      ambience?.thunder();
+      window.vmChannel?.blackout();
+    });
     // После первого включения звук доступен и внизу страницы, и в модальном окне.
     const remote=sound.cloneNode(true), inside=sound.cloneNode(true);
     remote.classList.add('sound-remote');
@@ -951,6 +969,7 @@
       inside.hidden=!used;
       for(const button of buttons) {
         describe(button,enabled?'Выключить звук окружения':'Включить звук окружения');
+        if(!enabled)button.removeAttribute('aria-busy');
         button.classList.toggle('audible',enabled);
       }
     }
@@ -1196,7 +1215,7 @@
     notice.querySelector('button').onclick=blueprint;
     root.addEventListener('draftmode',blueprint);
     document.addEventListener('keydown',e=>{
-      if(e.repeat || e.altKey || e.ctrlKey || e.metaKey || $('#work').open ||
+      if(e.repeat || e.altKey || e.ctrlKey || e.metaKey || $('dialog[open]') ||
         e.target.closest('input,textarea,select,[contenteditable=true]')) return;
       if(e.shiftKey && e.code==='KeyB' || e.key==='Escape' && root.classList.contains('blueprint')) {
         e.preventDefault();
@@ -1457,6 +1476,7 @@
     $$('.role').forEach(projectSketches);
     whenNear($('#portfolio .wrap'), 70, ()=>$('#portfolio').classList.add('with-art'));
     const dialog = $('#work');
+    const mobileWork = window.mountMobileWork?.(dialog);
     const demo = $('.work-demo');
     const modes = $('.work-modes');
     // [id, tab, title, description, prompt, note]
@@ -1655,13 +1675,27 @@
     async function showDemo(id,entering=false) {
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
-      const state=make('div','demo-state','Загружаю пример…');
+      const state=make('div','demo-state');
+      const model=['cassette','pda','shells','sprocket','depth'].includes(id);
+      const label=make('span','',model?'Загрузка 3D-сцены…':'Загрузка примера…');
+      const progress=make('progress','vm-progress');
+      progress.setAttribute('aria-label','Загружено ресурсов');
+      state.append(label,progress);
       state.setAttribute('role','status');
       demo.setAttribute('aria-busy','true');
       demo.replaceChildren(state);
       try {
         const {files,mount}=modules.get(id);
-        if(template) await Promise.all(files.map(load));
+        if(template) {
+          let done=0;
+          progress.max=files.length;progress.value=0;
+          await Promise.all(files.map(async name=>{
+            await load(name);
+            if(!active() || !state.contains(progress)) return;
+            progress.value=++done;
+            label.textContent=(model?'3D-сцена':'Пример')+' · '+done+' из '+files.length;
+          }));
+        }
         if(!active()) return;
         demo.replaceChildren();
         cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail,inspectModel);
@@ -1677,7 +1711,10 @@
         state.replaceChildren('Не удалось открыть пример.',retry);
         demo.replaceChildren(state);
       } finally {
-        if(active()) demo.removeAttribute('aria-busy');
+        if(active()) {
+          demo.removeAttribute('aria-busy');
+          mobileWork?.ready();
+        }
       }
     }
     function linkToExample(id) {
@@ -1704,6 +1741,7 @@
       const item=byId.get(id);
       if(!item) return;
       stopFlight();
+      mobileWork?.enter(id);
       dialog.dataset.example=id;
       linkToExample(id);
       teardown();
@@ -2305,6 +2343,7 @@
     $('#base-files').textContent = number(sum(files, 'count'));
     $('#stat-content').hidden = false;
     whenNear($('.counters'),0,rollCounters);
+    window.mountMetrics?.(data);
     const tabs = $$('[data-tab]');
     const line=make('span','selection-line');
     tabs[0].append(line);

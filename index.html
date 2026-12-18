@@ -6,17 +6,36 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="description" content="Vollmond — разработчик и технолог. Работа с ЧПУ, КОНТУР и КОМПАС-3D. Игровые системы и 3D-модели для Ashes World. Статистика с 2023 года.">
   <title data-copy="title">VOLLMOND / Портфолио и статистика</title>
+  <link rel="canonical" href="https://vollmond410.github.io/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Vollmond">
+  <meta property="og:url" content="https://vollmond410.github.io/">
+  <meta property="og:title" content="VOLLMOND / Портфолио и статистика">
+  <meta property="og:description" content="Vollmond — разработчик и технолог. Работа с ЧПУ, КОНТУР и КОМПАС-3D. Игровые системы и 3D-модели для Ashes World. Статистика с 2023 года.">
+  <meta property="og:image" content="https://vollmond410.github.io/assets/img/preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Vollmond. Разработка и производство. КОНТУР и Ashes World.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VOLLMOND / Портфолио и статистика">
+  <meta name="twitter:description" content="Vollmond — разработчик и технолог. Работа с ЧПУ, КОНТУР и КОМПАС-3D. Игровые системы и 3D-модели для Ashes World. Статистика с 2023 года.">
+  <meta name="twitter:image" content="https://vollmond410.github.io/assets/img/preview.png">
   <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Terminus.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/img/zone.webp" as="image" fetchpriority="high">
   <link rel="stylesheet" href="assets/style.css?v=14">
+  <link rel="stylesheet" href="assets/metrics.css?v=1">
+  <link rel="stylesheet" href="assets/mobile.css?v=1">
+  <link rel="stylesheet" href="assets/channel.css?v=1">
   <template id="demo-assets">
     <link rel="stylesheet" href="assets/demos.css?v=7">
     <link rel="stylesheet" href="assets/engineering.css?v=7">
     <link rel="stylesheet" href="assets/restoration.css?v=7">
     <link rel="stylesheet" href="assets/exhibits.css?v=13">
     <link rel="stylesheet" href="assets/airfield.css?v=4">
-    <link rel="stylesheet" href="assets/cassette.css?v=14">
+    <link rel="stylesheet" href="assets/cassette.css?v=15">
     <link rel="stylesheet" href="assets/devices.css?v=13">
     <link rel="stylesheet" href="assets/ash.css?v=7">
     <link rel="stylesheet" href="assets/kontur.css?v=7">
@@ -25,19 +44,22 @@
     <script defer src="assets/restoration.js?v=4"></script>
     <script defer src="assets/shelter.js?v=4"></script>
     <script defer src="assets/exhibits.js?v=13"></script>
-    <script defer src="assets/devices.js?v=6"></script>
+    <script defer src="assets/devices.js?v=7"></script>
     <script defer src="assets/ash.js?v=7"></script>
     <script defer src="assets/kontur.js?v=7"></script>
     <script defer src="assets/three.min.js"></script>
     <script defer src="assets/data/deck.js?v=14"></script>
     <script defer src="assets/deck-model.js?v=14"></script>
-    <script defer src="assets/cassette.js?v=14"></script>
+    <script defer src="assets/cassette.js?v=15"></script>
     <script defer src="assets/hangar.js?v=7"></script>
     <script defer src="assets/mechanic.js?v=4"></script>
     <script defer src="assets/airfield.js?v=4"></script>
   </template>
-  <script defer src="assets/data/stats.js?v=3"></script>
-  <script defer src="assets/app.js?v=13"></script>
+  <script defer src="assets/data/stats.js?v=4"></script>
+  <script defer src="assets/metrics.js?v=1"></script>
+  <script defer src="assets/mobile.js?v=1"></script>
+  <script defer src="assets/channel.js?v=1"></script>
+  <script defer src="assets/app.js?v=14"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -109,6 +131,7 @@
               <label><input type="radio" name="weather" value="fog"><span>Туман</span></label>
               <label><input type="radio" name="weather" value="storm"><span>Гроза</span></label>
             </div>
+            <label class="night-option"><input id="night-shift" type="checkbox"> Ночная смена <small>22–06</small></label>
             <div class="volume-row">
               <label for="ambience-volume">Громкость</label>
               <output for="ambience-volume" id="volume-value">35%</output>
@@ -298,7 +321,13 @@
   <aside class="blueprint-notice" hidden>
     <button type="button" title="Вернуться к обычному виду">Выйти из чертежа ×</button>
   </aside>
-  <footer class="wrap"><a href="#top" data-copy="name">VOLLMOND</a><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span class="out" aria-hidden="true"></span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span class="out" aria-hidden="true"></span></a><a href="#top">Наверх ↑</a></footer>
+  <footer class="wrap"><a href="#top" data-copy="name">VOLLMOND</a><button type="button" class="command-key" aria-label="Открыть терминал" aria-keyshortcuts="Shift+T" title="Терминал · Shift + T">&gt;_</button><a href="https://discord.com/users/544497434496073739" target="_blank" rel="noopener noreferrer">Discord <span class="out" aria-hidden="true"></span></a><a href="https://t.me/vollmond410" target="_blank" rel="noopener noreferrer">Telegram <span class="out" aria-hidden="true"></span></a><a href="#top">Наверх ↑</a></footer>
+  <dialog id="channel" aria-labelledby="channel-name">
+    <header><span id="channel-name">V / ПОЛЕВОЙ ТЕРМИНАЛ</span><button type="button" data-dismiss aria-label="Закрыть терминал">Закрыть ×</button></header>
+    <div class="ch-log" role="log" aria-live="polite"></div>
+    <nav aria-label="Быстрые команды"></nav>
+    <form><label for="channel-input">&gt;</label><input id="channel-input" aria-label="Команда терминала" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="send" placeholder="help" autofocus><button>Ввод ↵</button></form>
+  </dialog>
   <template id="draft-controls">
     <div class="sketch-nav">
       <button type="button" class="sketch-back" aria-label="Предыдущий эскиз" title="Предыдущий эскиз">

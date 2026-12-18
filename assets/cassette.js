@@ -42,6 +42,11 @@
   const key=k=>`<button type="button" data-act="${k}" title="${labels[k]}" aria-label="${labels[k]}"><svg viewBox="0 0 21 20" aria-hidden="true"><path d="${symbols[k]}"/></svg></button>`;
 
   window.mountCassette=(host,_id,mediaTail,inspectModel)=>{
+    if(window.vmChannel?.hasTape() && !catalogue.some(t=>t.id==='channel03')) {
+      catalogue.push({id:'channel03',name:'После смены',edition:'Канал 03',pencil:true,
+        songs:[{id:'air03',name:'Канал 03 — Ночная частота',duration:36,
+          url:'assets/audio/music/channel03.ogg',side:'A',sideIndex:1}]});
+    }
     if(suspended)return suspended(host);
     const node=document.createElement('div');
     node.className='ct-player';
@@ -50,6 +55,7 @@
         <div class="ct-column"><div class="ct-view">
           <canvas aria-label="Плеер. Нажми на крышку, клавишу или кассету. Потяни за корпус для поворота."></canvas>
           <div class="ct-hint" hidden></div>
+          <div class="ct-buffer" role="status" hidden><span></span><progress class="vm-progress" aria-label="Загрузка плеера"></progress></div>
           <button type="button" data-act="center" title="Вернуть исходный ракурс" aria-label="Сбросить вид">↺</button>
         </div></div>
         <div class="ct-menu">
@@ -406,6 +412,9 @@
                     audio.currentTime = clamp(player.offset, 0, Math.max(0, audio.duration - 0.1));
                 }
             });
+            audio.addEventListener('progress', () => {
+                if (audio === player.audio && player.loading) updateBuffer();
+            });
             audio.addEventListener('timeupdate', () => {
                 if (audio !== player.audio) return;
                 if (performance.now() - checkpoint > 12000) {
@@ -436,6 +445,7 @@
             audio.src = player.track.url;
         }
         if (!player.playing) player.loading = true;
+        updateBuffer();
         audio.play().catch(failed);
     }
 
@@ -576,19 +586,38 @@
         updateDisplay();
     }
 
-    for(const tape of catalogue){
-      const b=text('button','ct-choice','');
-      b.type='button';
-      b.dataset.tape=tape.id;
-      const subtitle=tape.id==='mix'?tape.edition:tape.songs[0].name;
-      b.append(text('strong','',tape.name),text('small','',subtitle));
-      list.append(b);
+    function populateLibrary(){
+      for(const tape of catalogue.slice(list.childElementCount)){
+        const b=text('button','ct-choice','');
+        b.type='button';
+        b.dataset.tape=tape.id;
+        const subtitle=tape.id==='mix'?tape.edition:tape.songs[0].name;
+        b.append(text('strong','',tape.name),text('small','',subtitle));
+        list.append(b);
+      }
     }
+    populateLibrary();
     function clearList(){ list.hidden=true; }
     function library(){
       if(!player.visible||!player.ready||!player.lid||player.motion)return;
       list.hidden=false;
       updateDisplay();
+    }
+    function updateBuffer(){
+      const view=$('.ct-buffer'),meter=view.querySelector('progress'),label=view.firstElementChild;
+      const busy=!player.ready || player.loading;
+      view.hidden=!busy;
+      stage.setAttribute('aria-busy',String(busy));
+      if(!busy)return;
+      const a=player.audio;
+      let seconds=0;
+      if(a)for(let i=0;i<a.buffered.length;i++)seconds+=a.buffered.end(i)-a.buffered.start(i);
+      const buffered=player.ready && seconds>0 && Number.isFinite(a.duration) && a.duration>0;
+      if(buffered)meter.value=Math.min(1,seconds/a.duration);
+      else meter.removeAttribute('value');
+      const title=player.ready?'Буфер аудио':'Сборка плеера';
+      meter.setAttribute('aria-label',title);
+      label.textContent=title+(buffered?' · '+Math.floor(meter.value*100)+'%':'…');
     }
     function updateReadout(){
       remoteStatus();
@@ -604,6 +633,7 @@
       if(!player.visible)return;
       atmosphere.sync(player);
       const {tape,lid,motion,playing,loading,finished,side,track,volume,pauseLocked,error}=player;
+      updateBuffer();
       const blocked=!player.ready||!!motion||player.handWinding;
       $('.ct-menu output').textContent='Звук '+Math.round(volume*100)+'%';
       const browse=btn('browse');
@@ -749,6 +779,7 @@
       remoteToggle.setAttribute('aria-label',remoteToggle.title);
     }
     function resume(host){
+      populateLibrary();
       parked=false;
       suspended=null;
       remote.remove();
