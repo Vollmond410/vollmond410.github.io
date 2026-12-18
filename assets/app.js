@@ -849,7 +849,6 @@
       }
 
       // Одна плавная зарница в облаках, затем запаздывающий раскат.
-      if (running) window.vmChannel?.draw(ctx,left,top,scale);
       if (running && storm) {
         const age = t-glowAt;
         if (age>=0 && age<1.6) {
