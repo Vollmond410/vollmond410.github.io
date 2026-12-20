@@ -44,8 +44,8 @@
   window.mountCassette=(host,_id,mediaTail,inspectModel)=>{
     if(window.vmChannel?.hasTape() && !catalogue.some(t=>t.id==='channel03')) {
       catalogue.push({id:'channel03',name:'После смены',edition:'Канал 03',pencil:true,
-        songs:[{id:'air03',name:'Канал 03 — Ночная частота',duration:36,
-          url:'assets/audio/music/channel03.ogg',side:'A',sideIndex:1}]});
+        songs:[{id:'habitat',name:'Jack Folkner — Habitat Inhumanity',duration:133.207,
+          url:'assets/audio/music/channel03.ogg?v=2',side:'A',sideIndex:1}]});
     }
     if(suspended)return suspended(host);
     const node=document.createElement('div');
