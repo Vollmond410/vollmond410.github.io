@@ -75,8 +75,8 @@
           <button type="button" data-act="minimize" title="При воспроизведении музыка останется в фоне">Убрать плеер ↘</button>
         </div>
       </div>
-      <div class="ct-progress"><i></i></div>
       <div class="ct-keys">
+        <div class="ct-progress"><i></i></div>
         <div class="ct-transport">${Object.keys(labels).map(key).join('')}</div>
         <div class="ct-volume">
           <button type="button" data-act="voldown" aria-label="Тише на 5 процентов">−</button>

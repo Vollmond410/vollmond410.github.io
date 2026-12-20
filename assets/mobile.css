@@ -1,3 +1,52 @@
+/* У эскиза своя кнопка. Стрелки остаются поверх неё. */
+.role-cover .sketch-open {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  display:flex;
+  align-items:flex-end;
+  justify-content:flex-end;
+  padding:0 15% 10px 0;
+  touch-action:manipulation;
+}
+.sketch-open span {
+  background:var(--bg);
+  color:var(--accent-light);
+  padding:4px 8px;
+  font-size:16px;
+  border-bottom:1px solid;
+}
+.sketch-open:is(:hover,:focus-visible) span {background:var(--accent-light);color:var(--bg)}
+.role-cover .sketch-nav {position:relative;z-index:2}
+.role-jumps {display:none}
+@media (max-width:720px) {
+  #portfolio .section-title {margin-bottom:12px}
+  .role-jumps {
+    position:sticky;
+    top:0;
+    z-index:3;
+    display:flex;
+    background:var(--bg);
+    margin-bottom:16px;
+  }
+  .role-jumps a {
+    min-width:0;
+    flex:1;
+    display:grid;
+    place-items:center;
+    min-height:46px;
+    padding:6px;
+    font-size:18px;
+    border-bottom:2px solid var(--line);
+    text-align:center;
+    overflow-wrap:anywhere;
+    outline-offset:-3px;
+  }
+  .role-jumps a[aria-current] {color:var(--accent-light);border-color:currentColor}
+  #portfolio .role {scroll-margin-top:40px}
+  #portfolio .role :is(button,a) {scroll-margin-top:48px}
+}
+
 /* Шапка остаётся доступной при прокрутке, описание идёт после интерактива.
    Класс появляется только после подключения обработчиков и кнопки. */
 #work.mobile-work {
@@ -65,8 +114,17 @@
 #work.mobile-work .kt-panel.kt-edm {display:block;padding:0}
 #work.mobile-work :is(.ct-view [data-act=center],.vm-line>button) {min-width:44px}
 #work.mobile-work .vm-shells {grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
-#work.mobile-work .ct-keys {flex-wrap:wrap}
-#work.mobile-work .ct-transport {flex-basis:282px}
+#work.mobile-work .ct-keys {
+  position:sticky;
+  bottom:0;
+  z-index:3;
+  flex-wrap:wrap;
+  background:#101112;
+  padding-bottom:max(6px,env(safe-area-inset-bottom));
+  box-shadow:0 -5px 16px #0006;
+}
+#work.mobile-work[data-example=cassette] {scroll-padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+#work.mobile-work .ct-transport {flex-basis:274px}
 #work.mobile-work .ct-keys .ct-volume {flex:1 0 92px;max-width:none}
 #work.mobile-work .ct-keys button {padding-inline:1px}
 #work.mobile-work .work-nav {padding-block:5px}
@@ -114,6 +172,12 @@
     height:clamp(200px,100dvh - 72px,370px);
     max-height:none;
   }
-  #work.mobile-work:not(.expanded) .ct-view {min-height:clamp(200px,68dvh,360px)}
+  /* Высота списка кассет не должна растягивать модель за панель проигрывания. */
+  #work.mobile-work .ct-column {align-self:start}
+  #work.mobile-work:not(.expanded) .ct-view {min-height:clamp(158px,100dvh - 122px - env(safe-area-inset-bottom),360px)}
+  #work.mobile-work.expanded .ct-view {min-height:clamp(128px,100dvh - 186px - env(safe-area-inset-bottom),360px)}
+  #work.mobile-work .ct-keys {flex-wrap:nowrap;gap:3px;padding-inline:4px}
+  #work.mobile-work .ct-keys .ct-volume {flex:0 0 24%}
+  #work.mobile-work[data-example=cassette] {scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom))}
   #work.mobile-work:not(.expanded) .af-stage {aspect-ratio:1.75}
 }

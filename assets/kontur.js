@@ -83,6 +83,8 @@
     return [ctx.mode==='G90'?'Координата по '+letter:'Смещение по '+letter,
       `${ctx.mode} задаёт ${ctx.mode==='G90'?'конечную координату':'приращение'} ${value}${unit}. ${ctx.move?('Режим движения '+ctx.move+'.'):''}`];
   }
+  // Черновик остаётся в памяти вкладки до перезагрузки. В хранилище не пишем.
+  let draft=sample, editing=false;
   function analysis(root){
     root.innerHTML=header('Статический разбор','FANUC / MILL')+
       `<div class="kt-editor"><div class="kt-lines"></div><aside class="kt-side" aria-live="polite"></aside></div>
@@ -123,8 +125,11 @@
       editor.hidden=true;label.hidden=false;edit.textContent='Разобрать';area.focus();
     });
     reset.addEventListener('click',()=>{area.value=sample;display();});
-    area.value=sample;
-    display();
+    area.value=draft;
+    if(editing) {
+      editor.hidden=true;label.hidden=false;edit.textContent='Разобрать';
+    } else display();
+    return ()=>{ draft=area.value; editing=!label.hidden; };
   }
 
   function compare(root){
@@ -326,7 +331,8 @@
     if(!Object.hasOwn(panels,id))return;
     const root=document.createElement('div');
     root.className='kt-panel kt-'+id;
-    panels[id](root);
+    const cleanup=panels[id](root);
     container.replaceChildren(root);
+    return cleanup;
   };
 })();

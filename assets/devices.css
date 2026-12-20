@@ -30,11 +30,25 @@
   position:absolute;top:10px;left:12px;
   font-size:15px;letter-spacing:1px;color:#e3e3dfa8;pointer-events:none;
 }
+.vm-device .vm-tag {display:flex;align-items:center;gap:6px;text-shadow:0 1px 3px #000}
+.vm-device .vm-tag::before {
+  content:"";width:6px;height:6px;border-radius:50%;
+  background:#24272b;box-shadow:0 0 0 1px #0007;
+}
+.vm-device .vm-tag.vm-on::before {background:color-mix(in srgb,var(--accent-light) 68%,#24272b)}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.paused) .vm-device .vm-tag::before {transition:background .34s,box-shadow .45s}
+  :root:not(.paused) .vm-device .vm-tag.vm-blink::before {
+    transition-duration:.055s;background:#fff9e8;
+    box-shadow:0 0 0 1px var(--accent),0 0 6px 2px var(--accent-light),0 0 13px 3px var(--accent);
+  }
+}
 .vm-device .vm-msg {
   top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:auto;
   background:#101113eb;padding:10px;text-align:center;width:max-content;max-width:90%;
 }
-.vm-device canvas.vm-flat {width:39%;aspect-ratio:9/16;margin:auto;cursor:pointer}
+.vm-device>.vm-msg {position:static;transform:none;width:auto;letter-spacing:normal}
+.vm-device .vm-stage canvas.vm-flat {width:min(44%,29dvh);aspect-ratio:9/16;margin:auto;cursor:pointer}
 .vm-device canvas {
   width:100%;
   aspect-ratio:700/420;

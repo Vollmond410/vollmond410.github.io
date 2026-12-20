@@ -1051,3 +1051,65 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
   .blueprint .hero .shade {background:linear-gradient(#081826c9,transparent 27%,#08182694 44%,var(--bg) 90%)}
   .blueprint-notice {font-size:14px}
 }
+
+/* Свет на дальних сооружениях меняет температуру вместе с погодой. */
+.mist::before,.mist::after {
+  content:""; position:absolute; inset:0; opacity:0;
+  background:radial-gradient(ellipse at 42% 34%,#ffe4b633,transparent 58%);
+}
+.mist::after {background:linear-gradient(158deg,#417aaa55,transparent 75%)}
+.hero[data-weather=fog] .mist::before {opacity:1}
+.hero[data-weather=rain] .mist::after {opacity:.72}
+.hero[data-weather=storm] #rain {filter:saturate(.76) brightness(1.15)}
+.hero .mist::before,.hero .mist::after,.hero #rain,.hero .drawing {transition:opacity 1.4s,filter 1.4s}
+.hero.switch-view .drawing {transition:clip-path .54s cubic-bezier(.22,.74,.18,1),opacity 1.4s}
+
+/* Обводка живёт только на время открытия. Она не принимает события мыши. */
+.work-demo {position:relative}
+@keyframes draft-horizontal {
+  0% {transform:scaleX(0);opacity:0}
+  20%,65% {opacity:.95}
+  75%,100% {transform:scaleX(1)}
+  100% {opacity:0}
+}
+@keyframes draft-vertical {
+  0% {transform:scaleY(0);opacity:1}
+  100% {transform:scaleY(1);opacity:0}
+}
+@keyframes control-lit {
+  0% {box-shadow:inset 0 0 12px color-mix(in srgb,var(--accent) 54%,transparent)}
+  100% {box-shadow:inset 0 0 0 transparent}
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.paused) .draft-in::before,:root:not(.paused) .draft-in::after {
+    position:absolute; content:""; inset:0; pointer-events:none; z-index:3; border-block:1px solid var(--accent-light);
+    transform-origin:var(--tab-x) 0; animation:draft-horizontal .68s ease-out both;
+  }
+  :root:not(.paused) .draft-in::after {
+    border-block:none; border-inline:1px solid var(--accent-light); animation:draft-vertical .52s .31s ease-out both;
+  }
+  :root:not(.paused) :is(.detail-strip,.ct-keys,.weather-options,.work-modes) :is(button:active,button[aria-pressed=true],input:checked+span) {
+    animation:control-lit .48s ease-out;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .hero .backdrop *,.hero .backdrop *::before,.hero .backdrop *::after {transition:none!important}
+}
+
+.model-pointer {
+  position:fixed; z-index:7; top:0; left:0; width:0; height:0;
+  pointer-events:none; color:var(--accent-light);
+}
+.model-pointer::before,.model-pointer::after {
+  content:"";position:absolute;inset:-9px; border:1px solid currentColor;
+  border-radius:50%;box-shadow:0 0 0 1px #080f15cb;
+}
+.model-pointer::after {inset:-2px;background:currentColor}
+.model-pointer.picked::before {inset:-12px;border-style:dashed;background:#08121b4d}
+.model-pointer span:not(:empty) {
+  position:absolute; white-space:nowrap; padding:5px 8px; border-left:2px solid var(--accent-light);
+  color:#f1f3f5;background:#0a1016ed;font-size:15px;line-height:1.15;
+}
+@media (any-pointer:fine) and (forced-colors:none) {
+  #work canvas.model-tracked {cursor:none!important}
+}

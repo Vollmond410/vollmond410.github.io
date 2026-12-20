@@ -34,7 +34,9 @@
 .ex-callout span{position:absolute;top:10px;left:11px;text-shadow:0 1px 3px #000}
 .ex-callout svg{display:block;position:absolute;overflow:hidden}
 .ex-callout path,.ex-callout circle{stroke:currentColor;fill:none}
+.ex-callout path{stroke-dasharray:1}
 .ex-callout circle{fill:#15181ce6;stroke-width:1.75}
+.ex-callout .ex-lock{fill:none;stroke-width:1;filter:drop-shadow(0 0 2px var(--accent))}
 .ex-caption{padding:9px 12px;min-height:calc(2.4em + 18px);font-size:16px;line-height:1.2;color:#d4d7de;border-top:1px solid var(--frame)}
 .ex-assembly .ex-bottom,.ex-assembly .ex-switch{padding:7px 10px}
 .ex-assembly .ex-switch button{min-height:36px}

@@ -1,5 +1,37 @@
+// Якоря ведут к разделам, не скрывая работы и не меняя адреса примеров.
+function mountPortfolioJumps() {
+  const list = document.querySelector('#portfolio .roles');
+  const roles = [...list.querySelectorAll('.role')];
+  const nav = document.createElement('nav');
+  nav.className = 'role-jumps';
+  nav.setAttribute('aria-label', 'Разделы портфолио');
+  const links = roles.map(role => {
+    const link = document.createElement('a');
+    link.href = '#' + role.id;
+    link.textContent = role.querySelector('h3').textContent;
+    nav.append(link);
+    return link;
+  });
+  list.before(nav);
+  if (!window.IntersectionObserver) return;
+  const visible = new Set();
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
+    }
+    const first = roles.findIndex(role => visible.has(role));
+    links.forEach((link,i) => {
+      if (i===first) link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    });
+  }, {rootMargin:'-70px 0px 0px'});
+  roles.forEach(role => observer.observe(role));
+}
+
 // Настройки конкретного примера живут только до перезагрузки страницы.
 window.mountMobileWork = function (dialog) {
+  mountPortfolioJumps();
   const narrow = matchMedia('(max-width: 980px)');
   const demo = dialog.querySelector('.work-demo');
   const copy = dialog.querySelector('.work-copy');

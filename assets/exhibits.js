@@ -141,7 +141,7 @@
         <canvas class="sprocket" aria-label="Звёздочка конвейера. Выбери деталь или потяни, чтобы повернуть." role="img"></canvas>
         <div class="ex-callout" aria-hidden="true">
           <span></span>
-          <svg width="100%" height="100%"><path/><circle r="3.5"/></svg>
+          <svg width="100%" height="100%"><path pathLength="1"/><circle r="3.5"/><circle class="ex-lock" opacity="0"/></svg>
         </div>
       </div>
       <div class="ex-caption" role="status"></div>
@@ -237,7 +237,7 @@
     }
 
     // Для повторяющихся деталей используются общие геометрия и материалы.
-    const layers=[],profiles=new Map(),finishes=new Map();
+    const layers=[],pickable=[],profiles=new Map(),finishes=new Map();
     function add(group,shape,pos,travel,length,tint,u=0,v=0){
       let part=profiles.get(shape);
       if(!part){
@@ -247,12 +247,13 @@
         part={body,edge};profiles.set(shape,part);
       }
       if(!finishes.has(tint))finishes.set(tint,{
-        tint,group,
+        tint,group,highlight:0,wash:0,
         solid:new T.MeshStandardMaterial({color:tint,metalness:.22,roughness:.48}),
         lines:new T.LineBasicMaterial({color:0x141920,transparent:true,depthWrite:false})
       });
       const {solid,lines}=finishes.get(tint);
       const mesh=new T.Mesh(part.body,solid);
+      mesh.userData.partGroup=group;
       const edges=new T.LineSegments(part.edge,lines);
       const item=new T.Group();
       item.rotation.y=Math.PI/2;
@@ -303,7 +304,7 @@
       'Четыре винта стягивают пакет, ещё три проходят через шайбу к внутренней втулке.'];
     const stageButtons=get('.ex-stages'),groupButtons=get('.ex-switch');
     const leader=get('.ex-callout'),legend=get('.ex-callout span');
-    const line=get('.ex-callout path'),pin=get('.ex-callout circle');
+    const line=get('.ex-callout path'),pin=get('.ex-callout circle'),ring=get('.ex-lock');
     function controls(host,labels,handler){
       return labels.map((label,i)=>{
         const button=document.createElement('button');
@@ -326,7 +327,7 @@
     let active=0,stage=0,target=pose.slice(),frame=0,disposed=false,waiting=false;
     const bounds=new T.Box3(),box=new T.Box3(),transform=new T.Matrix4(),point=new T.Vector3();
     const accent=new T.Color(),shade=new T.Color();
-    let ink;
+    let ink,glint=0;
     function theme(){
       ink=getComputedStyle(el).getPropertyValue('--accent').trim()||'#ff903e';
       accent.set(ink);
@@ -334,17 +335,18 @@
     }
     function material(f){
       const {group,tint,solid,lines}=f,metal=pose[2];
-      const marked=stage===2&&tint===0x98a5b2;
+      const gleam=active===group?glint:0;
       f.alpha=pose[group+2];
       solid.color.set(tint);
-      if(marked)solid.color.copy(accent);
+      // Короткий блик по выбранным граням. В конце остаётся цветной контур.
+      solid.color.lerp(accent,f.wash);
       solid.opacity=metal*f.alpha;
       if(solid.transparent!==(solid.opacity<1)){
         solid.transparent=solid.opacity<1;solid.needsUpdate=true;
       }
       solid.depthWrite=solid.opacity>.58;
       lines.color.set(group===2?'#b4d4ec':ink).lerp(shade.set(0x15191e),metal);
-      if(active===group&&stage!==3)lines.color.lerp(accent,.68);
+      lines.color.lerp(accent,.66*f.highlight+.34*gleam);
       lines.opacity=(.54+.24*metal)*f.alpha;
       if(fallback){
         // Общая таблица бликов каждого материала, без вычисления цвета на каждой грани.
@@ -365,7 +367,9 @@
       const start=legend.offsetLeft+legend.offsetWidth+6,startY=legend.offsetTop+legend.offsetHeight/2;
       const bend=Math.max(start+10,x-Math.abs(startY-y));
       line.setAttribute('d','M'+start+' '+startY+'H'+bend+'L'+x+' '+y);
-      pin.setAttribute('cx',x);pin.setAttribute('cy',y);
+      for(const dot of [pin,ring]){
+        dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+      }
     }
     function draw(){
       if(disposed||!canvas.clientWidth||!canvas.clientHeight)return;
@@ -377,12 +381,14 @@
       camera.position.set(920*Math.sin(a),224,920*Math.cos(a));
       camera.lookAt(0,0,0);camera.updateMatrixWorld();
       bounds.makeEmpty();
+      pickable.length=0;
       for(const f of finishes.values())material(f);
       for(const row of layers){
         const {item,mesh,finish}=row;
         item.position.x=row.pos+e*row.travel;
         item.updateMatrixWorld();
         item.visible=finish.alpha>.01;
+        if(item.visible)pickable.push(mesh);
         mesh.visible=metal>.002;
         transform.multiplyMatrices(camera.matrixWorldInverse,item.matrixWorld);
         box.copy(mesh.geometry.boundingBox).applyMatrix4(transform);
@@ -391,7 +397,8 @@
       }
       const cx=(bounds.max.x+bounds.min.x)/2,cy=(bounds.max.y+bounds.min.y)/2;
       const aspect=canvas.width/canvas.height;
-      const h=.57*Math.max(1.15*(bounds.max.y-bounds.min.y),(bounds.max.x-bounds.min.x)/aspect);
+      const focus=1-Math.min(pose[3],pose[4],pose[5],pose[6]);
+      const h=(.57-.032*focus)*Math.max(1.15*(bounds.max.y-bounds.min.y),(bounds.max.x-bounds.min.x)/aspect);
       camera.left=cx-h*aspect;camera.right=cx+h*aspect;
       camera.bottom=cy-h;camera.top=cy+h;
       camera.updateProjectionMatrix();
@@ -413,24 +420,45 @@
       }
       draw();
     }
+    // Используем тот же ход камеры для фокуса, контура и выноски.
+    // При прерывании новый переход начинается с текущего оттенка.
+    function highlight(ease){
+      glint=active?4*ease*(1-ease):0;
+      for(const f of finishes.values()){
+        const marked=stage===2&&f.tint===0x98a5b2;
+        f.highlight=f.start+(Number(active===f.group || marked)-f.start)*ease;
+        f.wash=f.startWash+(Number(marked)-f.startWash)*ease;
+        if(active===f.group)f.wash+=.24*glint*(1-f.wash);
+      }
+      canvas.style.filter=glint>.03?'blur('+(glint*.78).toFixed(2)+'px)':'';
+      line.style.strokeDashoffset=Math.max(0,1-2*ease);
+      ring.setAttribute('r',4+(1-ease)*16);
+      ring.setAttribute('opacity',glint*.8);
+    }
     function finish(){
       cancelAnimationFrame(frame);frame=0;
       pose.splice(0,pose.length,...target);
+      highlight(1);
       draw();
     }
     function transition(next,duration=720){
       cancelAnimationFrame(frame);
       waiting=false;
       target=next;
+      for(const f of finishes.values()){
+        f.start=f.highlight;
+        f.startWash=f.wash;
+      }
       if(!animated()||!duration)return finish();
       const from=pose.slice(),start=performance.now();
       target[0]+=360*Math.round((from[0]-target[0])/360);
       function tick(now){
         if(disposed)return;
         const t=Math.max(0,Math.min(1,(now-start)/duration));
-        if(t===1)return finish();
+        if(t===1||!animated())return finish();
         const ease=t*t*(3-2*t);
         for(let i=0;i<pose.length;i++)pose[i]=from[i]+(target[i]-from[i])*ease;
+        highlight(ease);
         draw();frame=requestAnimationFrame(tick);
       }
       frame=requestAnimationFrame(tick);
@@ -474,16 +502,23 @@
     };
     dragAxis(canvas,turn,285);
     const ray=new T.Raycaster(),pointer=new T.Vector2();
+    function hitAt(x,y){
+      const r=canvas.getBoundingClientRect();
+      pointer.set(2*(x-r.left)/r.width-1,1-2*(y-r.top)/r.height);
+      ray.setFromCamera(pointer,camera);
+      return ray.intersectObjects(pickable,false)[0]?.object.userData.partGroup;
+    }
+    canvas.hitHint=(x,y)=>{
+      const group=hitAt(x,y);
+      if(group)return group===active?'К сборке':groups[group];
+    };
     let down;
     canvas.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.button===0)down=[e.clientX,e.clientY]});
     canvas.addEventListener('pointerup',e=>{
       if(!down||!e.isPrimary||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
       down=null;
-      const r=canvas.getBoundingClientRect();
-      pointer.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
-      ray.setFromCamera(pointer,camera);
-      const hit=ray.intersectObjects(layers.filter(x=>x.item.visible).map(x=>x.mesh),false)[0];
-      if(hit)showPart(layers.find(x=>x.mesh===hit.object).group);
+      const group=hitAt(e.clientX,e.clientY);
+      if(group)showPart(group);
     });
 
     function onMotion(){
@@ -515,6 +550,7 @@
     }
     return ()=>{
       disposed=true;
+      delete canvas.hitHint;
       cancelAnimationFrame(frame);
       observer.disconnect();size.disconnect();enter?.disconnect();
       reduced.removeEventListener('change',onMotion);

@@ -411,6 +411,7 @@
     gloss.addColorStop(0,'#e1f3ff23');gloss.addColorStop(.42,'#e1f3ff05');gloss.addColorStop(1,'#00000012');
     fill(0,0,540,960,gloss);
   }
+  const views=new Map();
   window.mountDevice=(container,id,mediaTail,inspectModel)=>{
     const node=document.createElement('div'),shells=id==='shells';
     node.className='vm-device';
@@ -424,11 +425,17 @@
       button('dual','Обе стороны')+button('reset','Прямо')+'</div></div>';
     container.replaceChildren(node);
     const $=q=>node.querySelector(q),btn=k=>$('[data-do="'+k+'"]');
-    const canvas=$('canvas'),angle=$('.vm-angle input'),theme=$('.vm-theme'),status=$('.vm-msg');
+    const canvas=$('canvas'),angle=$('.vm-angle input'),theme=$('.vm-theme'),status=$('.vm-msg'),tag=$('.vm-tag');
     const panel=document.createElement('canvas');panel.width=540;panel.height=960;
     const hint='Потяни, чтобы повернуть';
-    const st={power:true,boot:0,page:shells?1:0,shell:0,theme:0,angle:-21,pitch:7,dual:node.clientWidth>455};
-    let world=null,killed=false,frame=0,lastScreen='',drag=null,timer;
+    const st={power:true,boot:0,page:shells?1:0,shell:0,theme:0,angle:-21,pitch:7,dual:node.clientWidth>455,...views.get(id)};
+    let world=null,killed=false,frame=0,lastScreen='',drag=null,timer,signalTimer;
+    // Светодиод отклика работает и без звука. Новое касание продлевает импульс.
+    function signal(){
+      clearTimeout(signalTimer);
+      tag.classList.add('vm-blink');
+      signalTimer=setTimeout(()=>tag.classList.remove('vm-blink'),140);
+    }
     const voices=new Map();
     function sound(key){
       if(killed||document.hidden||typeof Audio==='undefined')return;
@@ -450,7 +457,7 @@
       frame=0;
       if(killed)return;
       if(st.boot&&performance.now()>=st.boot){
-        st.boot=0;sound('ready');update();
+        st.boot=0;sound('ready');signal();update();
       }
       const signature=[st.page,st.power,st.theme,Math.floor(Date.now()/60000),st.boot?Math.floor(performance.now()/55):0].join('/');
       const changed=signature!==lastScreen;
@@ -468,7 +475,8 @@
     function update(){
       if(killed)return;
       const name=shells?cases[st.shell][0]:'КПК',code=codes[shells?st.shell+1:0];
-      $('.vm-tag').textContent=code;
+      tag.textContent=code;
+      tag.classList.toggle('vm-on',st.power);
       canvas.setAttribute('aria-label',name+'. '+(!st.power?'Выключен. ':st.boot?'Загрузка. ':['Главная. ','Карта. ','Журнал. '][st.page])+hint);
       angle.value=Math.round(st.angle);
       btn('dual').setAttribute('aria-pressed',String(st.dual));
@@ -502,7 +510,7 @@
         })){
           status.removeAttribute('aria-busy');
           status.textContent='';
-          schedule();
+          signal();schedule();
         }
       }catch{
         status.removeAttribute('aria-busy');
@@ -534,15 +542,22 @@
         st.shell=k==='prev'?(st.shell+11)%12:k==='next'?(st.shell+1)%12:Number(k);
         load();
       }
+      if(k!=='reset'&&k!=='dual')signal();
       update();
     }
     node.addEventListener('click',e=>action(e.target.closest('[data-do]')?.dataset.do));
     angle.addEventListener('input',()=>{inspection?.reset();st.angle=+angle.value;update();});
     theme?.addEventListener('change',()=>{
       st.theme=Number(theme.value);
-      if(!st.power)action('power');else {sound('tap');update();}
+      if(!st.power)action('power');else {sound('tap');signal();update();}
     });
     const wrapped=v=>((v+180)%360+360)%360-180;
+    const hints={home:'Домой',map:'Карта',log:'Журнал',previousTheme:'Предыдущая тема',nextTheme:'Следующая тема'};
+    function hitAt(x,y){
+      const r=(world?canvas:panel).getBoundingClientRect();
+      const u=(x-r.left)/r.width,v=(y-r.top)/r.height;
+      return world?world.hit(u,v):touch(u,v);
+    }
     canvas.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0)return;
       drag={x:e.clientX,y:e.clientY,a:st.angle,p:st.pitch,moved:false};
@@ -560,8 +575,7 @@
     });
     canvas.addEventListener('pointerup',e=>{
       if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
-      const r=canvas.getBoundingClientRect();
-      if(!drag.moved)action(world?.hit((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height));
+      if(!drag.moved)action(hitAt(e.clientX,e.clientY));
       drag=null;
     });
     canvas.addEventListener('lostpointercapture',()=>{drag=null;});
@@ -578,20 +592,34 @@
     if(world)load();
     else{
       status.textContent='Не удалось запустить 3D. Доступен экран КПК.';
+      // Сообщение не должно закрывать интерактивный экран запасного режима.
+      $('.vm-stage').after(status);
       canvas.replaceWith(panel);panel.className='vm-flat';
-      panel.addEventListener('click',e=>{
-        const r=panel.getBoundingClientRect();
-        action(touch((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height));
-      });
+      panel.addEventListener('click',e=>action(hitAt(e.clientX,e.clientY)));
       $('.vm-angle').parentElement.hidden=true;
       if(shells)$('.vm-console').hidden=true;
     }
+    const view=world?canvas:panel;
+    view.hitHint=(x,y)=>{
+      if(killed||drag)return;
+      const key=hitAt(x,y);
+      if(key==='power'||(key==='home'&&!st.power))return st.power?'Выключить':'Включить';
+      if(st.power&&!st.boot)return hints[key];
+    };
     const inspection=inspectModel?.($('.vm-stage'),[
       ['Дисплей','На экране КПК работают карта и журнал. Нажми на вкладку внизу дисплея.'],
       [world?'Клавиши':'Меню',world?'Центральная клавиша возвращает на главный экран.':'Нижняя строка экрана переключает страницы.']
     ],(s,k)=>{
       st.screenFocus=s;st.keyFocus=k;
-      if(!world)panel.style.transform='translateY('+(-45*k)+'%) scale('+(1+.55*s+1.25*k)+')';
+      // Три плана камеры. Размытие максимально в середине перехода и
+      // исчезает на каждом из трёх конечных ракурсов, включая быстрый сброс.
+      const defocus=limit(4*(s*k+(s+k)*(1-s-k)),0,1);
+      view.style.filter=defocus>.03?'blur('+(defocus*.95).toFixed(2)+'px)':'';
+      if(!world){
+        panel.style.transform='translateY('+(-77*k)+'%) scale('+(1+.55*s+1.25*k)+')';
+        const pin=$('.detail-pin');
+        if(pin)pin.style.top='calc('+(34+34*k)+'% - 50px)';
+      }
       schedule();
     });
     const size=new ResizeObserver(schedule);
@@ -599,9 +627,12 @@
     const clock=setInterval(schedule,30000);
     update();
     return ()=>{
+      const {page,shell,theme,angle,pitch,dual}=st;
+      views.set(id,{page,shell,theme,angle,pitch,dual});
       inspection?.dispose();
       killed=true;
-      cancelAnimationFrame(frame);clearTimeout(timer);clearInterval(clock);size.disconnect();
+      delete view.hitHint;
+      cancelAnimationFrame(frame);clearTimeout(timer);clearTimeout(signalTimer);clearInterval(clock);size.disconnect();
       document.removeEventListener('visibilitychange',onVisibility);
       window.removeEventListener('pagehide',silence);
       if(mediaTail)mediaTail.leave(null,voices.values());

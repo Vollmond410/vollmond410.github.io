@@ -1189,7 +1189,7 @@
     highlight();
   }
 
-  function revealDrawing() {
+  function revealDrawing(markProjects) {
     const hero=$('.hero'), image=$('.scene'), grip=$('.split-grip');
     const start=78;
     let value=start, drag=null;
@@ -1197,9 +1197,11 @@
       value=Math.max(0,Math.min(100,Math.round(valueIn)));
       hero.classList.toggle('switch-view',animate && !root.classList.contains('paused'));
       hero.style.setProperty('--split',value+'%');
+      markProjects?.(value);
       if (value===100 || !value) hero.dataset.view=value?'photo':'draft';
       else delete hero.dataset.view;
       grip.setAttribute('aria-valuenow',value);
+      grip.title=value===0?'Нажми, чтобы вернуться к фото':'Потяни влево или нажми, чтобы открыть проекты на чертеже';
       grip.setAttribute('aria-valuetext',!value?'Чертёж':value===100?'Фото':'Фото '+value+'%, чертёж '+(100-value)+'%');
     }
     let stored=start;
@@ -1353,6 +1355,12 @@
     cover.querySelector('.sketch use').replaceWith(picture);
     cover.append($('#draft-controls').content.cloneNode(true));
     const counter=cover.querySelector('.sketch-count');
+    const launch=make('button','sketch-open');
+    launch.type='button';
+    launch.hidden=true;
+    launch.setAttribute('aria-haspopup','dialog');
+    launch.append(make('span','','Открыть →'));
+    cover.append(launch);
     const sweep=make('span','section-plane');
     cover.querySelector('.sketch').append(sweep);
     whenNear(cover,0,()=>{
@@ -1366,6 +1374,10 @@
     });
     // Обложка и четыре эскиза. Подсветка мышью не сбрасывает ручной выбор.
     let pinned=0, shown=0;
+    launch.onclick=()=>{
+      pinned=shown;
+      cards[pinned-1]?.click();
+    };
     function show(index) {
       if (shown===index) return;
       const sign=index<shown ? -1 : 1;
@@ -1389,11 +1401,14 @@
       } else effects.get(picture)?.cancel();
       cover.classList.toggle('show-sketch',!!card);
       label.textContent=card?card.querySelector('strong').textContent:'';
+      if(!card && document.activeElement===launch) cover.querySelector('.sketch-next').focus({preventScroll:true});
+      launch.hidden=!card;
+      launch.setAttribute('aria-label','Открыть '+label.textContent);
       counter.textContent=card?index+' / '+cards.length:'Эскизы';
       for (const item of cards) item.classList.toggle('preview',item===card);
     }
     function step(direction) {
-      pinned=(pinned+direction+cards.length+1)%(cards.length+1);
+      pinned=(shown+direction+cards.length+1)%(cards.length+1);
       show(pinned);
     }
     cover.querySelector('.sketch-next').onclick=()=>step(1);
@@ -1412,16 +1427,23 @@
       card.addEventListener('focus',()=>{
         if (card.matches(':focus-visible')) show(i+1);
       });
-      card.addEventListener('blur',()=>{ if(!$('#work').open) show(pinned); });
+      card.addEventListener('blur',e=>{ if(!$('#work').open && e.relatedTarget!==launch) show(pinned); });
     });
     function restore() {
       if($('#work').open) return;
       const focus=cards.findIndex(card=>card.matches(':focus-visible'));
       show(focus>=0?focus+1:pinned);
     }
-    role.querySelector('.project-list').addEventListener('pointerleave',restore);
+    // Даём перейти с названия на рисунок, не сбрасывая эскиз на полпути.
+    role.addEventListener('pointerleave',restore);
     $('#work').addEventListener('close',()=>{
       if(!role.querySelector('.project-list:hover')) requestAnimationFrame(restore);
+      // Возврат к якорю после Escape может сбросить фокус, уже возвращённый диалогом.
+      if(document.activeElement===launch && history.state?.gallery && location.hash.startsWith('#demo-')) {
+        window.addEventListener('hashchange',()=>{
+          if(document.activeElement===document.body && !launch.hidden) launch.focus({preventScroll:true});
+        },{once:true});
+      }
     });
   }
 
@@ -1452,6 +1474,11 @@
       info.textContent=index?choices[index-1][1]:'';
       info.dataset.mark=pin.textContent;
       const from=position, begin=performance.now();
+      if(index) {
+        playEffect(pin,[{opacity:0},{opacity:1,boxShadow:'0 0 15px var(--accent)'},{opacity:1,boxShadow:'none'}],440,180);
+        const deck=stage.matches('.ct-view') && stage.querySelector('canvas');
+        if(deck)playEffect(deck,[{filter:'blur(0)'},{filter:'blur(1.65px)',offset:.38},{filter:'blur(0)'}],490);
+      }
       function tick(now) {
         const f=motionAllowed()?Math.min(1,Math.max(0,(now-begin)/560)):1;
         const k=f*f*(3-2*f);
@@ -1469,6 +1496,63 @@
       reset(){ if(selected) select(0); },
       dispose(){ cancelAnimationFrame(frame); }
     };
+  }
+
+  // Прицел только для мыши над активным холстом. Координата клика не меняется.
+  function modelPointer(dialog,demo) {
+    const pointer=make('div','model-pointer'), label=make('span');
+    const fine=matchMedia('(any-pointer:fine) and (forced-colors:none)');
+    pointer.hidden=true;
+    pointer.setAttribute('aria-hidden','true');
+    pointer.append(label);
+    dialog.append(pointer);
+    let target,title,frame,x,y,drag;
+    function clear() {
+      if(!target)return;
+      cancelAnimationFrame(frame);
+      frame=0;
+      target.classList.remove('model-tracked');
+      if(title)target.title=title;
+      target=null;
+      pointer.hidden=true;
+    }
+    function paint() {
+      frame=0;
+      if(!target?.isConnected || !dialog.open)return clear();
+      const bounds=target.getBoundingClientRect();
+      if(x<bounds.left||y<bounds.top||x>bounds.right||y>bounds.bottom)return clear();
+      const tape=target.closest('.ct-view')?.querySelector('.ct-hint:not([hidden])');
+      const hint=!drag && target.hitHint?.(x,y);
+      const sign=target.closest('.af-stage') && target.style.cursor==='pointer';
+      const message=tape?'':hint || (sign?'Подробнее':target.classList.contains('vm-flat')?'':drag?'Поворот':'Потяни для поворота');
+      if(label.textContent!==message)label.textContent=message;
+      pointer.classList.toggle('picked',Boolean(hint||sign||tape||drag));
+      pointer.hidden=false;
+      pointer.style.transform='translate3d('+x+'px,'+y+'px,0)';
+      label.style.left=x+label.offsetWidth+20>bounds.right?(-16-label.offsetWidth)+'px':'16px';
+      label.style.top=y+44>bounds.bottom?'-40px':'12px';
+    }
+    function point(e) {
+      const canvas=e.target;
+      if(e.pointerType!=='mouse' || !fine.matches ||
+        !canvas.matches('.vm-stage canvas,canvas.sprocket,.ct-view canvas,.af-stage canvas,[data-example="shelter"] canvas'))return clear();
+      if(target!==canvas) {
+        clear();
+        target=canvas;
+        title=canvas.title;
+        canvas.removeAttribute('title');
+        canvas.classList.add('model-tracked');
+      }
+      x=e.clientX;y=e.clientY;drag=!!e.buttons;
+      if(!frame)frame=requestAnimationFrame(paint);
+    }
+    for(const type of ['pointermove','pointerdown','pointerup'])demo.addEventListener(type,point);
+    for(const type of ['pointerout','pointercancel'])demo.addEventListener(type,clear);
+    dialog.addEventListener('close',clear);
+    dialog.addEventListener('scroll',clear);
+    window.addEventListener('blur',clear);
+    window.addEventListener('resize',clear);
+    return clear;
   }
 
   function portfolio() {
@@ -1600,6 +1684,7 @@
       return {leave,stop};
     })();
 
+    const resetPointer=modelPointer(dialog,demo);
     const expand=$('#expand-work'), nextButton=$('#next-work');
     let ownsFullscreen=false, flight, sourceCard, lastView;
     dialog.addEventListener('beforetoggle',e=>{ if(e.newState==='closed') lastView=demo.getBoundingClientRect(); });
@@ -1671,7 +1756,7 @@
       else done();
     }
     let current, cleanup, generation=0;
-    async function showDemo(id,entering=false) {
+    async function showDemo(id,entering=false,direction=0) {
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
@@ -1700,7 +1785,22 @@
         cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail,inspectModel);
         lastView=demo.getBoundingClientRect();
         if(entering) fly(current);
-        playEffect(demo,[{opacity:.28},{opacity:1}],400);
+        // Линия переходит от выбранной вкладки к области примера.
+        // Не трансформируем всю сцену: координаты попадания остаются точными.
+        const tab=modes.querySelector('[aria-pressed=true]');
+        const from=tab&&modes.clientWidth ? (tab.getBoundingClientRect().left+tab.offsetWidth/2-modes.getBoundingClientRect().left)/modes.clientWidth : .5;
+        demo.style.setProperty('--tab-x',100*from+'%');
+        demo.classList.remove('draft-in');
+        if(motionAllowed()) {
+          void demo.offsetWidth;
+          demo.classList.add('draft-in');
+        }
+        if(direction) {
+          playEffect(demo,[
+            {opacity:.48,clipPath:direction>0?'inset(0 16% 0 0)':'inset(0 0 0 16%)'},
+            {opacity:1,clipPath:'inset(0)'}
+          ],320);
+        } else playEffect(demo,[{opacity:.3},{opacity:1}],420);
       } catch(error) {
         if(!active()) return;
         console.error(error);
@@ -1728,6 +1828,7 @@
       }
     }
     function teardown() {
+      resetPointer();
       generation++;
       effects.get(demo)?.cancel();
       effects.get($('.work-copy'))?.cancel();
@@ -1738,7 +1839,7 @@
     }
     function open(id, focusTab=false) {
       const item=byId.get(id);
-      if(!item) return;
+      if(!item || (dialog.open && current===item)) return;
       stopFlight();
       mobileWork?.enter(id);
       dialog.dataset.example=id;
@@ -1771,6 +1872,7 @@
         }
       }
       const step=dialog.open && n<seq.indexOf(current) ? -1 : 1;
+      const related=dialog.open && current?.group===item.group;
       playEffect($('#work-number'),[
         {transform:'translateY('+step*12+'px)',opacity:.25},{transform:'none',opacity:1}
       ],260);
@@ -1782,7 +1884,7 @@
       playEffect($('.work-copy'),[{opacity:.4,transform:'translateX('+step*15+'px)'},{opacity:1,transform:'none'}],300);
       (focusTab ? active : $('#close-work')).focus({preventScroll:true});
       dialog.scrollTop=0;
-      showDemo(id,entering);
+      showDemo(id,entering,related?step:0);
     }
     function cycle(dir) {
       const seq=sections.get(current.section);
@@ -1825,6 +1927,11 @@
       const ready=()=>{if(location.hash===startHash && !dialog.open) linkedExample();};
       document.fonts.load('16px Terminus').then(ready,ready);
     } else linkedExample();
+    return window.mountDrawingLinks?.(byId,(id,link)=>{
+      sourceCard=link;
+      lastView=null;
+      open(id);
+    });
   }
   const number = new Intl.NumberFormat('ru-RU', {useGrouping:'always'}).format;
   const dayFormat = new Intl.DateTimeFormat('ru-RU', {timeZone:'UTC'});
@@ -2374,7 +2481,7 @@
   millLogo();
   brandWireframe();
   navigation();
-  portfolio();
+  const markProjects=portfolio();
   statistics(window.VOLLMOND_STATS);
-  revealDrawing();
+  revealDrawing(markProjects);
 })();

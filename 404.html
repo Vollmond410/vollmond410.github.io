@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 · Сигнал потерян — VOLLMOND</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="icon" href="/assets/img/v.svg">
+  <link rel="stylesheet" href="/assets/style.css?v=15">
+  <style>
+    body {
+      min-height:100svh;display:grid;grid-template-rows:auto 1fr;
+      background:linear-gradient(90deg,#05080bf0,#06090a99 48%,#07090c26),
+                 linear-gradient(0deg,#07090b,transparent 55%,#05080bbf),
+                 url("/assets/img/zone.webp") 62% center/cover no-repeat;
+      padding:0 clamp(22px,6vw,120px);
+    }
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;
+      min-height:clamp(72px,12svh,128px);border-bottom:1px solid #dfeaf436}
+    .brand {letter-spacing:.12em}
+    .brand img {width:40px;height:40px}
+    header span {font-size:17px;color:var(--accent-light)}
+    main {width:min(570px,100%);align-self:center; padding:36px 0 10svh}
+    .dial {margin-bottom:20px;display:flex;align-items:center;gap:6%;color:var(--accent-light)}
+    .dial strong {font-size:clamp(82px,13vw,162px);letter-spacing:-.04em;line-height:.85}
+    .dial svg {width:48%;min-width:0;overflow:visible}
+    h1 {font-size:clamp(33px,5.1vw,65px);line-height:1.04}
+    p {font-size:clamp(18px,2vw,24px);margin-top:18px;color:#c7ccd1;max-width:39ch}
+    nav {display:flex;align-items:center;flex-wrap:wrap;gap:14px 28px;margin-top:32px}
+    .action {margin:0}
+    nav>a:last-child {padding:12px 0;font-size:18px}
+    @media(prefers-reduced-motion:no-preference) {
+      .echo {stroke-dasharray:1;animation:search 2.6s ease-out 2}
+      @keyframes search {0%{stroke-dashoffset:1}72%,100%{stroke-dashoffset:0}}
+    }
+    @media(max-width:600px) {
+      body {background-position:78% center}
+      header span {font-size:15px}
+      .brand {gap:6px;letter-spacing:.05em}
+      .brand img {width:30px}
+      main {padding-top:16svh}
+      .dial svg {flex:1}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/assets/img/v.svg" alt="">VOLLMOND</a>
+    <span>97,4 МГц</span>
+  </header>
+  <main>
+    <div class="dial">
+      <strong>404</strong>
+      <svg viewBox="0 0 300 108" fill="none" stroke="currentColor" aria-hidden="true">
+        <path opacity=".5" stroke-dasharray="1 9" stroke-width="8" d="M0 4H300M0 104H300"/>
+        <path opacity=".4" stroke-dasharray="3 4" d="M0 54H300"/>
+        <path class="echo" pathLength="1" stroke-width="2.5" stroke-linejoin="round" d="M0 54H12L18 39 23 72 30 25 36 85 43 14 49 95 56 33 63 58 68 48 73 54H90L96 42 100 70 106 23 111 80 119 35 124 59 129 54H146L152 47 157 65 163 39 169 68 174 52 179 56 184 54H208L212 49 217 58 221 52 226 54H296"/>
+        <circle cx="296" cy="54" r="4" fill="currentColor"/>
+      </svg>
+    </div>
+    <h1>Сигнал потерян</h1>
+    <p>По этому адресу нет страницы. Возможно, ссылка устарела.</p>
+    <nav aria-label="Вернуться на сайт">
+      <a class="action" href="/#portfolio">
+        <span class="action-arrow" aria-hidden="true">←</span>
+        <span data-copy="cta">Открыть портфолио</span>
+      </a>
+      <a href="/">На главную</a>
+    </nav>
+  </main>
+</body>
+</html>

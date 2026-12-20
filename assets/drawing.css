@@ -1,0 +1,79 @@
+/* Выноски привязаны к кадру, управление остаётся поверх слоя гравюры. */
+.drawing-links {
+  position:absolute; inset:0; pointer-events:none; z-index:1;
+  color:var(--accent-light); font:17px/1 Terminus,monospace;
+}
+.drawing-links > a:not(.drawing-preview) {
+  position:absolute; width:max-content; transform:translate(-50%,-50%); outline:none;
+  pointer-events:auto; touch-action:manipulation;
+}
+.drawing-links > a > svg[aria-hidden]:not([viewBox]) {
+  position:absolute; top:50%; left:50%; width:1px; height:1px; overflow:visible;pointer-events:none;
+  stroke:currentColor; stroke-width:1.35; fill:none; filter:drop-shadow(0 1px 2px #03070b);
+}
+.drawing-name,.drawing-links i {
+  position:absolute; display:flex; align-items:center; justify-content:center;
+  transform:translate(-50%,-50%); pointer-events:auto; touch-action:manipulation;
+  min-height:44px; min-width:44px;
+}
+.drawing-name {position:relative; transform:none; isolation:isolate; color:var(--ink); gap:8px; padding:0 10px; white-space:nowrap; z-index:1}
+.drawing-name::before {
+  content:""; position:absolute; inset:6px 0; z-index:-1;
+  background:#07141eef; border-bottom:1px solid var(--accent-light);
+  box-shadow:0 5px 14px #0005;
+}
+.drawing-name b {color:var(--accent-light);font-weight:400}
+.drawing-links i::before,.drawing-links i::after {
+  content:"";position:absolute; width:15px;height:15px; border:1px solid currentColor;
+  background:#08111a; border-radius:50%;
+}
+.drawing-links i::after {width:5px;height:5px;border:none;background:currentColor}
+.drawing-links a:is(:focus-visible,.inspecting) .drawing-name::before {background:var(--accent-light)}
+.drawing-links a:is(:focus-visible,.inspecting) .drawing-name,
+.drawing-links a:is(:focus-visible,.inspecting) b {color:#07141e}
+.drawing-links a:focus-visible .drawing-name::before {outline:2px solid white;outline-offset:3px}
+.drawing-links a.inspecting i::before {box-shadow:0 0 15px var(--accent-light);border:2px solid currentColor}
+.drawing-links a.inspecting > svg {stroke-width:2}
+.drawing-preview {
+  position:absolute; display:flex; gap:12px; align-items:center;
+  width:min(278px,100% - 24px); padding:10px 12px; z-index:3; color:var(--ink);
+  border-left:2px solid var(--accent-light);background:#091521fa;
+  box-shadow:0 10px 28px #0009;
+}
+.drawing-preview {pointer-events:auto}
+.drawing-preview svg {flex:none;width:78px;color:#b8d2df;background:linear-gradient(90deg,#cadaef10 1px,transparent 1px),linear-gradient(#cadaef10 1px,transparent 1px);background-size:10px 10px}
+.drawing-preview strong {display:block; font-size:19px; line-height:1.04; overflow-wrap:anywhere}
+.drawing-preview small {display:block; font-size:16px; color:var(--accent-light);margin-top:7px}
+.hero.marked .channel-stamp {top:calc(clamp(84px,11.8svh,128px) + 10px);right:var(--edge);left:auto}
+.hero.marked .radio-point.clipped {top:calc(78px + 30px)!important}
+.hero.marked .radio-point.clipped + .radio-status {top:calc(78px + 52px)}
+.hero.marked:has(.compact) .channel-stamp {top:81px;right:58px;min-height:40px}
+.hero.marked:has(.compact) .radio-point.clipped {top:101px!important}
+.hero.marked .engraving {filter:saturate(.32)}
+.hero.marked:has(.compact)[data-view=draft] .split-grip {top:102px}
+.drawing-links.compact .drawing-name {font-size:15px; padding-inline:7px;gap:6px}
+.hero.short-drawing.marked .hero-copy {visibility:hidden}
+.hero.short-drawing.marked .channel-stamp {
+  left:50%;right:auto;transform:translateX(-50%);top:calc(50% - 23px);
+  font-size:13px;letter-spacing:0;padding:5px;
+}
+.hero.short-drawing.marked .radio-point.clipped {top:46%!important}
+.hero.short-drawing.marked .radio-point {left:94%!important;top:51%!important}
+.short-drawing .drawing-links .drawing-name {font-size:15px;padding-inline:6px}
+@media (max-width:640px) {
+  .hero.marked .drawing {mask-image:linear-gradient(transparent,black 22% 45%,transparent 72%)}
+  .drawing-links i {min-width:36px;min-height:40px}
+}
+@media(max-width:355px) {
+  .drawing-links.compact .drawing-name {font-size:14px; padding-inline:5px; gap:4px}
+  .hero.marked:has(.compact) .channel-stamp {padding:6px;letter-spacing:0;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.paused) .drawing-links a:not(.drawing-preview)>svg path {
+    stroke-dasharray:1; animation:draw-wire .44s ease-out backwards;
+  }
+  :root:not(.paused) .drawing-name {animation:read-label .22s .14s ease-out backwards}
+  :root:not(.paused) .drawing-preview {animation:read-label .16s ease-out}
+}
+@keyframes draw-wire {from {stroke-dashoffset:1}to {stroke-dashoffset:0}}
+@keyframes read-label {from {opacity:0;clip-path:inset(0 100% 0 0)} to {opacity:1;clip-path:inset(0)}}

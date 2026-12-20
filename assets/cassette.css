@@ -53,14 +53,14 @@
 .ct-choice strong{font-weight:400}
 .ct-access{flex-wrap:wrap;margin-top:auto;padding-bottom:9px}
 .ct-access button{font-size:15px;flex:1 1 43%;padding:6px 4px;line-height:1.08}
-.ct-keys{display:flex;gap:9px;padding:9px}
+.ct-keys{position:relative;display:flex;gap:9px;padding:9px;border-top:3px solid transparent}
 .ct-transport,.ct-volume{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;flex:1;min-width:0}
 .ct-keys .ct-volume{flex:0 1 22%;max-width:160px;grid-template-columns:1fr 1fr;font-size:24px}
 .ct-keys button{display:grid;place-items:center;min-height:42px}
 .ct-keys button:disabled{opacity:.42}
 .ct-keys [data-act=forward],.ct-keys [data-act=backward]{touch-action:none;-webkit-touch-callout:none}
 .ct-keys svg{width:18px;height:18px;fill:currentColor;pointer-events:none}
-.ct-progress{height:3px;background:#3c3836}
+.ct-progress{position:absolute;inset:-3px 0 auto;height:3px;background:#3c3836}
 .ct-progress i{display:block;height:100%;background:var(--accent);transform-origin:left}
 @container(max-width:635px){
   .ct-body{grid-template-columns:minmax(0,1fr)}

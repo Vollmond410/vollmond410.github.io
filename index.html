@@ -25,41 +25,43 @@
   <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Terminus.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/img/zone.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="assets/style.css?v=14">
+  <link rel="stylesheet" href="assets/style.css?v=15">
   <link rel="stylesheet" href="assets/metrics.css?v=1">
-  <link rel="stylesheet" href="assets/mobile.css?v=1">
+  <link rel="stylesheet" href="assets/mobile.css?v=2">
+  <link rel="stylesheet" href="assets/drawing.css?v=1">
   <link rel="stylesheet" href="assets/channel.css?v=1">
   <template id="demo-assets">
     <link rel="stylesheet" href="assets/demos.css?v=7">
     <link rel="stylesheet" href="assets/engineering.css?v=7">
     <link rel="stylesheet" href="assets/restoration.css?v=7">
-    <link rel="stylesheet" href="assets/exhibits.css?v=13">
+    <link rel="stylesheet" href="assets/exhibits.css?v=14">
     <link rel="stylesheet" href="assets/airfield.css?v=4">
-    <link rel="stylesheet" href="assets/cassette.css?v=15">
-    <link rel="stylesheet" href="assets/devices.css?v=13">
+    <link rel="stylesheet" href="assets/cassette.css?v=16">
+    <link rel="stylesheet" href="assets/devices.css?v=14">
     <link rel="stylesheet" href="assets/ash.css?v=7">
     <link rel="stylesheet" href="assets/kontur.css?v=7">
     <script defer src="assets/demos.js?v=7"></script>
     <script defer src="assets/engineering.js?v=7"></script>
     <script defer src="assets/restoration.js?v=4"></script>
     <script defer src="assets/shelter.js?v=4"></script>
-    <script defer src="assets/exhibits.js?v=13"></script>
-    <script defer src="assets/devices.js?v=8"></script>
+    <script defer src="assets/exhibits.js?v=14"></script>
+    <script defer src="assets/devices.js?v=9"></script>
     <script defer src="assets/ash.js?v=7"></script>
-    <script defer src="assets/kontur.js?v=7"></script>
+    <script defer src="assets/kontur.js?v=8"></script>
     <script defer src="assets/three.min.js"></script>
     <script defer src="assets/data/deck.js?v=14"></script>
     <script defer src="assets/deck-model.js?v=14"></script>
-    <script defer src="assets/cassette.js?v=15"></script>
+    <script defer src="assets/cassette.js?v=16"></script>
     <script defer src="assets/hangar.js?v=7"></script>
     <script defer src="assets/mechanic.js?v=4"></script>
     <script defer src="assets/airfield.js?v=4"></script>
   </template>
   <script defer src="assets/data/stats.js?v=4"></script>
   <script defer src="assets/metrics.js?v=1"></script>
-  <script defer src="assets/mobile.js?v=1"></script>
+  <script defer src="assets/mobile.js?v=2"></script>
+  <script defer src="assets/drawing.js?v=1"></script>
   <script defer src="assets/channel.js?v=2"></script>
-  <script defer src="assets/app.js?v=15"></script>
+  <script defer src="assets/app.js?v=16"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -103,12 +105,19 @@
       <output class="radio-status" aria-live="polite"></output>
       <div class="split-grip" role="slider" tabindex="0" hidden
            aria-label="Граница фото и чертежа" aria-valuemin="0" aria-valuemax="100" aria-valuenow="78"
-           aria-describedby="split-help" title="Фото и чертёж. Тяни за стрелки или нажми, чтобы сменить вид">
+           aria-describedby="split-help" title="Потяни влево или нажми, чтобы открыть проекты на чертеже">
         <svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m8 7-5 5 5 5m10-10 5 5-5 5M13 5v14"/>
         </svg>
       </div>
-      <span id="split-help" hidden>Тяни влево, чтобы проявить чертёж, или вправо, чтобы вернуть фото. Стрелки сдвигают границу, Enter меняет вид.</span>
+      <span id="split-help" hidden>Тяни влево, чтобы открыть проекты на чертеже, или вправо, чтобы вернуть фото. Стрелки сдвигают границу, Enter меняет вид. Клавиша Tab переводит к точкам чертежа.</span>
+      <nav class="drawing-links" aria-label="Проекты на чертеже" hidden>
+        <a href="#demo-barn">Рация</a>
+        <a href="#demo-shells">Снаряжение</a>
+        <a href="#demo-pda">КПК</a>
+        <a href="#demo-sprocket">Промзона</a>
+        <a href="#demo-world">Конструкции</a>
+      </nav>
       <div class="hero-foot">
         <a href="#stats" class="hero-stats">
           <span class="pulse-chart" aria-hidden="true"></span>
