@@ -544,7 +544,19 @@
       }
     }
 
-    // Кабина и три вагона. Огни и блики на мокром настиле запекаем один раз.
+    // Удалённые силуэты смягчаем один раз, в масштабе исходного арта.
+    // В кадре остаётся обычная отрисовка готовых небольших спрайтов.
+    function distantSprite(source,ratio) {
+      const tile=document.createElement('canvas');
+      tile.width=source.width/ratio;
+      tile.height=source.height/ratio;
+      const pen=tile.getContext('2d');
+      pen.filter='blur(1px)';
+      pen.drawImage(source,0,0,tile.width,tile.height);
+      return tile;
+    }
+
+    // Кабина и три вагона. Блики на настиле видны только в сырую погоду.
     function trainSprite() {
       const tile=document.createElement('canvas');
       tile.width=456;
@@ -564,19 +576,21 @@
         for(let i=0;i<5;i++) {
           if((i+car*3)%6===1) continue;
           const wx=x+2+i*6;
+          p.globalAlpha=.5;
           p.drawImage(warm,wx-7,8,18,17);
-          p.fillStyle=(i+car)%3?'#ffe9b6':'#b2c5d3';
-          p.fillRect(wx,15,4,3);
-          p.globalAlpha=.35;
+          p.globalAlpha=.84;
+          p.fillStyle=(i+car)%3?'#f8deb4':'#b2c5d3';
+          p.fillRect(wx,15,3,3);
+          p.globalAlpha=.22;
           p.drawImage(warm,wx-3,24,10,14);
           p.globalAlpha=1;
         }
       }
       p.drawImage(light,0,13,14,15);
-      return tile;
+      return distantSprite(tile,3);
     }
     const train=trainSprite();
-    function railway(t,night) {
+    function railway(t,depth,lights) {
       const pass=(t+.9)%26;
       if(pass>13 || left+975*scale<0) return;
       ctx.save();
@@ -587,18 +601,20 @@
       ctx.rect(0,-18,315,31);
       ctx.clip();
       const x=pass*36;
-      ctx.globalAlpha=.62+.17*night-.23*fogMix-.12*blizzardMix;
-      ctx.drawImage(train,x-144,-22,152,40);
-      ctx.globalAlpha=.48;
-      ctx.drawImage(beam,x,-12,86,26);
-      stamp(sky,x,0,33,22,.55);
-      stamp(sky,x,0,7,5,.95);
+      ctx.globalAlpha=.42*depth;
+      ctx.drawImage(train,0,0,152,26,x-112,-16,118,20);
+      ctx.globalAlpha=.42*depth*(rainMix+sleetMix);
+      ctx.drawImage(train,0,26,152,14,x-112,4,118,11);
+      ctx.globalAlpha=.27*lights;
+      ctx.drawImage(beam,x,-10,64,21);
+      stamp(sky,x,0,27,18,.48*lights);
+      stamp(sky,x,0,7,5,.78*lights);
       ctx.restore();
     }
 
     // У каждого цеха своё расписание. Группы окон загораются с небольшим сдвигом.
     const shops=[[198,413,26,2],[283,417,34,21],[747,468,18,13],[891,470,25,7],[1556,482,29,5]];
-    function workshops(t) {
+    function workshops(t,lights) {
       ctx.fillStyle='#ffdc9b';
       for(const [x,y,period,start] of shops) {
         if(left+(x+75)*scale<0 || left+x*scale>width) continue;
@@ -607,12 +623,12 @@
         const fade=Math.min(1,(period*.57-phase)*1.6);
         for(let i=0;i<6;i++) {
           if(i===2) continue;
-          const glow=Math.min(fade,Math.max(0,phase*2.7-i*.21));
+          const glow=lights*Math.min(fade,Math.max(0,phase*2.7-i*.21));
           const wx=x+8*i, wy=y+.36*i;
-          ctx.globalAlpha=.73*glow;
+          ctx.globalAlpha=.46*glow;
           ctx.fillRect(wx,wy,5,3);
           stamp(warm,wx+2,wy+2,25,20,.31*glow);
-          stamp(warm,wx+2,wy+8,11,15,.17*glow);
+          stamp(warm,wx+2,wy+8,11,15,.14*glow*(rainMix+sleetMix));
         }
       }
     }
@@ -626,26 +642,26 @@
     function craneSprite() {
       const tile=document.createElement('canvas');
       tile.width=308;
-      tile.height=468;
+      tile.height=548;
       const p=tile.getContext('2d');
       p.scale(2,2);
       p.translate(44,36);
-      const truss=new Path2D('M-42 0H107V-6H-42Z M-5 0V196 M5 0V196 M-5 -6L0 -32L5 -6 M-39 -6L0 -32L48 -6 M0 -32L94 -6');
+      const truss=new Path2D('M-42 0H107V-6H-42Z M-5 0V238 M5 0V238 M-5 -6L0 -32L5 -6 M-39 -6L0 -32L48 -6 M0 -32L94 -6');
       for(let i=-42;i<102;i+=12) {
         truss.moveTo(i,0);
         truss.lineTo(i+6,-6);
         truss.lineTo(i+12,0);
       }
-      for(let i=0;i<196;i+=14) {
+      for(let i=0;i<238;i+=14) {
         truss.moveTo(-5,i);
         truss.lineTo(5,i);
         truss.lineTo(-5,i+14);
       }
       // Низ башни скрыт паром за крышей цеха.
-      const steel=p.createLinearGradient(0,0,0,196);
-      steel.addColorStop(0,'#08151e');
-      steel.addColorStop(.68,'#08151eb0');
-      steel.addColorStop(1,'#08151e00');
+      const steel=p.createLinearGradient(0,0,0,238);
+      steel.addColorStop(0,'#162329');
+      steel.addColorStop(.82,'#162329b0');
+      steel.addColorStop(1,'#16232900');
       p.strokeStyle=p.fillStyle=steel;
       p.lineWidth=1.35;
       p.stroke(truss);
@@ -653,25 +669,25 @@
       p.fillRect(-12,0,26,4);
       p.fillRect(5,3,8,9);
       p.fillRect(-41,-1,148,1.8);
-      return tile;
+      return distantSprite(tile,2);
     }
     const tower=craneSprite();
-    function crane(x,y,size,phase,night) {
+    function crane(x,y,size,phase,depth,lights) {
       const s=Math.abs(size);
-      if(!inFrame(x-118*s,y-48*s,x+118*s,y+196*s)) return;
+      if(!inFrame(x-118*s,y-48*s,x+118*s,y+238*s)) return;
       ctx.save();
       ctx.translate(x,y);
       ctx.scale(size,s);
-      const contrast=(.15+.43*s)*(1-.32*fogMix-.25*blizzardMix);
-      ctx.strokeStyle=ctx.fillStyle='#0a1720';
-      ctx.globalAlpha=contrast*.83;
-      ctx.drawImage(tower,-44,-36,154,234);
+      const contrast=(.13+.28*s)*depth;
+      ctx.strokeStyle=ctx.fillStyle='#17252b';
+      ctx.globalAlpha=contrast;
+      ctx.drawImage(tower,-44,-36);
 
       // На концах хода тележка замедляется и лебёдка опускает крюк.
       const travel=Math.sin(phase), carriage=58+35*travel;
       const drop=45+57*travel*travel;
       const hook=carriage+drop*(.023*travel+.018*Math.sin(phase*7)+.017*stormMix);
-      ctx.globalAlpha=contrast;
+      ctx.globalAlpha=contrast*.62;
       ctx.fillRect(carriage-5,0,10,4);
       ctx.beginPath();
       ctx.moveTo(carriage-2,3);
@@ -687,79 +703,103 @@
       ctx.quadraticCurveTo(hook+3,drop+13,hook+3,drop+9);
       ctx.lineWidth=1.6;
       ctx.stroke();
-      ctx.fillStyle='#ffba68';
+      ctx.fillStyle='#ffe2ae';
+      ctx.globalAlpha=.3*lights;
       ctx.fillRect(7,4,5,4);
       ctx.fillRect(hook-2,drop+2,4,1.4);
-      stamp(warm,9,6,19,17,.36+.2*night);
-      stamp(warm,carriage,4,11,9,.53);
-      const beacon=.16+(.64+.17*night)*Math.max(0,Math.cos(phase*7))**3;
+      stamp(warm,9,6,19,17,.38*lights);
+      stamp(warm,carriage,4,11,9,.26*lights);
+      const beacon=lights*(.15+.63*Math.max(0,Math.cos(phase*7))**3);
       stamp(light,106,-7,26,23,beacon);
       stamp(light,106,-7,6,6,beacon);
-      stamp(light,0,-33,17,17,.32+.33*night);
+      stamp(light,0,-33,17,17,.57*lights);
       ctx.restore();
     }
 
+    function truckSprite() {
+      const tile=document.createElement('canvas');
+      tile.width=120;
+      tile.height=66;
+      const p=tile.getContext('2d');
+      p.scale(3,3);
+      p.translate(36,18);
+      p.fillStyle='#192832';
+      p.fillRect(-32,-13,21,11);
+      p.fillRect(-11,-5,11,3);
+      p.fillRect(-10,-11,8,7);
+      p.fillRect(-31,-3,31,1);
+      for(const wheel of [-28,-23,-5]) {
+        p.moveTo(wheel+2,-1);
+        p.arc(wheel,-1,2,0,Math.PI*2);
+      }
+      p.fill();
+      p.fillStyle='#82919b';
+      p.fillRect(-32,-13,21,1);
+      p.fillRect(-8,-10,6,4);
+      p.fillStyle='#a97c5d';
+      p.fillRect(-32,-5,21,1);
+      return distantSprite(tile,3);
+    }
     // В тумане у плеча продолжаем настил верхней эстакады под колёсами.
-    const deck=new Path2D('M836 498.5L992 496 M836 502.5L991 500 M873 501V549 M879 501V549 M943 501V552 M949 501V552 M864 502L876 514L888 502 M934 501L946 513L958 501');
-    function serviceRoad(t,night) {
+    function deckSprite() {
+      const tile=document.createElement('canvas');
+      tile.width=328;
+      tile.height=128;
+      const p=tile.getContext('2d');
+      p.scale(2,2);
+      p.translate(-832,-492);
+      const metal=p.createLinearGradient(0,496,0,552);
+      metal.addColorStop(0,'#1b2c37');
+      metal.addColorStop(1,'#1b2c3700');
+      p.strokeStyle=metal;
+      p.lineWidth=2;
+      p.stroke(new Path2D('M836 498.5L992 496 M836 502.5L991 500 M873 501V549 M879 501V549 M943 501V552 M949 501V552 M864 502L876 514L888 502 M934 501L946 513L958 501'));
+      return distantSprite(tile,2);
+    }
+    const truck=truckSprite(), deck=deckSprite();
+    function serviceRoad(t,depth,lights) {
       if(!inFrame(731,474,992,529)) return;
-      ctx.strokeStyle='#13222d';
-      ctx.globalAlpha=.21-.11*fogMix;
-      ctx.lineWidth=1.6;
-      ctx.stroke(deck);
+      ctx.globalAlpha=.18*depth;
+      ctx.drawImage(deck,832,492);
       if(!running) return;
       const pass=(t+1.25)%18;
       const x=1000-35*pass;
       if(pass>8.8 || !inFrame(x-76,474,x+39,516)) return;
-      const fade=Math.min(1,pass/1.8,8.8-pass)*(1-.32*fogMix-.19*blizzardMix);
+      const fade=Math.min(1,pass/1.8,8.8-pass);
       ctx.save();
       ctx.beginPath();
       ctx.rect(731,474,257,42);
       ctx.clip();
       ctx.translate(x,500-(x-731)*.015);
-      ctx.scale(-1,1);
-      ctx.globalAlpha=(.57+.26*night)*fade;
-      ctx.fillStyle='#101e27';
-      ctx.fillRect(-32,-13,21,11);
-      ctx.fillRect(-11,-5,11,3);
-      ctx.fillRect(-10,-11,8,7);
-      ctx.fillRect(-31,-3,31,1);
-      ctx.beginPath();
-      for(const wheel of [-28,-23,-5]) {
-        ctx.moveTo(wheel+2,-1);
-        ctx.arc(wheel,-1,2,0,Math.PI*2);
-      }
-      ctx.fill();
-      ctx.fillStyle='#82919b';
-      ctx.fillRect(-32,-13,21,1);
-      ctx.fillRect(-8,-10,6,4);
-      ctx.fillStyle='#d27b46';
-      ctx.fillRect(-32,-5,21,1);
-      ctx.globalAlpha=fade*(.54+.28*night);
-      ctx.drawImage(beam,0,-12,75,18);
-      stamp(sky,0,-4,30,22,.58*fade);
-      stamp(sky,0,-4,8,5,fade);
-      stamp(sky,9,3,34,4,.43*fade);
-      stamp(light,-32,-4,12,10,.88*fade);
-      stamp(light,-32,4,7,10,.32*fade);
-      stamp(warm,-6,-12,13,10,fade*(.3+.6*Math.max(0,Math.sin(t*4))**3));
+      ctx.scale(-.75,.75);
+      ctx.globalAlpha=.42*depth*fade;
+      ctx.drawImage(truck,-36,-18);
+      const glow=lights*fade;
+      ctx.globalAlpha=.4*glow;
+      ctx.drawImage(beam,0,-12,68,18);
+      stamp(sky,0,-4,30,22,.52*glow);
+      stamp(sky,0,-4,8,5,.9*glow);
+      stamp(sky,9,3,34,4,.34*glow*(rainMix+sleetMix));
+      stamp(light,-32,-4,12,10,.85*glow);
+      stamp(light,-32,4,7,10,.28*glow*(rainMix+sleetMix));
+      stamp(warm,-6,-12,13,10,glow*(.21+.53*Math.max(0,Math.sin(t*4))**3));
       ctx.restore();
     }
 
     // Входной сигнал закрывается за локомотивом. Цикл совпадает с railway().
     const clearSignal=spot('114,239,189');
-    function signal(t,night) {
+    function signal(t,depth,lights) {
       if(!inFrame(691,513,729,552)) return;
       const phase=(t+3.9)%26;
       const go=Math.max(0,Math.min(1,phase,5.5-phase));
-      ctx.globalAlpha=.82;
+      ctx.globalAlpha=.31*depth;
       ctx.fillStyle='#12232d';
       ctx.fillRect(709,531,2,18);
       ctx.fillRect(707,523,6,11);
       const lamp=go>.5 ? clearSignal : light;
       const y=go>.5 ? 531 : 526;
-      const power=(.62+.23*night)*Math.abs(2*go-1);
-      stamp(lamp,710,y,26,25,power);
+      const power=lights*Math.abs(2*go-1);
+      stamp(lamp,710,y,21,21,.78*power);
       stamp(lamp,710,y,6,6,power);
       ctx.fillStyle=go>.5 ? '#b5ffe4' : '#ffae87';
       ctx.fillRect(709,y-1,2,2);
@@ -809,14 +849,18 @@
       ctx.translate(left,top);
       ctx.scale(scale,scale);
       const night=Number(hero.style.getPropertyValue('--darkness')) || 0;
-      crane(963,194,1,t*Math.PI/12+.19,night);
-      crane(579,245,-.62,t*Math.PI/9+2.6,night);
+      // Контраст дальнего плана снижается в дымке. Днём свет фар слабее.
+      const warmth=Number(hero.style.getPropertyValue('--sun-warm')) || 0;
+      const depth=(1-.22*warmth)*(1-.52*fogMix-.22*snowMix-.28*blizzardMix-.15*sleetMix-.08*rainMix);
+      const lights=(.34+.42*night)*depth;
+      crane(950,209,.85,t*Math.PI/12+.19,depth,lights);
+      crane(579,273,-.52,t*Math.PI/9+2.6,depth,lights);
       if(running && rainMix+sleetMix>.05) runoff(t);
-      workshops(t);
-      signal(t,night);
-      serviceRoad(t,night);
+      workshops(t,lights);
+      signal(t,depth,lights);
+      serviceRoad(t,depth,lights);
       if(running) {
-        railway(t,night);
+        railway(t,depth,lights);
         vent(t);
         birds(t);
       }
@@ -824,11 +868,11 @@
       ctx.save();
       ctx.translate(823,405);
       ctx.rotate(angle);
-      ctx.globalAlpha=.68+.22*fogMix;
+      ctx.globalAlpha=.71*lights+.16*fogMix;
       ctx.drawImage(beam,0,-59,267,118);
       ctx.restore();
-      stamp(sky,823,405,50,45,.54);
-      stamp(sky,823,405,10,9,.92);
+      stamp(sky,823,405,50,45,.54*lights);
+      stamp(sky,823,405,10,9,.92*lights);
 
       // Первая дуга в просвете у труб видна и при портретном кадрировании.
       // Вторая — под настилом моста. У каждой свой местный свет и сноп искр.
@@ -1063,7 +1107,7 @@
 
     // Лёгкое движение камеры в порыв ветра. Фото, дождь и чертёж смещаем
     // синхронно, а граница сравнения и элементы управления остаются на месте.
-    const hero=canvas.closest('.hero'), planes=[image,canvas,$('.engraving')];
+    const hero=canvas.closest('.hero'), planes=[$('.landscape'),canvas,$('.engraving')];
     let shifted=false;
     function camera(t,gust) {
       const power=(stormMix+blizzardMix*.7)*Math.max(0,Math.abs(gust)-.39);
@@ -1490,9 +1534,37 @@
         noteTimer = setTimeout(()=>{ note.textContent = ''; },4000);
       });
     }
-    function select(input) {
+    // У осадков и освещения свой слой. Загружаем новую обложку по запросу
+    // и сохраняем предыдущий кадр до успешного декодирования следующего.
+    const art={rain:'rain',storm:'rain',fog:'clear',clear:'clear',
+      snow:'snow',sleet:'snow',blizzard:'snow'};
+    const photos=$$('.landscape .scene');
+    let artRequest=0;
+    async function changeArt(name,initial) {
+      const request=++artRequest;
+      const current=photos.find(photo=>photo.classList.contains('is-current'));
+      const next=photos.find(photo=>photo.dataset.art===name);
+      if(!next || next===current)return;
+      if(!next.hasAttribute('src'))next.src=next.dataset.src;
+      try {
+        await next.decode();
+      } catch {
+        // Если файл был временно недоступен, следующий выбор повторит загрузку.
+        if(request===artRequest && next.dataset.src)next.removeAttribute('src');
+        return;
+      }
+      if(request!==artRequest)return;
+      for(const photo of photos)effects.get(photo)?.cancel();
+      next.classList.add('is-current');
+      current.classList.remove('is-current');
+      // Под уходящим кадром всегда непрозрачный снимок, даже между снегом и солнцем.
+      if(!initial)playEffect(current,[{opacity:1,zIndex:1},{opacity:0,zIndex:1}],950,0,'ease-in-out');
+      hero.dispatchEvent(new Event('scenechange'));
+    }
+    function select(input,initial=false) {
       input.checked = true;
       hero.dataset.weather = weather = input.value;
+      changeArt(art[weather],initial);
       const label = input.nextElementSibling.textContent;
       toggle.querySelector('span').textContent = label;
       toggle.setAttribute('aria-label','Погода, освещение и звук. Сейчас '+label.toLowerCase());
@@ -1541,7 +1613,7 @@
       paused = media.matches || manualPause;
       refresh();
     });
-    select(choice);
+    select(choice,true);
     if (window.IntersectionObserver) {
       new IntersectionObserver(entries=>{
         const entry=entries[entries.length-1];
@@ -1560,14 +1632,19 @@
     window.addEventListener('pageshow',()=>{ away = false; refresh(); });
   }
 
-  // Полутоновая гравюра в координатах исходной сцены. Сам снимок не меняется.
-  // Обрабатываем полосами только один раз, при перетаскивании меняется CSS-отсечение.
-  async function engrave(canvas, image) {
-    const ctx = canvas.getContext('2d',{alpha:false});
+  // При смене арта пересчитываем штриховку в стороне от видимого холста.
+  // Перетаскивание границы по-прежнему меняет только CSS-отсечение.
+  async function engrave(canvas, image, signal) {
     const {width:w, height:h} = canvas;
     await image.decode();
-    ctx.drawImage(image,0,0,w,h);
-    const pixels = ctx.getImageData(0,0,w,h), ink = pixels.data;
+    if(signal.aborted)return;
+    const source=document.createElement('canvas');
+    source.width=w;
+    source.height=h;
+    const sample=source.getContext('2d',{alpha:false,willReadFrequently:true});
+    sample.drawImage(image,0,0,w,h);
+    const pixels = sample.getImageData(0,0,w,h), ink = pixels.data;
+    source.width=0;
     const luminance = new Uint8Array(w*h);
     for (let i=0;i<luminance.length;i++) luminance[i]=ink[4*i+1];
     const next = ()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -1575,6 +1652,7 @@
     for (let y=0;y<h;y++) {
       if (!(y%32) && performance.now()-start>7) {
         await next();
+        if(signal.aborted)return;
         start = performance.now();
       }
       for (let x=0,i=y*w;x<w;x++,i++) {
@@ -1593,8 +1671,10 @@
         ink[k+2]=27+level*1.04;
       }
     }
+    const ctx = canvas.getContext('2d',{alpha:false,willReadFrequently:true});
     ctx.putImageData(pixels,0,0);
     // Деления и линии построения остаются совмещены с фоном при любом object-fit.
+    ctx.lineWidth=1;
     ctx.strokeStyle='rgba(170,209,234,.145)';
     ctx.beginPath();
     for(let x=15.5;x<w;x+=50) { ctx.moveTo(x,0);ctx.lineTo(x,h); }
@@ -1632,16 +1712,18 @@
     };
     if (window.frameElement) {
       const base = ctx.getImageData(0,0,w,h);
-      new MutationObserver(()=>{
+      const palette=new MutationObserver(()=>{
         ctx.putImageData(base,0,0);
         highlight();
-      }).observe(root,{attributes:true,attributeFilter:['style']});
+      });
+      palette.observe(root,{attributes:true,attributeFilter:['style']});
+      signal.addEventListener('abort',()=>palette.disconnect(),{once:true});
     }
     highlight();
   }
 
   function revealDrawing(markProjects) {
-    const hero=$('.hero'), image=$('.scene'), grip=$('.split-grip');
+    const hero=$('.hero'), grip=$('.split-grip');
     const start=78;
     let value=start, drag=null;
     function set(valueIn, animate=false) {
@@ -1712,18 +1794,27 @@
       else return;
       e.preventDefault();
     });
-    whenNear(hero,0,async()=>{
+    let drawingJob;
+    async function updateDrawing() {
+      drawingJob?.abort();
+      drawingJob=new AbortController();
+      const {signal}=drawingJob;
       try {
-        await engrave($('.engraving'),image);
+        await engrave($('.engraving'),$('.scene.is-current'),signal);
       } catch {
         // Некоторые локальные просмотрщики блокируют чтение пикселей с диска.
         return;
       }
+      if(signal.aborted || !grip.hidden)return;
       set(root.classList.contains('blueprint')?0:start);
       $('.drawing').hidden=false;
       grip.hidden=false;
       playEffect($('.engraving'),[{clipPath:'inset(0 '+(100-start)+'% 0 0)'},{clipPath:'inset(0)'}],640,0,'ease-out');
       playEffect(grip,[{opacity:0,scale:.82},{opacity:1,scale:1}],330);
+    }
+    whenNear(hero,0,()=>{
+      hero.addEventListener('scenechange',updateDrawing);
+      updateDrawing();
     });
   }
 
@@ -2196,12 +2287,12 @@
         backdrop.style.transformOrigin=x*100+'% '+y*100+'%';
         hero.classList.add('camera-in');
       } else {
-        const scene=hero.querySelector('.scene');
+        const scene=hero.querySelector('.scene.is-current');
         if(!scene.naturalWidth) return;
         const frame=make('img','project-frame');
         frame.alt='';
         frame.src=scene.currentSrc || scene.src;
-        frame.style.filter=getComputedStyle(scene).filter;
+        frame.style.filter=getComputedStyle(scene.parentElement).filter;
         frame.style.objectPosition=frame.style.transformOrigin=areas[item.group] || '50% 50%';
         function release() {
           frame.remove();

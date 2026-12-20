@@ -4,18 +4,24 @@
   --darkness:0; --sun-warm:0; --sun-bright:1; --dawn:0; --sunset:0;
   touch-action:pan-y pinch-zoom;
 }
-.hero[data-weather=fog] {--light:1.05;--sat:.36;--depth:.89;--illumination:.45}
+.hero[data-weather=fog] {--light:.94;--sat:.24;--depth:.8;--illumination:.4}
 .hero[data-weather=storm] {--light:.78;--sat:.76;--depth:1.15;--illumination:.32}
-.hero[data-weather=clear] {--light:1.18;--sat:.72;--depth:1.09;--illumination:1}
-.hero[data-weather=snow] {--light:1.1;--sat:.39;--depth:1.04}
-.hero[data-weather=sleet] {--light:.92;--sat:.46;--depth:1.03}
-.hero[data-weather=blizzard] {--light:1.12;--sat:.33;--depth:.91;--illumination:.4}
-.hero .scene {
+.hero[data-weather=clear] {--light:calc(.94 - .25 * var(--darkness));--sat:.83;--depth:1.06;--illumination:.92}
+.hero[data-weather=snow] {--light:.98;--sat:.59;--depth:1.04}
+.hero[data-weather=sleet] {--light:.82;--sat:.48;--depth:1.06}
+.hero[data-weather=blizzard] {--light:1.02;--sat:.38;--depth:.91;--illumination:.4}
+.landscape {
+  position:absolute;inset:0;pointer-events:none;transition:filter 1.2s ease;
   filter:saturate(var(--sat)) contrast(var(--depth)) brightness(calc(var(--light) * var(--sun-bright)))
     sepia(calc(var(--sun-warm) * var(--illumination)));
 }
+.landscape .scene:not(.is-current) {opacity:0}
 .hero .drawing {opacity:calc(1 - var(--darkness)*.15)}
-.hero #rain {filter:brightness(calc(1 - var(--darkness)*.1)) contrast(calc(1 + var(--darkness)*.18))}
+/* Краны и транспорт на холсте получают тот же оттенок света, что и цеха. */
+.hero #rain {
+  filter:brightness(calc(1 - var(--darkness)*.1)) contrast(calc(1 + var(--darkness)*.18))
+    sepia(calc(var(--sun-warm) * var(--illumination)));
+}
 .hero[data-weather=clear] .mist {opacity:0}
 .hero[data-weather=blizzard] .mist {opacity:.94}
 .skylight,.skylight::before,.skylight::after,.skylight i {
@@ -27,8 +33,8 @@
 }
 .skylight i {
   opacity:0;
-  background:linear-gradient(180deg,#2076c675,transparent 28%),
-    radial-gradient(ellipse at 47% 25%,#d1efff5e,transparent 41%);
+  background:linear-gradient(180deg,#2076c627,transparent 28%),
+    radial-gradient(ellipse at 47% 25%,#d1efff30,transparent 41%);
 }
 [data-weather=clear] .skylight i {opacity:calc((1 - var(--darkness)) * (1 - var(--sunset)))}
 .skylight::before {
@@ -41,7 +47,7 @@
   background:radial-gradient(ellipse at 54% var(--sky-top,26%),#fff7bed9,#ffac5588 10%,#ef5a1a46 30%,transparent 57%),
     linear-gradient(180deg,#49153d6b,#df4b1559 28%,transparent 71%);
 }
-.scrub-light :is(.scene,.skylight i,.drawing,#rain),.scrub-light .skylight::before,.scrub-light .skylight::after {transition:none!important}
+.scrub-light :is(.landscape,.skylight i,.drawing,#rain),.scrub-light .skylight::before,.scrub-light .skylight::after {transition:none!important}
 .hero-foot:has(#weather-panel:not([hidden])) {z-index:5}
 #weather-panel {
   width:min(390px,100vw - var(--edge)*2);
