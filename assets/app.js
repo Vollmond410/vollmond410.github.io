@@ -215,7 +215,11 @@
     const levels={
       rain:  [.27, .65, .32, .004],
       fog:   [.56,   0,   0, .012],
-      storm: [.61, .83, .51, .005]
+      storm: [.61, .83, .51, .005],
+      clear: [.15,   0,   0, .009],
+      snow:  [.34,   0,   0, .006],
+      blizzard:[.91, 0,   0, .003],
+      sleet: [.48, .34, .18, .008]
     };
 
     function build() {
@@ -374,7 +378,7 @@
         if(mode!=='storm') hush();
         mix();
         load('wind',ctx);
-        if(mode!=='fog') {
+        if(levels[mode][1]) {
           load('rain',ctx);
           load('drops',ctx);
         }
@@ -462,8 +466,9 @@
     const random = Math.random;
     const lamps = [[465,68],[262,253],[654,233],[699,223],[843,286],[1019,223],[645,444],[1536,345],[1443,579]];
     const towers = [[706,225],[842,289]];
-    let fogMix=0, stormMix=0, fromFog=0, fromStorm=0, transition=1;
-    let width, height, scale, left, top, drops;
+    let fogMix=0, stormMix=0, rainMix=1, snowMix=0, sleetMix=0, blizzardMix=0;
+    let blendFrom, blendTo, transition=1;
+    let width, height, scale, left, top, drops, flakes, showGlass, watching;
     let mode, running = false, frame, last, elapsed = 0, steam = 0;
     let glowAt, rumbleAt, glowX;
 
@@ -571,7 +576,7 @@
       return tile;
     }
     const train=trainSprite();
-    function railway(t) {
+    function railway(t,night) {
       const pass=(t+.9)%26;
       if(pass>13 || left+975*scale<0) return;
       ctx.save();
@@ -582,7 +587,7 @@
       ctx.rect(0,-18,315,31);
       ctx.clip();
       const x=pass*36;
-      ctx.globalAlpha=.81-.27*fogMix;
+      ctx.globalAlpha=.62+.17*night-.23*fogMix-.12*blizzardMix;
       ctx.drawImage(train,x-144,-22,152,40);
       ctx.globalAlpha=.48;
       ctx.drawImage(beam,x,-12,86,26);
@@ -612,6 +617,154 @@
       }
     }
 
+    // Границы в координатах исходной обложки, включая обрезку по высоте.
+    function inFrame(x1,y1,x2,y2) {
+      return left+x2*scale>0 && left+x1*scale<width && top+y2*scale>0 && top+y1*scale<height;
+    }
+
+    // Одна ферма для двух планов. Точка отсчёта — поворотный узел крана.
+    function craneSprite() {
+      const tile=document.createElement('canvas');
+      tile.width=308;
+      tile.height=468;
+      const p=tile.getContext('2d');
+      p.scale(2,2);
+      p.translate(44,36);
+      const truss=new Path2D('M-42 0H107V-6H-42Z M-5 0V196 M5 0V196 M-5 -6L0 -32L5 -6 M-39 -6L0 -32L48 -6 M0 -32L94 -6');
+      for(let i=-42;i<102;i+=12) {
+        truss.moveTo(i,0);
+        truss.lineTo(i+6,-6);
+        truss.lineTo(i+12,0);
+      }
+      for(let i=0;i<196;i+=14) {
+        truss.moveTo(-5,i);
+        truss.lineTo(5,i);
+        truss.lineTo(-5,i+14);
+      }
+      // Низ башни скрыт паром за крышей цеха.
+      const steel=p.createLinearGradient(0,0,0,196);
+      steel.addColorStop(0,'#08151e');
+      steel.addColorStop(.68,'#08151eb0');
+      steel.addColorStop(1,'#08151e00');
+      p.strokeStyle=p.fillStyle=steel;
+      p.lineWidth=1.35;
+      p.stroke(truss);
+      p.fillRect(-41,-5,18,11);
+      p.fillRect(-12,0,26,4);
+      p.fillRect(5,3,8,9);
+      p.fillRect(-41,-1,148,1.8);
+      return tile;
+    }
+    const tower=craneSprite();
+    function crane(x,y,size,phase,night) {
+      const s=Math.abs(size);
+      if(!inFrame(x-118*s,y-48*s,x+118*s,y+196*s)) return;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(size,s);
+      const contrast=(.15+.43*s)*(1-.32*fogMix-.25*blizzardMix);
+      ctx.strokeStyle=ctx.fillStyle='#0a1720';
+      ctx.globalAlpha=contrast*.83;
+      ctx.drawImage(tower,-44,-36,154,234);
+
+      // На концах хода тележка замедляется и лебёдка опускает крюк.
+      const travel=Math.sin(phase), carriage=58+35*travel;
+      const drop=45+57*travel*travel;
+      const hook=carriage+drop*(.023*travel+.018*Math.sin(phase*7)+.017*stormMix);
+      ctx.globalAlpha=contrast;
+      ctx.fillRect(carriage-5,0,10,4);
+      ctx.beginPath();
+      ctx.moveTo(carriage-2,3);
+      ctx.lineTo(hook-1,drop);
+      ctx.moveTo(carriage+2,3);
+      ctx.lineTo(hook+1,drop);
+      ctx.lineWidth=.95;
+      ctx.stroke();
+      ctx.fillRect(hook-3,drop,6,6);
+      ctx.beginPath();
+      ctx.moveTo(hook,drop+5);
+      ctx.bezierCurveTo(hook,drop+9,hook-5,drop+10,hook,drop+12);
+      ctx.quadraticCurveTo(hook+3,drop+13,hook+3,drop+9);
+      ctx.lineWidth=1.6;
+      ctx.stroke();
+      ctx.fillStyle='#ffba68';
+      ctx.fillRect(7,4,5,4);
+      ctx.fillRect(hook-2,drop+2,4,1.4);
+      stamp(warm,9,6,19,17,.36+.2*night);
+      stamp(warm,carriage,4,11,9,.53);
+      const beacon=.16+(.64+.17*night)*Math.max(0,Math.cos(phase*7))**3;
+      stamp(light,106,-7,26,23,beacon);
+      stamp(light,106,-7,6,6,beacon);
+      stamp(light,0,-33,17,17,.32+.33*night);
+      ctx.restore();
+    }
+
+    // В тумане у плеча продолжаем настил верхней эстакады под колёсами.
+    const deck=new Path2D('M836 498.5L992 496 M836 502.5L991 500 M873 501V549 M879 501V549 M943 501V552 M949 501V552 M864 502L876 514L888 502 M934 501L946 513L958 501');
+    function serviceRoad(t,night) {
+      if(!inFrame(731,474,992,529)) return;
+      ctx.strokeStyle='#13222d';
+      ctx.globalAlpha=.21-.11*fogMix;
+      ctx.lineWidth=1.6;
+      ctx.stroke(deck);
+      if(!running) return;
+      const pass=(t+1.25)%18;
+      const x=1000-35*pass;
+      if(pass>8.8 || !inFrame(x-76,474,x+39,516)) return;
+      const fade=Math.min(1,pass/1.8,8.8-pass)*(1-.32*fogMix-.19*blizzardMix);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(731,474,257,42);
+      ctx.clip();
+      ctx.translate(x,500-(x-731)*.015);
+      ctx.scale(-1,1);
+      ctx.globalAlpha=(.57+.26*night)*fade;
+      ctx.fillStyle='#101e27';
+      ctx.fillRect(-32,-13,21,11);
+      ctx.fillRect(-11,-5,11,3);
+      ctx.fillRect(-10,-11,8,7);
+      ctx.fillRect(-31,-3,31,1);
+      ctx.beginPath();
+      for(const wheel of [-28,-23,-5]) {
+        ctx.moveTo(wheel+2,-1);
+        ctx.arc(wheel,-1,2,0,Math.PI*2);
+      }
+      ctx.fill();
+      ctx.fillStyle='#82919b';
+      ctx.fillRect(-32,-13,21,1);
+      ctx.fillRect(-8,-10,6,4);
+      ctx.fillStyle='#d27b46';
+      ctx.fillRect(-32,-5,21,1);
+      ctx.globalAlpha=fade*(.54+.28*night);
+      ctx.drawImage(beam,0,-12,75,18);
+      stamp(sky,0,-4,30,22,.58*fade);
+      stamp(sky,0,-4,8,5,fade);
+      stamp(sky,9,3,34,4,.43*fade);
+      stamp(light,-32,-4,12,10,.88*fade);
+      stamp(light,-32,4,7,10,.32*fade);
+      stamp(warm,-6,-12,13,10,fade*(.3+.6*Math.max(0,Math.sin(t*4))**3));
+      ctx.restore();
+    }
+
+    // Входной сигнал закрывается за локомотивом. Цикл совпадает с railway().
+    const clearSignal=spot('114,239,189');
+    function signal(t,night) {
+      if(!inFrame(691,513,729,552)) return;
+      const phase=(t+3.9)%26;
+      const go=Math.max(0,Math.min(1,phase,5.5-phase));
+      ctx.globalAlpha=.82;
+      ctx.fillStyle='#12232d';
+      ctx.fillRect(709,531,2,18);
+      ctx.fillRect(707,523,6,11);
+      const lamp=go>.5 ? clearSignal : light;
+      const y=go>.5 ? 531 : 526;
+      const power=(.62+.23*night)*Math.abs(2*go-1);
+      stamp(lamp,710,y,26,25,power);
+      stamp(lamp,710,y,6,6,power);
+      ctx.fillStyle=go>.5 ? '#b5ffe4' : '#ffae87';
+      ctx.fillRect(709,y-1,2,2);
+    }
+
     // Струя пара быстро выходит из клапана, расширяется и поднимается.
     function vent(t) {
       const age=(t+16)%20;
@@ -630,7 +783,8 @@
     // Стая над градирнями. Фазы взмаха и короткие отрезки планирования разные.
     function birds(t) {
       const age=(t+33)%46;
-      if(age>13 || stormMix===1) return;
+      const visibility=(1-stormMix)*(1-snowMix)*(1-blizzardMix);
+      if(age>13 || visibility<.01 || !inFrame(525,32,1110,207)) return;
       ctx.fillStyle='#121d25';
       for(let i=0;i<6;i++) {
         const s=age-i*.31;
@@ -638,7 +792,7 @@
         const x=538+s*49, y=168-8*s+Math.sin(i*3.6)*17+8*Math.sin(.82*s+i);
         const wing=Math.sin(15*s+i)*Math.max(0,Math.sin(2*s+i)) * 4 + 1;
         const span=5+i%3;
-        ctx.globalAlpha=.83*Math.min(1,s,11.4-s)*(1-stormMix)*(1-.55*fogMix);
+        ctx.globalAlpha=.83*Math.min(1,s,11.4-s)*visibility*(1-.55*fogMix);
         ctx.beginPath();
         ctx.moveTo(x-span,y-wing);
         ctx.quadraticCurveTo(x-3,y-wing-1,x,y);
@@ -651,14 +805,18 @@
     }
 
     function bridge(t) {
-      // Светильник на ферме и сварка на дальнем переходе в координатах фотографии.
       ctx.save();
       ctx.translate(left,top);
       ctx.scale(scale,scale);
-      if(running && fogMix<1) runoff(t);
+      const night=Number(hero.style.getPropertyValue('--darkness')) || 0;
+      crane(963,194,1,t*Math.PI/12+.19,night);
+      crane(579,245,-.62,t*Math.PI/9+2.6,night);
+      if(running && rainMix+sleetMix>.05) runoff(t);
       workshops(t);
+      signal(t,night);
+      serviceRoad(t,night);
       if(running) {
-        railway(t);
+        railway(t,night);
         vent(t);
         birds(t);
       }
@@ -672,23 +830,29 @@
       stamp(sky,823,405,50,45,.54);
       stamp(sky,823,405,10,9,.92);
 
-      // Две короткие дуги за цикл, без мигания всей сцены. Частицы движутся по параболе.
+      // Первая дуга в просвете у труб видна и при портретном кадрировании.
+      // Вторая — под настилом моста. У каждой свой местный свет и сноп искр.
       const phase=t%13;
-      const age=phase<6 ? phase-.65 : phase-8.3;
-      if (age>=0 && age<2.1) {
-        const x=phase<6 ? 873 : 750;
-        const y=phase<6 ? 555 : 548;
-        const arc=Math.sin(Math.PI*Math.min(1,age/1.26))**2;
-        stamp(sky,x,y,96,79,.62*arc);
-        stamp(sky,x,y,20,16,arc);
-        ctx.lineWidth=1.6;
+      const far=phase<6, age=phase-(far ? .65 : 8.3);
+      const x=far ? 1032 : 855, y=far ? 385 : 570;
+      if (running && age>=0 && age<2.1 && inFrame(x-72,y-40,x+72,y+142)) {
+        ctx.translate(x,y);
+        if(far) ctx.scale(.6,.6);
+        const arc=Math.sin(Math.PI*Math.min(1,age/1.26))**2*(.9+.08*Math.sin(age*12));
+        stamp(sky,0,0,100,80,.59*arc);
+        stamp(sky,0,1,93,9,.65*arc);
+        stamp(sky,0,0,22,18,arc);
+        ctx.fillStyle='#edffff';
+        ctx.globalAlpha=arc;
+        ctx.fillRect(-3,-2,6,4);
+        ctx.lineWidth=1.55;
         ctx.strokeStyle='#ffc180';
         for(let i=0;i<42;i++) {
           const a=age-i*.026;
-          if (a<0 || a>.94) continue;
-          const vx=57*Math.sin(i*17), vy=-22-33*Math.cos(i*23);
-          const px=x+vx*a, py=y+(vy+136*a)*a;
-          ctx.globalAlpha=.94*(1-a/.94);
+          if (a<0 || a>.84) continue;
+          const vx=57*Math.sin(i*17)-(far?21:6), vy=-22-33*Math.cos(i*23);
+          const px=vx*a, py=(vy+136*a)*a;
+          ctx.globalAlpha=.94*(1-a/.84);
           ctx.beginPath();
           ctx.moveTo(px,py);
           ctx.lineTo(px-vx*.034,py-(vy+272*a)*.034);
@@ -712,7 +876,7 @@
         const age=(t+i*.491)%(1.12+.05*(i%4));
         if (age>.32) continue;
         const [x,y]=seams[i];
-        ctx.globalAlpha=(.56+.25*stormMix)*(1-age/.32)*(1-fogMix);
+        ctx.globalAlpha=(.56+.25*stormMix)*(1-age/.32)*(rainMix+.48*sleetMix);
         ctx.beginPath();
         for(let j=0;j<4;j++) {
           const vx=(j-1.9)*36-18*stormMix;
@@ -750,34 +914,151 @@
       p.bezierCurveTo(3,56,37,56,37,33);
       p.bezierCurveTo(37,18,27,4,20,4);
       p.fill();
-      p.drawImage(sky,5,8,13,16);
+      p.drawImage(sky,5,8,16,19);
+      p.strokeStyle='#e2f5ffca';
+      p.lineWidth=2.2;
+      p.beginPath();
+      p.arc(20,33,14,.62,1.74);
+      p.stroke();
       return tile;
     }
-    const bead=lensSprite();
-    function glass(t) {
-      const count=Math.min(19,Math.ceil(width/85));
+    const bead=lensSprite(), pane=document.createElement('canvas'), film=pane.getContext('2d');
+    const wiped=document.createElement('canvas'), cloth=wiped.getContext('2d');
+    const rewetTime=6;
+    let dew, brush, finger, paneWidth, paneHeight, dryFor=rewetTime;
+    function resetGlass() {
+      finger=null;
+      if(dryFor<rewetTime) cloth.clearRect(0,0,width,height);
+      dryFor=rewetTime;
+    }
+    function prepareGlass() {
+      // Неравномерный конденсат и мягкий край следа готовим один раз.
+      dew=document.createElement('canvas');
+      dew.width=480;
+      dew.height=270;
+      const mist=dew.getContext('2d');
+      mist.fillStyle='#cee3ee70';
+      mist.fillRect(0,0,480,270);
+      mist.globalAlpha=.52;
+      for(let i=0;i<17;i++) mist.drawImage(fog,(i*157)%480-135,(i*73)%270-94,270,188);
+      mist.fillStyle='#e6f4ff38';
+      for(let i=0;i<9000;i++) mist.fillRect(random()*480,random()*270,1,1);
+      brush=document.createElement('canvas');
+      brush.width=brush.height=64;
+      const tip=brush.getContext('2d'), edge=tip.createRadialGradient(32,32,0,32,32,32);
+      edge.addColorStop(0,'#fff');
+      edge.addColorStop(.51,'#fff');
+      edge.addColorStop(1,'#fff0');
+      tip.fillStyle=edge;
+      tip.fillRect(0,0,64,64);
+
+      const toggle=$('#wet-glass');
+      function stop() { finger=null; }
+      function wipe(e) {
+        if(!e.isPrimary || !running || !motionAllowed() || mode==='clear' || toggle?.checked===false ||
+           hero.classList.contains('dragging') || e.target.closest('button,a,input,label,.atmos,.split-grip,.drawing-links')) return stop();
+        const box=canvas.getBoundingClientRect();
+        if(!box.width || !box.height) return stop();
+        const x=(e.clientX-box.left)*width/box.width, y=(e.clientY-box.top)*height/box.height;
+        const split=parseFloat(hero.style.getPropertyValue('--split') || '100');
+        if(!hero.classList.contains('observing') && x>width*split/100) return stop();
+        // Соединяем быстрые движения, но не два разных касания или входа в кадр.
+        const r=e.pointerType==='touch'?57:47;
+        const from=finger?.id===e.pointerId && e.type==='pointermove' && e.timeStamp-finger.at<320 ? finger : {x,y};
+        const steps=Math.max(1,Math.ceil(Math.hypot(x-from.x,y-from.y)/(r*.38)));
+        for(let i=1;i<=steps;i++) {
+          cloth.drawImage(brush,from.x+(x-from.x)*i/steps-r,from.y+(y-from.y)*i/steps-r,r*2,r*2);
+        }
+        finger={x,y,id:e.pointerId,at:e.timeStamp};
+        dryFor=0;
+      }
+      for(const type of ['pointermove','pointerdown']) hero.addEventListener(type,wipe,{passive:true});
+      for(const type of ['pointerup','pointercancel','pointerleave']) hero.addEventListener(type,stop);
+      toggle?.addEventListener('change',resetGlass);
+    }
+
+    function glass(t,dt,rainMix,snowMix,sleetMix) {
+      const wet=Math.min(1,rainMix+.74*sleetMix);
+      const damp=Math.min(1,wet+fogMix+.78*snowMix);
+      if(mode==='clear' || !damp) return resetGlass();
+      if(!dew) prepareGlass();
+      // Стираем только передний план. Слой стекла ограничен мегапикселем,
+      // а для размытой маски достаточно одной пятой размера по каждой оси.
+      if(paneWidth!==width || paneHeight!==height) {
+        paneWidth=width;
+        paneHeight=height;
+        const ratio=Math.min(1,Math.sqrt(1000000/(width*height)));
+        pane.width=Math.ceil(width*ratio);
+        pane.height=Math.ceil(height*ratio);
+        wiped.width=Math.ceil(width/5);
+        wiped.height=Math.ceil(height/5);
+        film.setTransform(pane.width/width,0,0,pane.height/height,0,0);
+        cloth.setTransform(wiped.width/width,0,0,wiped.height/height,0,0);
+        resetGlass();
+      }
+      film.clearRect(0,0,width,height);
+      film.globalAlpha=damp*(.117+.045*fogMix+.026*stormMix);
+      film.drawImage(dew,0,0,width,height);
+      // Мелкие капли держатся на месте. Свет на них меняется с разной фазой.
+      const beads=Math.min(310,Math.ceil(width*height/3900));
+      for(let i=0;i<beads;i++) {
+        const x=width*((i*.75487766+.33)%1), y=height*((i*.56984029+.11)%1);
+        const size=1.6+4.4*((i*.3271)%1)**3;
+        film.globalAlpha=damp*(.44+.18*Math.sin(t*1.6+i*2.39));
+        film.drawImage(bead,x,y,size,size*1.14);
+      }
+      const count=wet ? Math.min(24,Math.ceil(width/76)+4) : 0;
       for(let i=0;i<count;i++) {
-        const age=(t+i*6.37)%(9+i*.41);
+        const age=(t+i*6.37+2.6)%(9+i*.31);
         if(age>6) continue;
         const fall=Math.max(0,age-1-.17*(i%4));
-        const r=(3+i%5)*Math.min(1,age*2.7);
-        const x=width*((.62+i*.618)%1)-fall*4+Math.sin(7*fall+i)*1.3;
-        const y=height*(.06+i%4*.082+.049*fall*fall);
-        const opacity=stormMix*Math.min(1,6-age);
-        const length=Math.min(90,fall*fall*25);
+        const r=(3+i%4+stormMix)*Math.min(1,age*2.7);
+        const travel=height*.049*fall*fall;
+        const y=height*(.06+i%5*.091)+travel;
+        const opacity=wet*Math.min(1,6-age);
+        const length=Math.min(102,travel);
         if(y-length>height) continue;
+        const origin=width*((.62+i*.618)%1);
+        const x=origin-travel*.027+Math.sin(travel*.052+i)*1.6;
         if(length>1) {
-          ctx.beginPath();
-          ctx.moveTo(x,y);
-          ctx.quadraticCurveTo(x+2,y-length*.6,x-1,y-length);
-          ctx.lineWidth=r*.52;
-          ctx.strokeStyle='#b9defa';
-          ctx.globalAlpha=opacity*.088;
-          ctx.stroke();
-          stamp(bead,x-1,y-length,r*.78,r,opacity*.23);
+          const back=travel-length;
+          const end=origin-back*.027+Math.sin(back*.052+i)*1.6;
+          film.beginPath();
+          film.moveTo(x,y);
+          film.quadraticCurveTo((x+end)*.5+Math.sin(i)*3,y-length*.6,end,y-length);
+          film.lineWidth=r*.59;
+          film.strokeStyle='#b9defa';
+          film.globalAlpha=opacity*.135;
+          film.stroke();
+          film.globalAlpha=opacity*.39;
+          film.drawImage(bead,end-r*.4,y-length,r*.8,r);
         }
-        stamp(bead,x,y,r*1.93,r*(2.5+.34*fall),opacity*.62);
+        const stretch=r*(2.5+.34*fall);
+        film.globalAlpha=opacity*(.73+.13*Math.cos(t*2+i));
+        film.drawImage(bead,x-r,y-stretch*.5,r*2,stretch);
+        film.globalAlpha=opacity*(.51+.31*Math.sin(t*2+i));
+        film.drawImage(sky,x-r*.66,y-stretch*.33,r*.75,r*.8);
       }
+      if(!running) finger=null;
+      // След затягивается по времени сцены. В конце очищаем остаток маски,
+      // чтобы округление 8-битной прозрачности не оставило старых следов.
+      if(dryFor<rewetTime) {
+        film.globalCompositeOperation='destination-out';
+        film.globalAlpha=Math.min(1,rewetTime-dryFor);
+        film.drawImage(wiped,0,0,width,height);
+        film.globalCompositeOperation='source-over';
+        if(dryFor+dt>=rewetTime) resetGlass();
+        else if(dt>0) {
+          dryFor+=dt;
+          cloth.globalCompositeOperation='destination-out';
+          cloth.globalAlpha=1-Math.exp(-dt*.68);
+          cloth.fillRect(0,0,width,height);
+          cloth.globalAlpha=1;
+          cloth.globalCompositeOperation='source-over';
+        }
+      }
+      ctx.globalAlpha=1;
+      ctx.drawImage(pane,0,0,width,height);
     }
 
     // Лёгкое движение камеры в порыв ветра. Фото, дождь и чертёж смещаем
@@ -785,13 +1066,23 @@
     const hero=canvas.closest('.hero'), planes=[image,canvas,$('.engraving')];
     let shifted=false;
     function camera(t,gust) {
-      const power=stormMix*Math.max(0,Math.abs(gust)-.39);
+      const power=(stormMix+blizzardMix*.7)*Math.max(0,Math.abs(gust)-.39);
       const moving=running && power>0 && hero.dataset.view!=='draft' && !hero.classList.contains('dragging');
       if(!moving && !shifted) return;
       const x=1.55*power*Math.sin(t*2.6), y=.95*power*Math.cos(t*3.9);
       const move=moving ? 'translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)' : '';
       for(const plane of planes) plane.style.transform=move;
       shifted=moving;
+    }
+
+    function fitScene() {
+      // На телефоне при наблюдении в кадр попадает больше промзоны.
+      // Источник координат для всех огней и объектов — та же обложка.
+      const [x,y] = getComputedStyle(image).objectPosition.split(' ').map(parseFloat);
+      const w = +image.getAttribute('width'), h = +image.getAttribute('height');
+      scale = Math.max(width/w,height/h);
+      left = (width-w*scale)*x/100;
+      top = (height-h*scale)*y/100;
     }
 
     function resize() {
@@ -802,15 +1093,62 @@
       canvas.width = Math.round(width*ratio);
       canvas.height = Math.round(height*ratio);
       ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
-      // Сопоставляем координаты на исходной обложке с областью object-fit: cover.
-      const [x,y] = getComputedStyle(image).objectPosition.split(' ').map(parseFloat);
-      const w = +image.getAttribute('width'), h = +image.getAttribute('height');
-      scale = Math.max(width/w,height/h);
-      left = (width-w*scale)*x/100;
-      top = (height-h*scale)*y/100;
+      fitScene();
       drops = Array.from({length:Math.min(1100,Math.round(width*height/1520))},()=>
         ({x:random()*width,y:random()*height,size:5+random()**2*24}));
+      flakes=null;
       if (!running && mode) draw(0);
+    }
+
+    // Удалённая снежная пыль, резкие хлопья и мягкие блики перед объективом.
+    // Замыкаем траектории за границей экрана, чтобы не было пауз на порывах.
+    function snowfall(t,dt,gust) {
+      if(!flakes) {
+        const n=Math.min(1450,Math.ceil(width*height/970)+120);
+        flakes=Array.from({length:n},()=>({
+          x:random()*(width+56)-28,y:random()*(height+56)-28,
+          z:.06+.94*random()**2.25,phase:random()*6.28,turn:.6+1.6*random(),
+          streak:.18+.82*random()**2
+        }));
+      }
+      const squall=blizzardMix, wet=sleetMix;
+      const wind=22+gust*16+squall*(375+131*gust)+wet*86;
+      if(squall>.005) {
+        for(let i=0;i<6;i++) {
+          const x=width*(1.55-((t*(.105+i*.016)+i*.371)%1)*2.1);
+          stamp(fog,x,height*(.18+i*.149+gust*.063),width*1.38,height*(.17+.115*(i%3)),squall*.29);
+        }
+      }
+      const amount=snowMix+.72*wet;
+      const n=Math.floor(flakes.length*(.77+.23*squall-.30*wet));
+      ctx.save();
+      ctx.lineCap='round';
+      ctx.strokeStyle='#e7f2fe';
+      for(let i=0;i<n;i++) {
+        const flake=flakes[i], z=flake.z;
+        const sway=Math.sin(t*flake.turn+flake.phase);
+        const drift=(.42+z*1.34)*(wind+sway*(24+squall*74));
+        const speed=(.45+z)*(83+wet*190+z*53+sway*17+squall*38);
+        flake.x-=drift*dt;
+        flake.y+=speed*dt;
+        if(flake.x < -28)flake.x+=width+56;
+        if(flake.x > width+28)flake.x-=width+56;
+        if(flake.y > height+28)flake.y-=height+56;
+        const opacity=amount*(.32+.57*z)*(.76+.24*sway);
+        if(z>.84) {
+          const size=(z-.79)*72+4;
+          stamp(sky,flake.x,flake.y,size*(1+squall*.7),size,opacity*.69);
+        } else {
+          ctx.globalAlpha=opacity;
+          ctx.lineWidth=.86+z*(2.92+sway*.7);
+          ctx.beginPath();
+          ctx.moveTo(flake.x,flake.y);
+          const trail=(.004+.01*squall+.008*wet)*flake.streak;
+          ctx.lineTo(flake.x+drift*trail,flake.y-speed*trail);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
 
     function draw(dt) {
@@ -819,8 +1157,9 @@
       const storm = mode==='storm';
       transition=running?Math.min(1,transition+dt/1.2):1;
       const mix=transition*transition*(3-2*transition);
-      fogMix=fromFog+(Number(mode==='fog')-fromFog)*mix;
-      stormMix=fromStorm+(Number(storm)-fromStorm)*mix;
+      const blend=i=>blendFrom[i]+(blendTo[i]-blendFrom[i])*mix;
+      fogMix=blend(0);stormMix=blend(1);rainMix=blend(2);
+      snowMix=blend(3);sleetMix=blend(4);blizzardMix=blend(5);
       steam=(steam+dt*(.089+.055*stormMix))%1;
       const t = elapsed, gust = Math.sin(.47*t)+.45*Math.sin(1.17*t);
       ctx.clearRect(0,0,width,height);
@@ -840,7 +1179,7 @@
       for (let i=0;i<8;i++) {
         const pos = (i*.38197+t*(i%2 ? .014 : .023))%1;
         stamp(fog,(pos*1.9-.45)*width,height*(.46+.075*(i%4)+.036*Math.sin(i+t*.3)),
-          width*.88,height*(i%2 ? .35 : .23),.064+.226*fogMix-.019*stormMix);
+          width*.88,height*(i%2 ? .35 : .23),.064+.226*fogMix+.112*blizzardMix-.019*stormMix);
       }
       for (const [i,[x,y]] of lamps.entries()) {
         const pulse = Math.max(0,Math.cos(t*2.15+i*1.7))**5;
@@ -874,11 +1213,16 @@
           scheduleGlow(15+random()*21);
         }
       }
-      if (fogMix>=1) return;
+      if (rainMix+sleetMix>.001) rainfall(t,dt,gust);
+      if (snowMix+sleetMix>.001) snowfall(t,dt,gust);
+      if (showGlass) glass(t,dt,rainMix,snowMix,sleetMix);
+    }
+
+    function rainfall(t,dt,gust) {
       if (running) splashes(t);
       const slope=.17+.17*stormMix+(.036+.043*stormMix)*gust;
-      const count=Math.floor(drops.length*(.58+.42*stormMix));
-      ctx.globalAlpha = (.21+.08*stormMix)*(1-fogMix);
+      const count=Math.floor(drops.length*(.58+.42*stormMix-.25*sleetMix));
+      ctx.globalAlpha = (.21+.08*stormMix)*(rainMix+.58*sleetMix);
       ctx.strokeStyle = '#d4e4f0';
       ctx.lineWidth = .74+.14*stormMix;
       ctx.beginPath();
@@ -893,7 +1237,6 @@
         ctx.lineTo(d.x+length*slope,d.y-length);
       }
       ctx.stroke();
-      if (running && stormMix>0) glass(t);
     }
 
     function scheduleGlow(delay) {
@@ -916,11 +1259,23 @@
       resize();
       window.addEventListener('resize',resize);
     }
-    return (weather,animate)=>{
-      if (weather===mode && running===animate) return;
+    return (weather,animate,wetGlass)=>{
+      const observe=hero.classList.contains('observing');
+      const reframe=watching!==observe;
+      watching=observe;
+      if(reframe && width && height)fitScene();
+      if (weather===mode && running===animate) {
+        if(reframe || showGlass!==wetGlass) {
+          showGlass=wetGlass;
+          draw(0);
+        }
+        return;
+      }
+      showGlass=wetGlass;
       cancelAnimationFrame(frame);
-      fromFog=fogMix;
-      fromStorm=stormMix;
+      blendFrom=[fogMix,stormMix,rainMix,snowMix,sleetMix,blizzardMix];
+      blendTo=[Number(weather==='fog'),Number(weather==='storm'),Number(['rain','storm'].includes(weather)),
+        Number(['snow','blizzard'].includes(weather)),Number(weather==='sleet'),Number(weather==='blizzard')];
       transition=mode && weather!==mode && animate ? 0 : 1;
       mode = weather;
       running = animate;
@@ -938,12 +1293,13 @@
     const controls = $('.atmos'), toggle = $('.weather-toggle'), panel = $('#weather-panel');
     const sound = $('.sound-toggle'), motion = $('.motion'), note = $('.audio-note');
     const volume = $('#ambience-volume'), readout = $('#volume-value');
-    const options = $$('.weather-options input');
+    const options = $$('.weather-options input'), wetGlass=$('#wet-glass');
     const media = reduced;
     const key = 'vollmond.atmosphere';
     let saved;
     try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
     const choice = options.find(input=>input.value===saved?.weather) || options[0];
+    wetGlass.checked=saved?.glass!==false;
     let weather = choice.value;
     let manualPause = saved?.paused===true;
     let paused = media.matches || manualPause;
@@ -986,7 +1342,7 @@
     // Сохраняем настройки на этом устройстве. После перезагрузки звук всегда выключен.
     function save() {
       try {
-        localStorage.setItem(key,JSON.stringify({weather,volume:+volume.value,paused:manualPause}));
+        localStorage.setItem(key,JSON.stringify({weather,volume:+volume.value,paused:manualPause,glass:wetGlass.checked}));
       } catch {}
     }
     function describe(button,text) {
@@ -996,8 +1352,102 @@
     function openPanel(open) {
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded',String(open));
+      if(open)hint.hidden=true;
+      if(observing) showToolbar();
     }
+    // В наблюдении остаются те же настройки, холст и звуковой контекст.
+    // После выхода возвращаем и раскладку, и место прокрутки страницы.
+    const watch=$('.observe'), hint=$('.observe-hint');
+    let observing=false, keyboardTools=false, hideTimer, returnY=0, fingerStart, inertNodes=[];
+    function showToolbar() {
+      if(!observing)return;
+      clearTimeout(hideTimer);
+      hero.classList.remove('idle-view');
+      if(panel.hidden) {
+        hideTimer=setTimeout(()=>{
+          if(panel.hidden && !keyboardTools) {
+            hero.classList.add('idle-view');
+            hint.hidden=true;
+          }
+        },2500);
+      }
+    }
+    function observe(on, restore=true) {
+      if(on===observing || on && ($('dialog[open]') || hero.classList.contains('dragging'))) return;
+      observing=on;
+      keyboardTools=false;
+      clearTimeout(hideTimer);
+      hero.classList.remove('idle-view');
+      if(on) {
+        returnY=scrollY;
+        inertNodes=$$('.masthead,main>section:not(.hero),body>footer,.sound-remote,.skip,.blueprint-notice')
+          .filter(node=>!node.inert);
+        for(const node of inertNodes) node.inert=true;
+      } else {
+        for(const node of inertNodes) node.inert=false;
+        inertNodes=[];
+      }
+      root.classList.toggle('watching',on);
+      hero.classList.toggle('observing',on);
+      refresh();
+      watch.setAttribute('aria-pressed',String(on));
+      describe(watch,on?'Завершить наблюдение · Esc':'Режим наблюдения · O');
+      hint.hidden=!on;
+      openPanel(false);
+      if(on||restore) {
+        window.scrollTo({top:on?0:returnY,behavior:'instant'});
+        watch.focus({preventScroll:true});
+      }
+      if(on)showToolbar();
+    }
+    watch.addEventListener('click',()=>observe(!observing));
+    controls.addEventListener('focusin',showToolbar);
+    controls.addEventListener('pointermove',showToolbar);
+    hero.addEventListener('pointermove',e=>{
+      if(observing && e.pointerType==='mouse' && e.clientY>innerHeight-100)showToolbar();
+    });
+    hero.addEventListener('pointerdown',e=>{
+      if(!observing)return;
+      if(keyboardTools) {
+        keyboardTools=false;
+        showToolbar();
+      }
+      if(controls.contains(e.target))return;
+      fingerStart={x:e.clientX,y:e.clientY,id:e.pointerId};
+    });
+    hero.addEventListener('pointerup',e=>{
+      if(!observing || fingerStart?.id!==e.pointerId)return;
+      if(Math.hypot(e.clientX-fingerStart.x,e.clientY-fingerStart.y)<9)showToolbar();
+      fingerStart=null;
+    });
+    document.addEventListener('keydown',e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||$('dialog[open]'))return;
+      if(observing) {
+        if(e.key==='Escape'){
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if(!panel.hidden){openPanel(false);toggle.focus({preventScroll:true});}
+          else observe(false);
+          return;
+        }
+        if(e.key==='Tab') {
+          keyboardTools=true;
+          showToolbar();
+        }
+        if(e.shiftKey && ['KeyB','KeyT'].includes(e.code)) {
+          observe(false);
+          return;
+        }
+      }
+      if(e.code==='KeyO' && !e.shiftKey && (observing||onCover&&visible) &&
+          !e.target.closest('input,textarea,select,[contenteditable=true]')){
+        e.preventDefault();
+        observe(!observing);
+      }
+    },true);
+    window.addEventListener('hashchange',()=>observe(false,false));
     function refresh() {
+      if(work.open && observing)observe(false,false);
       const active = visible && !away && !document.hidden && !work.open;
       if (!active) openPanel(false);
       root.classList.toggle('paused',paused);
@@ -1006,7 +1456,7 @@
         for(const effect of effects.values()) effect.cancel();
       }
       describe(motion,paused?'Включить анимацию':'Остановить анимацию');
-      scene(weather,active && !paused);
+      scene(weather,active && !paused,wetGlass.checked);
       readout.value = volume.value+'%';
       volume.setAttribute('aria-valuetext',readout.value);
       used ||= enabled;
@@ -1045,7 +1495,7 @@
       hero.dataset.weather = weather = input.value;
       const label = input.nextElementSibling.textContent;
       toggle.querySelector('span').textContent = label;
-      toggle.setAttribute('aria-label','Погода и громкость. Сейчас '+label.toLowerCase());
+      toggle.setAttribute('aria-label','Погода, освещение и звук. Сейчас '+label.toLowerCase());
       refresh();
     }
     toggle.addEventListener('click',()=>{
@@ -1068,6 +1518,7 @@
       select(input);
       save();
     });
+    wetGlass.addEventListener('change',()=>{refresh();save();});
     volume.addEventListener('input',()=>{
       enabled = +volume.value>0;
       refresh();
@@ -1720,19 +2171,69 @@
         expanded(false);
       }
     });
+    // На чертеже цель задаёт точка выноски, включая её мобильную раскладку.
+    // У карточек за пределами обложки — свой участок того же кадра, в процентах.
+    const hero=$('.hero'), backdrop=hero.querySelector('.backdrop');
+    const areas={
+      kontur:'28% 20%', cad:'43% 24%', cnc:'15% 37%', docs:'34% 49%',
+      devices:'78% 69%', systems:'61% 36%', world:'53% 61%', depth:'94% 50%'
+    };
+    let cutaway;
+    function resetCamera() {
+      hero.classList.remove('camera-in');
+      dialog.classList.remove('camera-in');
+      cutaway?.remove();
+      cutaway=null;
+    }
+    function approach(item) {
+      resetCamera();
+      if(!motionAllowed() || !sourceCard) return;
+      const dot=sourceCard.querySelector('.drawing-links i');
+      if(dot) {
+        const rect=hero.getBoundingClientRect(), point=dot.getBoundingClientRect();
+        const x=(point.left+point.width/2-rect.left)/rect.width;
+        const y=(point.top+point.height/2-rect.top)/rect.height;
+        backdrop.style.transformOrigin=x*100+'% '+y*100+'%';
+        hero.classList.add('camera-in');
+      } else {
+        const scene=hero.querySelector('.scene');
+        if(!scene.naturalWidth) return;
+        const frame=make('img','project-frame');
+        frame.alt='';
+        frame.src=scene.currentSrc || scene.src;
+        frame.style.filter=getComputedStyle(scene).filter;
+        frame.style.objectPosition=frame.style.transformOrigin=areas[item.group] || '50% 50%';
+        function release() {
+          frame.remove();
+          if(cutaway===frame) cutaway=null;
+        }
+        frame.addEventListener('animationend',release);
+        frame.addEventListener('animationcancel',release);
+        document.body.append(frame);
+        cutaway=frame;
+      }
+      dialog.classList.add('camera-in');
+    }
     function stopFlight() {
       if(!flight) return;
       effects.get(flight)?.cancel();
       flight.remove();
       flight=null;
     }
+    reduced.addEventListener('change',()=>{
+      if(reduced.matches) {
+        resetCamera();
+        stopFlight();
+      }
+    });
     // Летит только копия линий. Исходный холст и контролы сохраняют свои координаты.
     function fly(item,back=false) {
       stopFlight();
       if(!motionAllowed() || !sourceCard) return;
       const cover=item.card.closest('.role').querySelector('.role-cover');
-      const target=cover.querySelector('.draft-lines')?.dataset.project===item.group && cover.classList.contains('show-sketch')
-        ? cover.querySelector('.sketch svg') : item.card.querySelector('svg');
+      const target=sourceCard.querySelector('.drawing-links i') ||
+        (cover.querySelector('.draft-lines')?.dataset.project===item.group && cover.classList.contains('show-sketch')
+          ? cover.querySelector('.sketch svg') : item.card.querySelector('svg'));
       let from=target.getBoundingClientRect();
       if(from.bottom<0 || from.top>innerHeight) from=sourceCard.getBoundingClientRect();
       if(from.bottom<0 || from.top>innerHeight) return;
@@ -1752,7 +2253,8 @@
         transform:'translate('+(box.left+(box.width-size)/2)+'px,'+(box.top+(box.height-size)/2)+'px) scale('+scale+')',opacity
       });
       const frames=[frame(from,Math.min(from.width,from.height)/size,.75),frame(bounds,.93,.8),frame(bounds,1,0)];
-      const move=playEffect(thumb,back?frames.reverse():frames,back?350:515,0,'cubic-bezier(.27,.64,.2,1)');
+      const move=playEffect(thumb,back?frames.reverse():frames,back?350:540,0,
+        back?'cubic-bezier(.27,.64,.2,1)':'cubic-bezier(.38,.12,.23,1)');
       function done(){ if(flight===thumb) stopFlight(); }
       if(move)move.finished.then(done,done);
       else done();
@@ -1882,7 +2384,10 @@
       const active=modes.querySelector('[data-mode="'+id+'"]');
       choose([...modes.children],active);
       const entering=!dialog.open;
-      if(entering) dialog.showModal();
+      if(entering) {
+        approach(item);
+        dialog.showModal();
+      }
       playEffect($('.work-copy'),[{opacity:.4,transform:'translateX('+step*15+'px)'},{opacity:1,transform:'none'}],300);
       (focusTab ? active : $('#close-work')).focus({preventScroll:true});
       dialog.scrollTop=0;
@@ -1907,6 +2412,7 @@
     });
     dialog.addEventListener('close',()=>{
       if(dialog.open)return;
+      resetCamera();
       fly(current,true);
       sourceCard=null;
       expanded(false);

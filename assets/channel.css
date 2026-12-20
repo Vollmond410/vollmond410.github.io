@@ -1,12 +1,134 @@
-.night-option {display:flex;align-items:center;gap:10px;font-size:17px;margin-top:12px;min-height:36px;cursor:pointer}
-.night-option input {width:18px;height:18px;margin:0}
-.night-option small {margin-left:auto;color:var(--ash);font-size:15px}
-.hero.after-hours .scene {filter:saturate(.64) brightness(.53) contrast(1.17)}
-.hero.after-hours .mist {background:linear-gradient(180deg,#12447866 0%,#13374c5c 32%,#0b111c11 75%);opacity:.88}
-.hero.after-hours #rain {filter:saturate(1.3) brightness(.87) contrast(1.25)}
-.hero.after-hours .drawing {opacity:.85}
-.hero.after-hours[data-weather=fog] .scene {filter:brightness(.63) saturate(.43)}
-.hero.after-hours[data-weather=storm] .scene {filter:brightness(.46) saturate(.75)}
+/* Время управляет тоном света, осадки независимо меняют контраст и дальность. */
+.hero {
+  --light: .93; --sat:.58; --depth:1.11; --illumination:.62;
+  --darkness:0; --sun-warm:0; --sun-bright:1; --dawn:0; --sunset:0;
+  touch-action:pan-y pinch-zoom;
+}
+.hero[data-weather=fog] {--light:1.05;--sat:.36;--depth:.89;--illumination:.45}
+.hero[data-weather=storm] {--light:.78;--sat:.76;--depth:1.15;--illumination:.32}
+.hero[data-weather=clear] {--light:1.18;--sat:.72;--depth:1.09;--illumination:1}
+.hero[data-weather=snow] {--light:1.1;--sat:.39;--depth:1.04}
+.hero[data-weather=sleet] {--light:.92;--sat:.46;--depth:1.03}
+.hero[data-weather=blizzard] {--light:1.12;--sat:.33;--depth:.91;--illumination:.4}
+.hero .scene {
+  filter:saturate(var(--sat)) contrast(var(--depth)) brightness(calc(var(--light) * var(--sun-bright)))
+    sepia(calc(var(--sun-warm) * var(--illumination)));
+}
+.hero .drawing {opacity:calc(1 - var(--darkness)*.15)}
+.hero #rain {filter:brightness(calc(1 - var(--darkness)*.1)) contrast(calc(1 + var(--darkness)*.18))}
+.hero[data-weather=clear] .mist {opacity:0}
+.hero[data-weather=blizzard] .mist {opacity:.94}
+.skylight,.skylight::before,.skylight::after,.skylight i {
+  position:absolute;inset:0;pointer-events:none;transition:opacity 1.35s;
+}
+.skylight {
+  background:linear-gradient(180deg,rgb(8 33 79 / var(--sun-cold,0)),transparent 65%);
+  mix-blend-mode:screen;
+}
+.skylight i {
+  opacity:0;
+  background:linear-gradient(180deg,#2076c675,transparent 28%),
+    radial-gradient(ellipse at 47% 25%,#d1efff5e,transparent 41%);
+}
+[data-weather=clear] .skylight i {opacity:calc((1 - var(--darkness)) * (1 - var(--sunset)))}
+.skylight::before {
+  content:""; opacity:calc(var(--illumination) * var(--dawn));
+  background:radial-gradient(ellipse at 64% var(--sky-top,14%),#fff9e0c7,#ffc57478 14%,#ffa55622 35%,transparent 55%),
+    linear-gradient(160deg,transparent 40%,#ffc26a40 44%,transparent 49%);
+}
+.skylight::after {
+  content:""; opacity:calc(var(--illumination) * var(--sunset));
+  background:radial-gradient(ellipse at 54% var(--sky-top,26%),#fff7bed9,#ffac5588 10%,#ef5a1a46 30%,transparent 57%),
+    linear-gradient(180deg,#49153d6b,#df4b1559 28%,transparent 71%);
+}
+.scrub-light :is(.scene,.skylight i,.drawing,#rain),.scrub-light .skylight::before,.scrub-light .skylight::after {transition:none!important}
+.hero-foot:has(#weather-panel:not([hidden])) {z-index:5}
+#weather-panel {
+  width:min(390px,100vw - var(--edge)*2);
+  max-height:calc(100dvh - clamp(128px,18svh,200px));
+  overflow:auto;overscroll-behavior:contain;
+  padding:12px 18px 16px;
+  background:linear-gradient(122deg,#182024fa,#0a0d10fc 84%);
+  border-top:2px solid var(--accent-light);
+}
+.sky-head {display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:40px}
+.sky-head label {display:flex;align-items:center;gap:8px;cursor:pointer;min-height:40px;font-size:16px;color:#d4dde2}
+.sky-head input {width:17px;height:17px;margin:0}
+.sun-controls,.volume-row {margin-top:14px;padding-top:10px;border-top:1px solid #d5e0e22e}
+#sun-state {color:var(--accent-light)}
+#sun-time {
+  appearance:none;width:100%;height:34px;margin:0 0 4px;cursor:pointer;
+  background:linear-gradient(to right,#35497a,#547c99 20%,#ffc890 28%,#deeaf0 40%,#ffead3 66%,#ff853e 79%,#5f6080 89%,#35497a) center/100% 5px no-repeat;
+}
+#sun-time::-webkit-slider-thumb {appearance:none;width:13px;height:20px;border-radius:2px;border:2px solid #141619;background:#fff}
+#sun-time::-moz-range-thumb {width:10px;height:18px;border-radius:2px;border:2px solid #141619;background:#fff}
+.time-options {display:grid;grid-template-columns:1.74fr 1fr 1.1fr 1fr;gap:5px;font-size:16px}
+.time-options button {background:#ffffff0b;padding:0 2px;line-height:1.05}
+.time-options button:is(:hover,[aria-pressed=true]),.observe:hover,.observe[aria-pressed=true] {color:var(--accent-light)}
+.time-options button[aria-pressed=true] {background:var(--accent-dark);box-shadow:inset 0 -2px var(--accent-light)}
+.observe[aria-pressed=false] .observe-exit,.observe[aria-pressed=true] svg > :not(.observe-exit) {display:none}
+@media(max-width:520px) {
+  #weather-panel {padding:8px 11px 12px;font-size:16px}
+  .time-options,.sky-head label {font-size:15px}
+  .atmos .weather-toggle {min-width:42px}
+}
+@media(max-width:444px) {
+  .hero-stats .pulse-chart {display:none}
+}
+@media(max-width:359px) {
+  .hero-foot .atmos button:not(.time-options button) {min-width:36px}
+  #headline-data {font-size:16px}
+  .hero-foot .sound-toggle svg,.weather-icon {width:20px}
+  .time-options button {min-width:0}
+}
+@media(max-height:540px) {
+  #weather-panel {max-height:calc(100dvh - 146px)}
+  .observing #weather-panel {max-height:calc(100dvh - 100px)}
+}
+@media(min-width:535px) and (max-height:540px) {
+  #weather-panel:not([hidden]) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;
+    width:min(716px,100vw - var(--edge)*2);padding:4px 12px 2px;font-size:16px;
+  }
+  .sun-controls {grid-area:1/2/3/3;border:0;padding:0;margin:0}
+  .volume-row {grid-column:1/-1;grid-template-columns:auto 1fr auto;gap:14px;margin-top:8px;padding:0}
+  #ambience-volume {grid-area:1/2;margin:0}
+  .time-options button {min-width:0}
+  .time-options,.sky-head label {font-size:15px}
+}
+@media(orientation:landscape) and (max-height:370px) {
+  .hero-copy {padding:10px 0}
+  .hero-foot {padding:6px 0}
+  .volume-row {margin-top:2px}
+  .sky-head,.sky-head label {min-height:34px}
+  #ambience-volume {height:34px}
+}
+/* В режиме наблюдения остаётся один общий набор кнопок, включая звук. */
+.watching,.watching body {overflow:hidden;overscroll-behavior:none}
+.watching :is(.masthead,.blueprint-notice,.sound-remote,.command-key) {visibility:hidden}
+.watching .hero.observing {
+  padding:0;min-height:0;height:100vh;height:100dvh;display:block;
+  touch-action:pinch-zoom;
+}
+.observing :is(.radio-point,.radio-status,.drawing,.channel-stamp,.split-grip,.drawing-links,.hero-stats,.hero-copy){display:none!important}
+.watching .hero.observing .shade {opacity:.08;transition:opacity .55s}
+@media(max-aspect-ratio:4/5) {
+  .hero.observing .scene {object-position:60% 44%}
+}
+.watching .hero.observing .hero-foot {
+  position:absolute;inset:auto var(--edge) max(16px,env(safe-area-inset-bottom)) auto;
+  border:0;padding:0;transition:opacity .3s;
+}
+.observing .atmos {background:#080b0fcb;border:1px solid #c8d6dd45;padding:4px 8px}
+.observing #weather-panel {right:-1px}
+.observe-hint {
+  position:absolute;top:7%;left:50%;transform:translateX(-50%);
+  background:#080b0fc9;color:#eef6fa;max-width:90%;width:max-content;
+  text-wrap:balance;text-align:center;font-size:17px;padding:.55em 1em;
+  pointer-events:none;
+}
+.observing.idle-view {cursor:none}
+.observing.idle-view .hero-foot {pointer-events:none;opacity:0}
 @keyframes voltage-drop {0%,100% {filter:brightness(1)} 20%,38% {filter:brightness(.45)}}
 @media (prefers-reduced-motion:no-preference) {
   :root:not(.paused) .hero.voltage-drop :is(.hero-copy,.hero-foot,.drawing,.split-grip) {

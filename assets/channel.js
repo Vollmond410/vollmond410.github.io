@@ -7,17 +7,77 @@
   const onCover = () => !document.hidden && !$('#work').open && !box.open &&
     hero.getBoundingClientRect().bottom > Math.min(290, innerHeight * .42);
   const codeKey = 'vollmond.signal03';
-  let unlocked = false, signal, manualLight = false, transmission = -1;
+  let unlocked = false, signal, transmission = -1;
   try { unlocked = localStorage.getItem(codeKey)==='received'; } catch {}
-  const night = $('#night-shift');
-  function setLight() {
-    const hour = new Date().getHours();
-    if (!manualLight) night.checked = hour >= 22 || hour < 6;
-    hero.classList.toggle('after-hours', night.checked);
+  // Время местное. Утром и вечером яркость и цвет меняются постепенно.
+  const clock=$('#sun-time'), auto=$('#local-time'), state=$('#sun-state');
+  const presets=hero.querySelectorAll('[data-time]'), clockKey='vollmond.lightMinute';
+  try {
+    const stored=localStorage.getItem(clockKey);
+    if(stored!==null && /^\d{1,4}$/.test(stored) && +stored<=1439) {
+      auto.checked=false;
+      clock.value=stored;
+    }
+  } catch {}
+  function lightNow() {
+    const now=new Date();
+    if(auto.checked) clock.value=now.getHours()*60+now.getMinutes();
+    const mins=+clock.value, h=mins/60;
+    const smooth=(a,b)=>{
+      const t=Math.max(0,Math.min(1,(h-a)/(b-a)));
+      return t*t*(3-2*t);
+    };
+    const dawn=smooth(5.3,6.6)*(1-smooth(6.6,9.25));
+    const sunset=smooth(16.6,19)*(1-smooth(19,20.8));
+    const dark=1-smooth(5.35,8.35)+smooth(18.7,22);
+    const hhmm=[Math.floor(h),mins%60].map(n=>String(n).padStart(2,'0')).join(':');
+    const phase=h<5.5||h>=22?'Ночь':h<7?'Рассвет':h<11?'Утро':h<17?'День':
+      h<18.5?'Вечер':h<19.8?'Закат':'Сумерки';
+    const text=hhmm+' · '+phase;
+    if(state.value!==text) state.value=text;
+    clock.setAttribute('aria-valuetext',text);
+    const variables={
+      darkness:dark, dawn, sunset,
+      'sun-bright':1-.43*dark+.11*dawn-.075*sunset,
+      'sun-warm':.46*dawn+.78*sunset,
+      'sun-cold':.2*dark,
+      'sky-top':(24-15*smooth(6,11)+17*smooth(16,19))+'%'
+    };
+    for (const [key,v] of Object.entries(variables)) {
+      hero.style.setProperty('--'+key,typeof v==='number'?v.toFixed(4):v);
+    }
+    hero.classList.toggle('after-hours',dark>.6);
+    for(const button of presets) {
+      const selected=!auto.checked && mins===+button.dataset.time &&
+        (!button.dataset.sky||button.dataset.sky===hero.dataset.weather);
+      button.setAttribute('aria-pressed',String(selected));
+    }
   }
-  setLight();
-  night.onchange = () => { manualLight = true; setLight(); };
-  setInterval(setLight, 60000);
+  function setLight(mins) {
+    auto.checked=mins===null;
+    if(!auto.checked) clock.value=mins;
+    try {
+      if(auto.checked) localStorage.removeItem(clockKey);
+      else localStorage.setItem(clockKey,clock.value);
+    } catch {}
+    lightNow();
+  }
+  clock.addEventListener('input',()=>{
+    hero.classList.add('scrub-light');
+    setLight(+clock.value);
+  });
+  for(const type of ['change','blur','pointercancel']) clock.addEventListener(type,()=>hero.classList.remove('scrub-light'));
+  auto.addEventListener('change',()=>setLight(auto.checked?null:+clock.value));
+  for(const button of presets) button.addEventListener('click',()=>{
+    if(button.dataset.sky) $('.weather-options input[value="'+button.dataset.sky+'"]').click();
+    setLight(+button.dataset.time);
+  });
+  lightNow();
+  new MutationObserver(lightNow).observe(hero,{attributes:true,attributeFilter:['data-weather']});
+  const syncClock=()=>{if(auto.checked && !document.hidden) lightNow();};
+  document.addEventListener('visibilitychange',syncClock);
+  window.addEventListener('pageshow',syncClock);
+  setInterval(syncClock,30000);
   const messages = [
     'Пост 03. Вижу огни у старого ангара. Приём.',
     'Северный мост открыт. До рассвета идём без фар.',
@@ -68,11 +128,15 @@
 
   const history=[], commands = {
     help:'Список команд', about:'Об авторе', projects:'Портфолио', stats:'Статистика',
-    weather:'Дождь, туман или гроза', night:'Дневной или ночной свет',
+    weather:'Сменить погоду', night:'День, ночь или night auto для местного времени',
     radio:'Послушать канал 03', music:'Открыть кассетный плеер',
     blueprint:'Режим чертежа', clear:'Очистить экран', exit:'Закрыть терминал'
   };
-  const weatherNames={rain:'rain',fog:'fog',storm:'storm','дождь':'rain','туман':'fog','гроза':'storm'};
+  const weatherNames=new Map();
+  for(const option of hero.querySelectorAll('.weather-options input')){
+    weatherNames.set(option.value,option);
+    weatherNames.set(option.nextElementSibling.textContent.toLowerCase(),option);
+  }
   function print(text,style='') {
     const row=document.createElement('div');
     row.className=style;
@@ -83,7 +147,7 @@
   }
   let cursor=0;
   function show() {
-    if(box.open || $('dialog[open]')) return;
+    if(box.open || $('dialog[open]') || hero.classList.contains('observing')) return;
     if(!log.childElementCount) {
       print('ASHES WORLD   /   РАДИОУЗЕЛ 03','ch-mark');
       print('Связь установлена. Выбери команду или введи help.');
@@ -107,16 +171,15 @@
       case 'clear': log.replaceChildren();break;
       case 'exit': box.close();return;
       case 'weather': {
-        const name=weatherNames[arg];
-        if(!name){print('weather rain  /  weather fog  /  weather storm'); break;}
-        const radio=$('.weather-options input[value="'+name+'"]');
+        const radio=weatherNames.get(line.slice(cmd.length).trim());
+        if(!radio){print('weather rain / fog / storm / clear / snow / blizzard / sleet');break;}
         radio.click();
         print('Сейчас — '+radio.nextElementSibling.textContent.toLowerCase()+'.');
         break;
       }
       case 'night':
-        night.click();
-        print(night.checked?'Ночная смена включена.':'Дневной свет включён.'); break;
+        setLight(arg==='auto'?null:hero.classList.contains('after-hours')?720:1380);
+        print((auto.checked?'По часам · ':'')+state.value);break;
       case 'radio': print(radio(true)); print('Кассета «После смены» доступна в плеере. Введи music.');break;
       case 'music': box.close();location.hash='demo-cassette';return;
       case 'blueprint': box.close();root.dispatchEvent(new Event('draftmode'));location.hash='top';return;
@@ -130,7 +193,7 @@
     }
     input.focus({preventScroll:true});
   }
-  for(const cmd of ['help','projects','stats','weather rain','weather fog','weather storm','night','radio','music','blueprint','about','clear']){
+  for(const cmd of ['help','projects','stats','weather rain','weather fog','weather storm','weather clear','weather snow','weather blizzard','weather sleet','night','night auto','radio','music','blueprint','about','clear']){
     const b=document.createElement('button');
     b.type='button'; b.textContent=cmd; b.title=commands[cmd.split(' ')[0]];
     b.onclick=()=>execute(cmd);box.querySelector('nav').append(b);

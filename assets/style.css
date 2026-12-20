@@ -88,12 +88,7 @@ img, canvas { display: block }
 .backdrop, .scene, .mist, #rain, .shade { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .backdrop { overflow:hidden; z-index:-1; background:#161a1c }
 .scene,.engraving {object-fit:cover;object-position:64% 41%}
-.scene {
-  filter:saturate(.58) contrast(1.11) brightness(.93);
-  transition:filter 1.2s ease;
-}
-.hero[data-weather=fog] .scene {filter:saturate(.36) contrast(.89) brightness(1.05)}
-.hero[data-weather=storm] .scene {filter:saturate(.76) contrast(1.15) brightness(.78)}
+.scene { transition:filter 1.2s ease }
 .mist {
   background:radial-gradient(ellipse at 38% 42%,#c2ced555,transparent 41%),radial-gradient(ellipse at 14% 66%,#ccd1d744,transparent 41%);
   opacity:.33;transition:opacity 1.2s;
@@ -147,7 +142,7 @@ img, canvas { display: block }
 .hero.switch-view .drawing::after {transition:left .54s cubic-bezier(.22,.74,.18,1)}
 .shade {
   background:
-    linear-gradient(180deg,#050708bd,transparent 26%,transparent 60%,#08090ae0 96%,var(--bg)),
+    linear-gradient(180deg,#050708cc,#05070878 10%,transparent 26%,transparent 60%,#08090ae0 96%,var(--bg)),
     linear-gradient(90deg,#05080be0 0%,#06090c91 30%,#06090c10 65%,transparent);
 }
 .hero-copy {
@@ -163,7 +158,7 @@ img, canvas { display: block }
 .profession::before {content:""; width:2.1em; flex:none; height:2px; background:currentColor}
 .hero h1 {
   margin:.04em 0 .11em -.035em; font-size:clamp(90px,min(11.45vw,22svh),250px);
-  line-height:.94; letter-spacing:-.028em; text-shadow:0 4px 36px #06090a40;
+  line-height:.94; letter-spacing:-.028em; text-shadow:0 2px 6px #06090a55,0 4px 36px #06090a40;
 }
 .specialty {font-size:clamp(24px,2.2vw,42px);line-height:1.15; color:#e4e6e7; text-wrap:balance}
 .action {
@@ -263,7 +258,9 @@ img, canvas { display: block }
   @keyframes remote-arrive {from{opacity:0;transform:translateY(8px)}}
 }
 .hero:not([data-weather=storm]) #bolt,.hero:not([data-weather=rain]) #shower,
-.hero:not([data-weather=fog]) #haze,.hero[data-weather=fog] #cloud,
+.hero:not([data-weather=fog]) #haze,.hero:not([data-weather=clear]) #sun,
+.hero:not(:is([data-weather=snow],[data-weather=sleet],[data-weather=blizzard])) #flake,
+.hero:not(:is([data-weather=rain],[data-weather=storm])) #cloud,
 .sound-toggle:not(.audible) .sound-on,.sound-toggle.audible .sound-off,
 .play-icon,.paused .pause-icon,.no-js .atmos {display:none}
 .paused .play-icon{display:inline}
@@ -275,10 +272,12 @@ img, canvas { display: block }
   color:#f5f5f5;background:#0d1012f7;border:1px solid #ffffff36;
   box-shadow:0 12px 40px #0007;padding:15px 18px;font-size:18px;
 }
-.weather-options {display:flex;gap:6px}
+.weather-options {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+.weather-options label:nth-child(-n+4) {grid-column:span 3}
+.weather-options label:nth-child(n+5) {grid-column:span 4}
 .weather-options label {flex:1;position:relative;cursor:pointer}
 .weather-options input {position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;opacity:0}
-.weather-options span {display:block;text-align:center;line-height:44px;background:#ffffff0b}
+.weather-options span {display:grid;text-align:center;place-content:center;line-height:1.04;min-height:44px;background:#ffffff0b;text-wrap:balance}
 .weather-options label:hover span {color:var(--accent-light)}
 .weather-options input:checked+span {box-shadow:inset 0 -2px var(--accent-light);background:var(--accent-dark);color:var(--accent-light)}
 .weather-options input:focus-visible+span {outline:2px solid white;outline-offset:2px}
@@ -286,7 +285,7 @@ img, canvas { display: block }
 #volume-value {color:var(--accent-light)}
 #ambience-volume {grid-column:1/-1;width:100%;height:44px;margin:0 0 -10px;cursor:pointer}
 .audio-note:empty {display:none}
-@media(max-width:520px) {
+@media(max-width:690px) {
   .atmos {gap:0}
   .weather-toggle {gap:5px;padding:0}
   .weather-toggle span {display:none}
@@ -1065,7 +1064,6 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 .mist::after {background:linear-gradient(158deg,#417aaa55,transparent 75%)}
 .hero[data-weather=fog] .mist::before {opacity:1}
 .hero[data-weather=rain] .mist::after {opacity:.72}
-.hero[data-weather=storm] #rain {filter:saturate(.76) brightness(1.15)}
 .hero .mist::before,.hero .mist::after,.hero #rain,.hero .drawing {transition:opacity 1.4s,filter 1.4s}
 .hero.switch-view .drawing {transition:clip-path .54s cubic-bezier(.22,.74,.18,1),opacity 1.4s}
 
@@ -1117,4 +1115,29 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 }
 @media (any-pointer:fine) and (forced-colors:none) {
   #work canvas.model-tracked {cursor:none!important}
+}
+
+/* Камера движется под диалогом. Кнопки и интерактивная сцена остаются на месте. */
+.project-frame {
+  position:fixed;inset:0;z-index:9;width:100%;height:100%;pointer-events:none;
+  object-fit:cover;opacity:0
+}
+#work .draft-flight {z-index:2}
+#work .work-nav {z-index:3}
+#work .work-modes {position:relative;z-index:3;background:inherit}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.paused) .hero .backdrop {transition:transform .24s ease-out}
+  :root:not(.paused) .hero.camera-in .backdrop {
+    transform:scale(1.68);transition:transform .52s cubic-bezier(.3,.06,.17,1)
+  }
+  :root:not(.paused) .hero :is(.drawing-links,.hero-copy,.hero-foot) {transition:opacity .15s ease-out}
+  :root:not(.paused) .hero.camera-in :is(.drawing-links,.hero-copy,.hero-foot) {opacity:0}
+  :root:not(.paused) .project-frame {animation:project-detail .52s ease-out}
+  :root:not(.paused) #work[open].camera-in,
+  :root:not(.paused) #work[open].camera-in::backdrop {animation:work-appear .46s cubic-bezier(.5,0,.42,1)}
+  @keyframes project-detail {
+    0% {transform:scale(1);opacity:0}
+    25%,55% {opacity:1}
+    100% {transform:scale(1.78);opacity:0}
+  }
 }
