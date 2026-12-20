@@ -8,7 +8,7 @@
     motor:'assets/audio/mech/fx_reactor.ogg', servo:'assets/audio/mech/fx_servo.ogg',
     a:'assets/audio/mech/mechstepa.ogg', b:'assets/audio/mech/mechstepb.ogg', c:'assets/audio/mech/mechstepc.ogg'
   };
-  const photos = {kain:'assets/img/kain.webp', dread:'assets/img/dread-prototype.webp'};
+  const photos = {kain:'assets/img/kain.webp', dread:'assets/img/dread-prototype.webp?v=2'};
   const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
   const arrow = icon('M4 12h16m-7-7 7 7-7 7');
   const speaker = icon('M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q7 7 0 14');
@@ -537,7 +537,7 @@
       return state;
     }
     const show=visible=>{model.visible=visible;for(const leg of legs)leg.shade.visible=visible};
-    return {model,box,size,centre,reset,rest,update,show,jump:motor.jump,land:motor.land};
+    return {model,box,size,centre,reset,rest,update,show,jump:motor.jump,land:motor.land,syncDrives:machine.syncDrives};
   }
 
   window.mountMech = function(host,id,mediaTail,inspectModel,loadAsset) {
@@ -657,6 +657,7 @@
       }else desired.radius=clamp(desired.radius*factor,unit==='dread'?3.45:2.1,baseZoom*1.8);
       request();
     }
+    const legYaw=1.88;
     function fit(){
       const {size,centre}=current;
       const dread=unit==='dread';
@@ -665,8 +666,12 @@
       baseZoom=Math.max(dread?span*.41+size.y*.34:size.y*.72,span/(aspect*1.58))/tangent+span*.27;
       Object.assign(desired,{x:centre.x,y:centre.y,z:centre.z,yaw:dread?.68:-.64,pitch:dread?.37:.16,radius:baseZoom});
       if(walk)Object.assign(desired,{yaw:PI,pitch:view==='pilot'?.14:view==='map'?1.48:.31,radius:baseZoom*(view==='map'?1.50:1.14)});
-      else if(pose==='cab')Object.assign(desired,{yaw:-.3,pitch:.11,y:size.y*.71,z:dread?-.4:.54,radius:baseZoom*.54});
-      else if(pose==='legs')Object.assign(desired,{yaw:dread?1.3:.94,pitch:.17,y:size.y*.24,radius:baseZoom*(dread?.82:.7)});
+      else if(pose==='cab')Object.assign(desired,dread
+        ? {yaw:-.51,pitch:.34,y:size.y*.676,z:.72,radius:baseZoom*.45}
+        : {yaw:-.3,pitch:.11,y:size.y*.71,z:.54,radius:baseZoom*.54});
+      else if(pose==='legs')Object.assign(desired,dread
+        ? {yaw:legYaw,pitch:.19,y:1.76,radius:baseZoom*.318}
+        : {yaw:.94,pitch:.17,y:size.y*.24,radius:baseZoom*.7});
       for(const b of all('[data-pose]'))b.setAttribute('aria-pressed',String(pose===b.dataset.pose));
       request();
     }
@@ -725,6 +730,7 @@
           desired.yaw-=state.rotation;
         }
       }
+      current.syncDrives?.();
       const {speed,range,active,edge,air,altitude}=state;
       const {model}=current;
       if(walk){
@@ -743,6 +749,13 @@
           sounds.motor.volume=state.jets?.19:.095;
         }
         if(edge&&message.hidden)inform('Край полигона',1200);
+      }
+      // При обходе крупным планом ведём цель по периметру опор.
+      // Фиксированная точка на одной ноге уводит камеру внутрь корпуса.
+      if(unit==='dread'&&!walk&&pose==='legs'){
+        const a=desired.yaw-legYaw, c=Math.cos(a),s=Math.sin(a);
+        desired.x=3.64*c+4.64*s;
+        desired.z=current.centre.z+4.64*c-3.64*s;
       }
       let shift=0;
       for(const key of Object.keys(eyes)){
