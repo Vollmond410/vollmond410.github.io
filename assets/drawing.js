@@ -8,14 +8,14 @@ window.mountDrawingLinks = function (projects, openProject) {
   const svgNS = 'http://www.w3.org/2000/svg';
   // Координаты узла на фото, подписи на большом экране и позиции на малом.
   const layout = {
-    barn:     [1452,439, .916,.377, 1,0],
+    radio:    [1452,439, .916,.377, 1,0],
     shells:   [1198,377, .632,.471, 1,1],
     pda:      [1298,648, .908,.722, 1,2],
     sprocket: [721,230,  .618,.222, 0,0],
     world:    [886,573,  .567,.731, 0,2]
   };
   const labels = {
-    barn:'Принять сигнал', shells:'Выбрать корпус', pda:'Включить КПК',
+    radio:'Выйти в эфир', shells:'Выбрать корпус', pda:'Включить КПК',
     sprocket:'Разобрать узел', world:'Собрать мост'
   };
   const clamp = (n,low,high)=>Math.max(low, Math.min(n,high));
