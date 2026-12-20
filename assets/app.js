@@ -1971,7 +1971,7 @@
     return months;
   }
 
-  function monthTimeline(onSelect) {
+  function monthTimeline(onSelect, formatCommits) {
     const section=make('div','month-timeline');
     const chart=make('div','month-chart'), track=make('div','month-bars');
     const range=make('input'), summary=make('div','month-summary');
@@ -2024,7 +2024,7 @@
       range.value=String(i);
       const m=months[i];
       name.textContent=format.format(new Date(m.first))+' '+m.year;
-      detail.textContent=commits(m.count)+' · '+activeDays(m.active);
+      detail.textContent=formatCommits(m.count,m.key)+' · '+activeDays(m.active);
       range.setAttribute('aria-valuetext',name.textContent+', '+detail.textContent);
       back.setAttribute('aria-disabled',String(i===0));
       next.setAttribute('aria-disabled',String(i===months.length-1));
@@ -2032,7 +2032,7 @@
     return {populate,point};
   }
 
-  function yearRow({year, days:values}, reserve) {
+  function yearRow({year, days:values}, reserve, formatCommits) {
     const total = countAll(values);
     const row = make('div', 'cal-row');
     const heading = make('div', 'cal-year');
@@ -2074,22 +2074,37 @@
       cell.dataset.date = day.toISOString().slice(0, 10);
       const value = values[i-offset];
       cell.dataset.level = value >= 10 ? 4 : value >= 6 ? 3 : value >= 3 ? 2 : value > 0 ? 1 : 0;
-      cell.title = date(day) + ' · ' + commits(value);
+      cell.title = date(day) + ' · ' + formatCommits(value, cell.dataset.date);
       cell.setAttribute('aria-label', cell.title);
       grid.append(cell);
     }
     return row;
   }
 
-  function calendar({years, asOf}) {
+  function calendar({years, asOf, siteCommits}) {
+    // Коммиты сайта уже входят в years.days. Для подписей группируем их
+    // по дню, месяцу, году и за всё время (пустой ключ).
+    const siteTotals = {...siteCommits};
+    let through = asOf;
+    for (const [stamp, count] of Object.entries(siteCommits ?? {})) {
+      if (stamp > through) through = stamp;
+      for (const key of [stamp.slice(0,7), stamp.slice(0,4), '']) {
+        siteTotals[key] = (siteTotals[key] ?? 0) + count;
+      }
+    }
+    function formatCommits(value, key) {
+      if (!siteCommits) return commits(value);
+      return commits(value) + ', из\u00a0них ' + number(siteTotals[key] ?? 0) + '\u00a0по\u00a0сайту';
+    }
     const grid = $('#calendar');
     const output = $('#day-focus');
+    if (siteCommits) output.classList.add('with-site');
     const picker = $('#pick-date');
     const group = $('#years');
     const timeline=monthTimeline(stamp=>{
       if(pending) render(years);
       select(grid.querySelector('[data-date="'+stamp+'"]'));
-    });
+    }, formatCommits);
     const filters = [null, ...years].map(entry => {
       const button = make('button', '', entry ? entry.year : 'Все');
       button.type = 'button';
@@ -2122,13 +2137,14 @@
       pending=reserve;
       const all = entries.flatMap(entry => entry.days);
       const active = all.filter(Boolean).length;
-      $('#period').textContent = commits(countAll(all)) + ' · ' + activeDays(active);
+      const period = entries.length === 1 ? entries[0].year : '';
+      $('#period').textContent = formatCommits(countAll(all), period) + ' · ' + activeDays(active);
       timeline.populate(entries);
       for (const heat of grid.querySelectorAll('.heat')) effects.get(heat)?.cancel();
-      grid.replaceChildren(...entries.map(entry=>yearRow(entry,reserve)));
+      grid.replaceChildren(...entries.map(entry=>yearRow(entry,reserve,formatCommits)));
       picker.min = Math.min(...entries.map(y => y.year)) + '-01-01';
       const last = Math.max(...entries.map(y => y.year)) + '-12-31';
-      picker.max = last < asOf ? last : asOf;
+      picker.max = last < through ? last : through;
       const stamp = picker.value && picker.validity.valid ? picker.value : picker.max;
       if(reserve) {
         picker.value=stamp;
@@ -2137,7 +2153,9 @@
       } else select(grid.querySelector('[data-date="' + stamp + '"]'));
       if(grid.classList.contains('in-view')) reveal();
       $('#snapshot').textContent = date(picker.min) + ' — ' + date(picker.max) +
-        '. Под «Коммитами» здесь собрана вся активность из календаря профиля GitHub. Выбери день, чтобы увидеть точное число.';
+        '. Под «Коммитами» здесь собрана вся активность из календаря профиля GitHub.' +
+        (picker.max > asOf ? ' После ' + date(asOf) + ' учтены только коммиты сайта.' : '') +
+        ' Выбери день, чтобы увидеть точное число.';
     }
     function select(cell) {
       if(!cell) return;

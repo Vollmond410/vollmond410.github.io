@@ -574,11 +574,15 @@ img, canvas { display: block }
 [data-level="2"],.scale i:nth-child(3){background:#197c40}
 [data-level="3"],.scale i:nth-child(4){background:#34ad5a}
 [data-level="4"],.scale i:nth-child(5){background:#73e385}
-.scale-row{margin:0 0 22px;min-height:40px;color:#dedddd;font-size:17px;position:sticky;top:0;z-index:2;background:#0a0a0afa;padding-block:6px;border-bottom:1px solid #2b2b2b}
+.scale-row{margin:0 0 22px;min-height:40px;color:#dedddd;font-size:17px;position:sticky;top:0;z-index:2;background:#0a0a0afa;padding-block:6px;border-bottom:1px solid #2b2b2b;flex-wrap:nowrap}
 .date-label{display:flex;align-items:center;gap:14px;color:var(--ash)}
 #pick-date{font:inherit;color:var(--ink);border:1px solid #454545;background:#101010;min-height:40px;max-width:175px;padding:4px 8px;cursor:pointer}
 #pick-date::-webkit-calendar-picker-indicator{cursor:pointer}
 #day-focus{margin-right:auto;margin-left:12px}
+/* При наведении длинная подпись дня не должна сдвигать сетку под курсором. */
+@media(max-width:440px),(min-width:721px) and (max-width:860px) {
+  #day-focus.with-site{min-height:2lh;align-content:center;text-wrap:balance}
+}
 .scale{display:flex;align-items:center;gap:4px;color:#b9b9b9;font-size:16px}
 .scale i{display:block;width:13px;height:13px}
 .note,.no-data {font-size:17px;color:var(--ash);margin-top:22px;line-height:1.5}
@@ -875,6 +879,7 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 .month-summary {display:flex;align-items:baseline;gap:6px 1.5em;flex-wrap:wrap}
 .month-summary strong {color:var(--accent-light);text-transform:uppercase}
 .month-summary span,.language-scale {font-size:17px;color:#c3c4c6}
+.month-summary span {text-wrap:balance}
 .month-chart {grid-column:1/-1;position:relative;padding:6px 0 25px}
 .month-bars {display:flex;gap:clamp(1px,.18vw,3px);align-items:end;height:68px}
 .month-bars i {
