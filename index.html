@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="assets/cassette.css?v=16">
     <link rel="stylesheet" href="assets/devices.css?v=14">
     <link rel="stylesheet" href="assets/radio.css?v=1">
+    <link rel="stylesheet" href="assets/mech.css?v=1">
     <link rel="stylesheet" href="assets/ash.css?v=7">
     <link rel="stylesheet" href="assets/kontur.css?v=7">
     <script defer src="assets/demos.js?v=7"></script>
@@ -52,6 +53,9 @@
     <script defer src="assets/ash.js?v=7"></script>
     <script defer src="assets/kontur.js?v=8"></script>
     <script defer src="assets/three.min.js"></script>
+    <script defer src="assets/dread.js?v=1"></script>
+    <script defer src="assets/data/mech-kain.js?v=1"></script>
+    <script defer src="assets/mech.js?v=1"></script>
     <script defer src="assets/data/deck.js?v=15"></script>
     <script defer src="assets/deck-model.js?v=14"></script>
     <script defer src="assets/cassette.js?v=17"></script>
@@ -64,7 +68,7 @@
   <script defer src="assets/mobile.js?v=2"></script>
   <script defer src="assets/drawing.js?v=2"></script>
   <script defer src="assets/channel.js?v=2"></script>
-  <script defer src="assets/app.js?v=17"></script>
+  <script defer src="assets/app.js?v=18"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -227,7 +231,7 @@
               </button>
               <button type="button" data-work="systems" aria-haspopup="dialog">
                 <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M10 8h12c4 0 5 3 6 8l1 7c.5 3.8-3.1 5.1-5.3 2.7L20 21h-8l-3.7 4.7C6.1 28.1 2.5 26.8 3 23l1-7c1-5 2-8 6-8Z"/><path d="M7.5 14.5h6m-3-3v6m9-2h.5m3-3h.5"/></svg>
-                <strong data-copy="systemsCard">Игровые системы</strong><span data-copy="systemsLabel">Находки, гонки, ресурсы</span>
+                <strong data-copy="systemsCard">Игровые системы</strong><span data-copy="systemsLabel">Мехи, находки, гонки</span>
               </button>
               <button type="button" data-work="world" aria-haspopup="dialog">
                 <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="m3 7 8-4 10 4 8-4v22l-8 4-10-4-8 4V7Zm8-4v22M21 7v22M4 20l7-7 10 6 7-7"/></svg>
@@ -379,6 +383,7 @@
       ["radio", "Рация", "Волна РС-07С «Спектр»", "В Ashes World этой рацией можно связаться с группой, найти ориентир на карте и записать его на бумажной наклейке. У корпуса есть съёмный аккумулятор, выдвижная антенна и два дисплея.", "Зажми оранжевую кнопку на боку и отпусти, чтобы услышать сигнал ответа. Для поиска пикапа набери 09740 и нажми «Ввод». Удерживай цифры 1–4 для вызова станций из памяти.", "Настройки и заметки хранятся в браузере. Ответы и координаты демонстрационные. Микрофон не используется."]
     ],
     "systems": [
+      ["mech", "Мехи", "Ангар 03", "На полигоне Ashes World можно сравнить два шасси. Шестиногий DREAD быстрее на прямой. Двуногий KAIN резче поворачивает и выше прыгает.", "Выбери меха и нажми «Ходьба». Двигайся на WASD или стрелках. Включи «За камерой» и потяни мышью или пальцем, чтобы развернуть корпус. Теперь A и D двигают меха вбок.", "F — за камерой · C — смена вида · Shift — спринт · Пробел — прыжок, удержание — тяга · Q — посадка. Для осмотра нажми Esc."],
       ["barn", "Находки", "Находки в амбарах", "Игрок слышит о заброшенном транспорте по радио. Сначала предстоит понять, где находится укрытие, и только потом увидеть машину.", "Прими сообщение, выбери точку на карте по подсказке и открой ворота.", "Демонстрационная версия для портфолио Ashes World."],
       ["restoration", "Пикап", "Восстановление", "Найденную машину можно восстановить на месте или доставить на приёмку. Для портфолио я показал, как меняется внешний вид одного пикапа.", "Переключай этапы от находки до готовой машины.", "Демонстрационная версия для портфолио Ashes World."],
       ["race", "Гонки", "Гоночная сеть", "Для Ashes World я объединил создание трасс, заезды и результаты в одном интерфейсе.", "Расставь точки маршрута и запусти заезд. Сравни время трёх участников.", "Условный заезд на вымышленной трассе."],

@@ -1624,6 +1624,7 @@
     register('gallery cam docs','exhibits.css exhibits.js','mountExhibit');
     register('pda shells','devices.css three.min.js devices.js','mountDevice');
     register('radio','radio.css spectr.js radio.js','mountRadio');
+    register('mech','mech.css three.min.js dread.js mech.js','mountMech');
     register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js','mountCassette');
     register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js','mountAirfield');
     register('shelter','demos.css shelter.js','mountShelterDemo');
@@ -1761,7 +1762,7 @@
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
-      const model=['cassette','radio','pda','shells','sprocket','depth'].includes(id);
+      const model=['cassette','radio','mech','pda','shells','sprocket','depth'].includes(id);
       const label=make('span','',model?'Загрузка 3D-сцены…':'Загрузка примера…');
       const progress=make('progress','vm-progress');
       progress.setAttribute('aria-label','Загружено ресурсов');
@@ -1783,7 +1784,7 @@
         }
         if(!active()) return;
         demo.replaceChildren();
-        cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail,inspectModel);
+        cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail,inspectModel,template?load:null);
         lastView=demo.getBoundingClientRect();
         if(entering) fly(current);
         // Линия переходит от выбранной вкладки к области примера.
