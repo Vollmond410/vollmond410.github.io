@@ -1853,10 +1853,8 @@
         animate('.draft-cut',[{strokeDasharray:'0 650'},{strokeDasharray:'650 0'}],1530,345,'linear');
         break;
       case 'cad':
-        assemble('.draft-stack-one',48,100);
-        assemble('.draft-stack-two',-46,245);
-        assemble('.draft-stack-three',-70,390);
-        assemble('.draft-hub',-78,565);
+        animate('.auger-art',[{transform:'translateX(26px)',opacity:0},{transform:'none',opacity:1}],540,60);
+        animate('.auger-dim',[{opacity:0},{opacity:.9}],390,390);
         break;
       case 'cnc':
         animate('.draft-cutter',[
@@ -2077,7 +2075,7 @@
     function point(e) {
       const canvas=e.target;
       if(e.pointerType!=='mouse' || !fine.matches ||
-        !canvas.matches('.vm-stage canvas,canvas.sprocket,.ct-view canvas,.af-stage canvas,[data-example="shelter"] canvas'))return clear();
+        !canvas.matches('.vm-stage canvas,canvas.sp-canvas,.ct-view canvas,.af-stage canvas,[data-example="shelter"] canvas'))return clear();
       if(target!==canvas) {
         clear();
         target=canvas;
@@ -2161,9 +2159,10 @@
     }
     register('analysis compare milling edm guide','kontur.css kontur.js','mountKontur');
     register('cnc feed','demos.css engineering.css engineering.js','mountEngineeringDemo');
-    register('cad world ui','demos.css demos.js','mountWorkDemo');
-    register('sprocket','exhibits.css three.min.js exhibits.js','mountExhibit');
-    register('gallery cam docs','exhibits.css exhibits.js','mountExhibit');
+    register('world ui','demos.css demos.js','mountWorkDemo');
+    register('auger labelroll pitch','auger.css three.min.js auger.js','mountAuger');
+    register('rollcad','auger.css auger.js','mountAuger');
+    register('docs','exhibits.css exhibits.js','mountExhibit');
     register('pda shells','devices.css three.min.js devices.js','mountDevice');
     register('radio','radio.css spectr.js radio.js','mountRadio');
     register('mech','mech.css three.min.js dread.js mech.js','mountMech');
@@ -2355,7 +2354,7 @@
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
-      const model=['cassette','radio','mech','pda','shells','sprocket','depth'].includes(id);
+      const model=['cassette','radio','mech','pda','shells','auger','labelroll','pitch','depth'].includes(id);
       const label=make('span','',model?'Загрузка 3D-сцены…':'Загрузка примера…');
       const progress=make('progress','vm-progress');
       progress.setAttribute('aria-label','Загружено ресурсов');
@@ -2513,7 +2512,9 @@
       else location.hash='portfolio';
     });
     function linkedExample() {
-      const id=location.hash === '#demo-paper' ? 'docs' : location.hash.slice(6);
+      const key=location.hash.slice(6);
+      const aliases={paper:'docs',sprocket:'auger',gallery:'rollcad',cam:'labelroll',cad:'pitch'};
+      const id=Object.hasOwn(aliases,key)?aliases[key]:key;
       if(location.hash.startsWith('#demo-') && byId.has(id)) {
         if(!dialog.open || current?.id!==id) open(id);
       }

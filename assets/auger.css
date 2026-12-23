@@ -1,0 +1,81 @@
+.sp-pitch {font-variant-numeric:tabular-nums}
+.sp-pitch-toolbar,.sp-pitch-title {display:flex; align-items:center; justify-content:space-between; gap:6px; padding:9px 12px}
+.sp-pitch-toolbar {border-bottom:1px solid #43464a; font-size:16px; color:#c7c9c9}
+.sp-switch {display:flex; gap:5px}
+.sp-switch button {min-width:52px}
+.sp-switch button:disabled {opacity:.45;cursor:default}
+.sp-compare {position:relative; isolation:isolate}
+.sp-pitch-track {position:relative; border-bottom:1px solid #45474a;height:clamp(150px,min(38cqw,23svh),310px)}
+.sp-pitch-title {line-height:1; pointer-events:none; height:27px; padding-block:4px}
+.sp-pitch-title strong {font-weight:normal}
+.sp-pitch-title span,.sp-pitch-view {color:var(--accent)}
+.sp-pitch-view {display:block; width:100%; height:calc(100% - 27px); overflow:hidden; font:inherit; font-size:15px}
+.sp-pitch-items use {color:#b4c6ca}
+.sp-pitch-items .is-marked {color:var(--accent);filter:drop-shadow(0 0 1.25px var(--accent)); --sp-glow:.72}
+.sp-pitch .sp-drive {padding-top:10px}
+.sp-pair {position:absolute; inset:0; z-index:0;
+ background:linear-gradient(#c0c6d508 1px, transparent 1px),linear-gradient(90deg,#c0c6d508 1px, transparent 1px), radial-gradient(ellipse at 42% 42%,#31353a,#141619 82%);
+ background-size:28px 28px,28px 28px,100% 100%}
+.sp-pair canvas {display:block; width:100%; height:100%; touch-action:pan-x; cursor:ns-resize}
+.sp-pitch.is-3d .sp-pitch-view {display:none}
+.sp-pitch.is-3d .sp-pitch-track {z-index:1;pointer-events:none}
+#work.expanded .sp-pitch-track {height:clamp(160px,min(37cqw,32svh),400px)}
+.sp-pitch.is-3d .sp-pitch-title {background:#131517f5;border-bottom:1px solid #ffffff0f}
+@container(max-width:455px) {
+  .sp-pitch-toolbar,.sp-pitch-title {font-size:15px; padding:6px 8px}
+  .sp-switch button {min-width:44px}
+}
+
+/* Модель шнека, управление и сборки КОМПАС-3D. */
+.sp-box {container-type:inline-size; color:#e7e5df; border:1px solid #49484a; background:#141518; min-width:0; font:17px/1.2 Terminus,monospace}
+.sp-box button {border:1px solid #45474a; background:#1b1c20; color:#dedede; font:inherit; cursor:pointer; padding:6px; min-height:39px}
+.sp-box button:is(:hover,[aria-pressed=true]) {border-color:var(--accent); color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,#171617)}
+.sp-box :focus-visible {outline:1px solid var(--accent); outline-offset:-2px}
+.sp-view {position:relative; isolation:isolate; overflow:hidden; height:clamp(267px,min(51cqw,46svh),600px);
+ background:linear-gradient(#c0c6d508 1px, transparent 1px),linear-gradient(90deg,#c0c6d508 1px, transparent 1px), radial-gradient(ellipse at 42% 42%,#31353a,#141619 82%);
+ background-size:28px 28px,28px 28px,100% 100%}
+#work.expanded .sp-view {height:clamp(295px,100dvh - 387px,78dvh)}
+.sp-canvas {display:block; position:absolute; inset:0; height:100%; width:100%; touch-action:none; cursor:grab}
+.sp-canvas:active {cursor:grabbing}
+.sp-spec,.sp-key {position:absolute; left:15px; pointer-events:none; font-size:16px; color:#c8c9cc; text-shadow:0 1px 5px #000}
+.sp-spec {inset:0 0 auto; padding:13px 15px 19px; display:flex; justify-content:space-between; background:linear-gradient(#121417f5,#1214178a 62%,transparent)}
+.sp-spec b {color:var(--accent); font-weight:normal}
+.sp-key {bottom:15px}
+.sp-tools {display:flex; position:absolute; gap:4px; bottom:10px; right:10px}
+.sp-tools button {display:grid; place-items:center; min-height:35px; min-width:35px; font-size:22px; line-height:1; padding:0; background:#101114db}
+.sp-choose,.sp-actions {display:grid; gap:7px; grid-template-columns:repeat(4,minmax(0,1fr)); padding:11px; border-top:1px solid #333438}
+.sp-actions,.sp-speed {display:flex; align-items:center; gap:10px; padding:0 11px 8px; border-top:0}
+.sp-drive input {flex:1; min-width:0; width:0; margin:0; accent-color:var(--accent); height:29px; cursor:pointer}
+.sp-drive .sp-step {min-width:58px}
+.sp-speed {color:#bfc3c5; font-size:16px}
+.sp-speed output {min-width:9ch; color:var(--accent); text-align:right}
+.sp-box .sp-glass {position:absolute; left:10px; bottom:10px; min-height:35px; font-size:16px; padding-inline:10px; background:#141518e8}
+.sp-glass::before {content:""; display:inline-block; width:8px; height:8px; margin-right:9px; border-radius:50%; outline:1px solid currentColor}
+.sp-glass[aria-pressed=true]::before {background:var(--accent)}
+.sp-box [hidden] {display:none!important}
+.sp-actions output {min-width:4ch; text-align:right}
+.sp-box .sp-play {min-width:100px; color:var(--accent); border-color:color-mix(in srgb,var(--accent) 65%,#333)}
+.sp-play::before {content:""; display:inline-block; border:6px solid transparent; border-right:0; border-left:8px solid currentColor; margin-right:9px}
+.sp-play[aria-pressed=true]::before {width:9px; height:12px; border:solid currentColor; border-width:0 3px}
+.sp-stills {background:#373737; height:clamp(200px,min(61cqw,53dvh),750px); overflow:auto; overscroll-behavior:contain}
+.sp-stills button, .sp-stills button:is(:hover,[aria-pressed=true]) {display:block; width:100%; height:100%; border:0; padding:0; background:none; cursor:zoom-in}
+.sp-stills img {display:block; width:100%; height:100%; object-fit:contain}
+.sp-stills.is-zoomed button {width:max(1240px,160%); height:auto; cursor:zoom-out}
+.sp-stills.is-zoomed img {height:auto}
+.sp-caption {margin:0; font-size:16px; line-height:1.3; color:#d5d4ce; padding:12px}
+.sp-cad .sp-choose {grid-template-columns:1fr 1fr}
+@container(max-width:515px) {
+  .sp-choose,.sp-cad .sp-choose {grid-template-columns:repeat(2,minmax(0,1fr)); padding:7px; gap:5px}
+  .sp-box button {font-size:16px; min-height:44px}
+  .sp-actions,.sp-speed {gap:6px; padding:0 7px 5px}
+  .sp-drive input {height:40px}
+  .sp-drive .sp-play {min-width:86px}
+  .sp-drive .sp-step {min-width:44px}
+  .sp-box .sp-glass {bottom:5px;left:5px;min-height:44px;font-size:14px;padding:4px}
+  .sp-glass::before {display:none}
+  .sp-tools {bottom:5px; right:5px}
+  .sp-tools button {font-size:22px; min-width:44px}
+  .sp-spec {padding:10px 8px 16px; font-size:15px}
+  .sp-key {left:8px; bottom:7px; max-width:48%; font-size:14px}
+}
+
