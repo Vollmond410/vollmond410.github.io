@@ -2415,7 +2415,8 @@
       if(location.hash===hash) return;
       // One history entry for the whole gallery, including changes of tab.
       try {
-        if(dialog.open) history.replaceState(history.state,'',hash);
+        // При переходе со старой ссылки заменяем её, чтобы закрытие не открыло пример заново.
+        if(dialog.open || location.hash.startsWith('#demo-')) history.replaceState(history.state,'',hash);
         else history.pushState({gallery:true},'',hash);
       } catch {
         // Some offline viewers do not support history updates.
