@@ -127,6 +127,8 @@
 }
 /* В режиме наблюдения остаётся один общий набор кнопок, включая звук. */
 .watching,.watching body {overflow:hidden;overscroll-behavior:none}
+/* Фокус внутри открывающейся панели не должен прокручивать фон за сценой. */
+.watching body {position:fixed;inset:0;overflow:clip}
 .watching :is(.masthead,.blueprint-notice,.sound-remote,.command-key) {visibility:hidden}
 .watching .hero.observing {
   padding:0;min-height:0;height:100vh;height:100dvh;display:block;
