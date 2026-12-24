@@ -540,13 +540,14 @@
     return {model,box,size,centre,reset,rest,update,show,jump:motor.jump,land:motor.land,syncDrives:machine.syncDrives};
   }
 
-  window.mountMech = function(host,id,mediaTail,inspectModel,loadAsset) {
+  window.mountMech = function(host,id,mediaTail,inspectModel,loadAsset,loadingSketch) {
     const T=window.THREE;
     const root=document.createElement('section');root.className='mx03';root.setAttribute('aria-label','Осмотр и ходьба меха');
     root.innerHTML=ui;
     host.replaceChildren(root);
     const find=q=>root.querySelector(q), all=q=>[...root.querySelectorAll(q)];
     const canvas=find('canvas'), progress=find('.mx-load'), poster=find('.mx-poster');
+    progress.prepend(loadingSketch('systems'));
     const followButton=find('.mx-follow'),sprintButton=find('.mx-sprint'),jumpButton=find('.mx-jump');
     let follow=false,sprint=false,jumpFinger=null;
     const abort=new AbortController();
@@ -623,6 +624,7 @@
         if(unitName==='kain'&&!window.VMMechAssets?.kain&&loadAsset)await loadAsset('mech-kain.js');
         if(dead||token!==sequence)return;
         if(!models[unitName]){
+          progress.querySelector('span').textContent='Сборка шасси '+unit.toUpperCase()+'…';
           const machine=await window.VMMechAssets[unitName](T);
           if(dead||token!==sequence){dispose(machine.model);return}
           scene.add(machine.model);
@@ -784,7 +786,7 @@
       world.clip.constant=(unit==='dread'?10.5:5.5)-world.clip.normal.dot(aim);
       scene.fog.near=radius+1;scene.fog.far=radius+126;
       camera.lookAt(aim);
-      renderer.render(scene,camera);
+      window.vmRenderModel(renderer,scene,camera,request,current);
       if(shift||active||forward||strafe)request();
     }
     function measure(){

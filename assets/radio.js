@@ -1,6 +1,6 @@
 // РС-07С работает в своей сцене. Обмен с сайтом ограничен органами управления
 // и снимком показаний. Сообщения из сети или других окон не принимаются.
-window.mountRadio=function mountRadio(host){
+window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,loadingSketch){
   const node=document.createElement('section');
   node.className='vm-spectrum';
   node.setAttribute('aria-label','Радиостанция Волна');
@@ -148,7 +148,11 @@ window.mountRadio=function mountRadio(host){
   };
   function load(){
     clearTimeout(timeout);ready=false;
-    wait.hidden=false;wait.textContent='Подготовка рации…';
+    const meter=document.createElement('progress');
+    meter.className='vm-progress';
+    meter.setAttribute('aria-label','Загрузка рации');
+    wait.hidden=false;
+    wait.replaceChildren(loadingSketch('devices'),'Подготовка рации…',meter);
     iframe.srcdoc=window.vmSpectrPage;
     timeout=setTimeout(fault,22000);
   }

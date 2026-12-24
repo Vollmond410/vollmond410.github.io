@@ -162,7 +162,7 @@
       if(!reduce.matches)person.animate(now*.001);
       sign.visible=near();
       material.opacity=clamp((range+.05-r)/.19,0,1);
-      renderer.render(scene,camera);
+      window.vmRenderModel(renderer,scene,camera,request);
       if(move||pressed.size||(!reduce.matches&&!expanded))request();
     }
     function resize(){

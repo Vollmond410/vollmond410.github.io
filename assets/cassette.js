@@ -22,6 +22,92 @@
     adjust:'assets/audio/cassette/soundset.ogg'
   };
   fx.cassetteEject=fx.cassetteInsert;
+  // Профиль меняет тракт, а не содержимое кассеты. Коэффициенты из s-cassette/html/tone.js.
+  const tones=[
+    ['Металл',1,.62,.55,1.15],
+    ['Феррит',2,1.24,1.1,.94],
+    ['Изношенная лента',3,1.86,2.25,.83,.24],
+    ['Золотая серия',5,.28,.35,1.04],
+    ['Цифровой модуль',7,0,0,0],
+    ['Архивная запись',8,1.48,1.37,.9,.08]
+  ].map(([name,n,hiss,wobble,motor,wear=0])=>({
+    name,hiss,wobble,motor,wear,noiseRate:(.79+n%6*.075)*(wear ? .8 : 1),period:14.7+n*.81
+  }));
+  const toneOptions=tones.map(({name},i)=>`<option value="${i}">${name}</option>`).join('');
+
+  // Разъём на передней панели. Ось Y проходит через центр гнезда.
+  function makeJack(body,parts){
+    const T=window.THREE;
+    const socket=new T.Group(),plug=new T.Group();
+    socket.position.set(-.74,.03,.694);
+    body.add(socket);
+    socket.add(plug);
+    const dark=0x141211,steel=0xc4b49e,gold=0xfbc463,rubber=0x3f3b39;
+    function turned(parent,profile,metal=false){
+      const shape=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),28);
+      const colors=profile.map(([,,color])=>new T.Color(color));
+      const tint=new Float32Array(shape.attributes.position.count*3);
+      for(let i=0;i<tint.length/3;i++)colors[i%colors.length].toArray(tint,i*3);
+      shape.setAttribute('color',new T.BufferAttribute(tint,3));
+      const mesh=new T.Mesh(shape,new T.MeshStandardMaterial({
+        vertexColors:true,metalness:metal ? .44 : .04,roughness:metal ? .36 : .68
+      }));
+      parent.add(mesh);
+      return mesh;
+    }
+    const rim=turned(socket,[
+      [.086,-.005,dark],[.086,.006,rubber],[.077,.009,steel],[.073,.01,dark],
+      [.071,.02,steel],[.066,.023,steel],[.055,.023,0x92745b],[.051,.017,dark],
+      [.041,.017,dark],[.038,.023,gold],[.029,.023,gold],[.027,.017,dark],[.026,.004,0x080705],[0,.004,0x080705]
+    ],true);
+    // Увеличенная область касания остаётся доступной и без штекера.
+    const area=new T.Mesh(new T.BoxGeometry(.204,.17,.242),new T.MeshStandardMaterial({visible:false}));
+    area.material.emissive=rim.material.emissive;
+    area.position.set(0,.078,.018);
+    area.userData.jack=true;
+    socket.add(area);
+    parts.push(area);
+    turned(plug,[
+      [0,-.157,gold],[.019,-.147,gold],[.015,-.139,0x95623c],[.023,-.126,gold],
+      [.023,-.122,gold],[.023,-.121,dark],[.023,-.112,dark],[.023,-.111,gold],
+      [.023,-.08,gold],[.023,-.079,dark],[.023,-.069,dark],[.023,-.068,gold],
+      [.023,.021,gold],[.046,.021,steel],[.05,.024,gold],[.05,.041,gold]
+    ],true);
+    turned(plug,[
+      [.05,.035,dark],[.058,.04,rubber],[.061,.049,rubber],[.061,.059,dark],
+      [.061,.061,0xde6525],[.061,.071,0xf39a47],[.061,.073,dark],[.061,.123,rubber],
+      [.056,.134,rubber],[.047,.139,0x5c554d],[.042,.139,dark],[.037,.135,dark],[0,.135,rubber]
+    ]);
+    const boot=[[.038,.028,rubber],[.047,.096,0x45403a],[.043,.105,dark]];
+    for(let i=0;i<5;i++){
+      const r=.042-.003*i,z=.106+.02*i;
+      boot.push([r,z,rubber],[r,z+.011,0x504843],[r-.006,z+.014,dark],[r-.006,z+.019,dark]);
+    }
+    boot.push([.026,.211,rubber],[.024,.218,rubber],[.012,.219,dark]);
+    const relief=turned(plug,boot);
+    relief.rotation.x=Math.PI/2;
+    relief.position.y=.086;
+    const wire=new T.CatmullRomCurve3([
+      [0,.086,.20],[0,.086,.26],[-.052,.056,.393],[-.175,-.13,.57],
+      [-.32,-.59,.86],[-.43,-1.12,1.49],[-.96,-2.7,3.2],[-2.2,-5.7,6.7]
+    ].map(p=>new T.Vector3(...p)));
+    wire.getPointAt=wire.getPoint;
+    wire.getTangentAt=wire.getTangent;
+    plug.add(new T.Mesh(new T.TubeGeometry(wire,56,.014,9),
+      new T.MeshStandardMaterial({color:0x100e0d,roughness:.5})));
+    let position;
+    return (speaker,dt,animate)=>{
+      const end=Number(speaker);
+      if(position===end)return;
+      position=!animate||position===undefined?end:
+        position+T.MathUtils.clamp(end-position,-dt/.46,dt/.46);
+      const lift=T.MathUtils.smoothstep(position,0,.43);
+      const swing=T.MathUtils.smoothstep(position,.43,1);
+      plug.visible=position<1;
+      plug.position.set(-1.3*swing,.21*lift+.35*swing,4.5*swing);
+      plug.rotation.set(-.52*swing,-.13-.19*swing,0);
+    };
+  }
   const clock=t=>[Math.floor((t||0)/60),Math.floor((t||0)%60)].map(n=>String(n).padStart(2,'0')).join(':');
   function text(tag,cls,value) {
     const el=document.createElement(tag);
@@ -53,7 +139,7 @@
     node.innerHTML=`
       <div class="ct-body">
         <div class="ct-column"><div class="ct-view">
-          <canvas aria-label="Плеер. Нажми на крышку, клавишу или кассету. Потяни за корпус для поворота."></canvas>
+          <canvas aria-label="Плеер. Нажми на крышку, клавишу, штекер или кассету. Потяни за корпус для поворота."></canvas>
           <div class="ct-hint" hidden></div>
           <div class="ct-buffer" role="status" hidden><span></span><progress class="vm-progress" aria-label="Загрузка плеера"></progress></div>
           <button type="button" data-act="center" title="Вернуть исходный ракурс" aria-label="Сбросить вид">↺</button>
@@ -68,6 +154,17 @@
           <div class="ct-guide"><span class="ct-mode" role="status"></span><span class="ct-time"></span></div>
           <div class="ct-playlist" aria-label="Песни на стороне"></div>
           <div class="ct-library" id="ct-library" aria-label="Доступные кассеты" hidden></div>
+          <div class="ct-tones" role="group" aria-label="Сравнить звучание на одной записи">
+            <div class="ct-tones-label">Звучание <span>Сравнить A/B</span></div>
+            ${['A','B'].map((slot,i)=>`<div class="ct-preset">
+              <button type="button" data-slot="${i}">${slot}</button>
+              <select aria-label="Профиль звучания ${slot}" data-tone="${i}">${toneOptions}</select>
+            </div>`).join('')}
+            <button type="button" data-act="jack" class="ct-jack">
+              <span class="ct-socket" aria-hidden="true"><i></i></span>
+              <span></span><small>3,5 мм</small>
+            </button>
+          </div>
           <div class="ct-access"><button type="button" data-act="eject"></button>
             <button type="button" data-act="remove">Извлечь</button>
             <button type="button" data-act="flip">Перевернуть</button>
@@ -126,37 +223,98 @@
             }
         }
 
-        // Two seconds of band-limited noise, motor harmonics and a toothed drive.
-        // All tonal components complete whole periods. Taper only the noise seam.
-        function makeLoops() {
-            const buffers = Array.from({length: 3}, () => context.createBuffer(1, 48000, 24000));
-            const [hiss, motor, gears] = buffers.map(b => b.getChannelData(0));
-            let low = 0, mid = 0;
-            for (let i = 0; i < hiss.length; i++) {
-                const phase = i * 2 * Math.PI / 24000;
-                const noise = Math.random() * 2 - 1;
-                const taper = Math.min(1, i / 36, (hiss.length - i - 1) / 36);
-                low += 0.08 * (noise - low);
-                mid += 0.75 * (noise - mid);
-                hiss[i] = Math.tanh(mid - low) * taper;
-                const rotor = 93 * phase + 0.19 * Math.sin(2.5 * phase);
-                motor[i] = 0.52 * Math.sin(rotor) + 0.23 * Math.sin(rotor * 2) + 0.2 * low * taper;
-                const tooth = Math.pow(0.5 + 0.5 * Math.cos(9 * phase), 14);
-                gears[i] = (0.32 + tooth * 0.5) * hiss[i] + tooth * 0.17 * Math.sin(840 * phase)
-                    + 0.11 * Math.sin(212 * phase + 0.6 * Math.sin(4 * phase));
-            }
-            return buffers;
+
+        // Механика из штатного звука движения кассеты. У каждого фрагмента
+        // своя полоса и скорость. При недоступности записи оставляем только музыку.
+        let preparing=false, route, direct;
+        async function prepareLoops(ctx){
+            if(preparing||!ctx||!/^https?:$/.test(location.protocol) && !fx.cassetteInsert.startsWith('data:audio/'))return;
+            preparing=true;
+            try{
+                const response=await fetch(fx.cassetteInsert,{signal});
+                if(!response.ok||signal.aborted)return;
+                const sound=await ctx.decodeAudioData(await response.arrayBuffer());
+                if(signal.aborted||context!==ctx)return;
+                const channel=sound.getChannelData(0);
+                function excerpt(from,to,type,frequency){
+                    const samples=channel.slice(Math.round(from*sound.sampleRate),Math.round(to*sound.sampleRate));
+                    const fade=Math.round(.012*sound.sampleRate);
+                    let energy=0;
+                    for(let i=0;i<samples.length;i++){
+                        samples[i]*=Math.min(1,i/fade,(samples.length-i-1)/fade);
+                        energy+=samples[i]**2;
+                    }
+                    const buffer=ctx.createBuffer(1,samples.length,sound.sampleRate);
+                    buffer.copyToChannel(samples,0);
+                    const scale=Math.min(500,.32/Math.sqrt(energy/samples.length));
+                    return {buffer,type,frequency,scale};
+                }
+                loops=[excerpt(.01,.34,'highpass',2600),excerpt(.06,.345,'lowpass',480),
+                  excerpt(.02,.46,'bandpass',1180)];
+                if(lastState)sync(lastState);
+            }catch{} // Ошибка фонового эффекта не должна прерывать песню.
         }
 
-        function startVoice(buffer) {
-            const source = context.createBufferSource();
-            const gain = context.createGain();
-            source.buffer = buffer;
-            source.loop = true;
-            gain.gain.value = 0;
-            source.connect(gain).connect(context.destination);
+        function startVoice({buffer,type,frequency,scale}){
+            const source=context.createBufferSource(),gain=context.createGain();
+            const filter=context.createBiquadFilter();
+            filter.type=type;
+            filter.frequency.value=frequency;
+            source.buffer=buffer;
+            source.loop=true;
+            gain.gain.value=0;
+            source.connect(filter).connect(gain).connect(context.destination);
             source.start();
-            return {source, gain, level: 0};
+            return {source,gain,scale,level:0};
+        }
+
+        // Единственный MediaElement на обе ветви. Динамик монофонический,
+        // с ограниченной полосой. Переключение не перемещает головку ленты.
+        function output(state,running){
+            const {audio,tone,speaker}=state;
+            if(route && route.audio!==audio){
+                route.source.disconnect();
+                route.bus.disconnect();
+                route=null;
+            }
+            if(!audio)return;
+            if(!route && audio!==direct && context?.state==='running' &&
+                (/^https?:$/.test(location.protocol) || state.track?.url.startsWith('data:audio/'))){
+                try{
+                    const phones=context.createGain(),mono=context.createGain(),bus=context.createGain();
+                    mono.channelCount=1;
+                    mono.channelCountMode='explicit';
+                    const low=context.createBiquadFilter(),high=context.createBiquadFilter();
+                    low.type='highpass';
+                    low.frequency.value=310;
+                    high.type='lowpass';
+                    high.frequency.value=4800;
+                    phones.gain.value=speaker?0:1;
+                    mono.gain.value=speaker ? .88 : 0;
+                    phones.connect(bus);
+                    mono.connect(low).connect(high).connect(bus);
+                    const source=context.createMediaElementSource(audio);
+                    source.connect(phones);
+                    source.connect(mono);
+                    bus.connect(context.destination);
+                    route={audio,source,phones,mono,bus,speaker,wear:1};
+                }catch{direct=audio;} // Не пытаемся пересоздать недоступный узел каждые 50 мс.
+            }
+            const phase=running&&tone.wear?(audio.currentTime+2.14)%tone.period:1;
+            const wear=phase<.22?1-tone.wear*Math.sin(phase*Math.PI/.22)**2:1;
+            const volume=state.volume*(route?1:wear*(speaker ? .88 : 1));
+            if(Math.abs(audio.volume-volume)>.0001)audio.volume=volume;
+            if(!route)return;
+            const now=context.currentTime;
+            if(speaker!==route.speaker){
+                route.phones.gain.setTargetAtTime(speaker?0:1,now,.012);
+                route.mono.gain.setTargetAtTime(speaker ? .88 : 0,now,.012);
+                route.speaker=speaker;
+            }
+            if(wear!==route.wear){
+                route.bus.gain.setTargetAtTime(wear,now,.008);
+                route.wear=wear;
+            }
         }
 
         function stopVoices() {
@@ -168,13 +326,16 @@
             idle = null;
         }
 
-        function mix(levels, speed) {
+        function mix(levels, speed, tone) {
             if (!context) return;
+            if (!loops) {
+                if(levels.some(level=>level>0))prepareLoops(context);
+                return;
+            }
             const active = levels.some(level => level > 0);
             if (active) {
                 clearTimeout(idle);
                 idle = null;
-                loops ??= makeLoops();
                 voices ??= loops.map(startVoice);
             } else if (voices && !idle) {
                 idle = setTimeout(stopVoices, 140);
@@ -184,8 +345,13 @@
             voices.forEach((v, i) => {
                 if (v.level === levels[i]) return;
                 v.level = levels[i];
-                v.gain.gain.setTargetAtTime(v.level, now, 0.018);
+                v.gain.gain.setTargetAtTime(v.level*v.scale, now, 0.018);
             });
+            if(voices[0].tone!==tone){
+                voices[0].tone=tone;
+                voices[0].source.playbackRate.setTargetAtTime(tone.noiseRate,now,.04);
+                voices[1].source.playbackRate.setTargetAtTime(tone.motor||1,now,.04);
+            }
             const rate = voices[2].source.playbackRate;
             if (speed !== voices[2].speed) {
                 rate.setTargetAtTime(speed, now, speed > 1.8 ? 0.14 : 0.05);
@@ -231,17 +397,19 @@
             const winding = visible && !lid && volume && state.seekUntil > now;
             const gap = gapUntil > now;
             const running = volume && !lid && !winding && playing && !audio?.paused;
-            const depth = strength(options.flutter, 0.35);
+            const {tone}=state;
+            output(state,running);
+            const depth = strength(options.flutter, 0.35)*tone.wobble;
             flutter(running && depth ? audio : null, depth);
             const turns = Math.min(3, Math.abs(handSpeed));
             const rate = manual ? 0.33 + turns * 0.43 : winding ? (state.direction > 0 ? 2.85 : 2.32) : 0.75;
             mix([
-                volume * strength(options.hiss, 0.35) * (gap ? 0.15 : running ? 0.038 : 0),
-                volume * strength(options.motor, 0.35) * (running || gap ? 0.036 : 0),
+                volume * strength(options.hiss, 0.35) * tone.hiss * (gap ? 0.15 : running ? 0.038 : 0),
+                volume * strength(options.motor, 0.35) * (tone.motor && (running || gap) ? 0.036 : 0),
                 volume * strength(options.wind, 0.55) * (manual ? 0.064 + turns * 0.044 : winding ? 0.19 : 0)
-            ], rate);
+            ], rate, tone);
             // No animation loop or idle polling.
-            const next = Math.min(pitch ? now + 50 : Infinity, winding ? state.seekUntil : Infinity,
+            const next = Math.min(pitch || running && tone.wear ? now + 50 : Infinity, winding ? state.seekUntil : Infinity,
                 manual ? handUntil : Infinity, gap ? gapUntil : Infinity);
             if (Number.isFinite(next)) timer = setTimeout(refresh, Math.max(1, Math.ceil(next - now)));
         }
@@ -264,8 +432,16 @@
             handSpeed = handUntil = gapUntil = 0;
             flutter(null, 0);
             stopVoices();
-            context?.close().catch(() => {});
-            context = loops = null;
+            // mediaTail управляет громкостью ещё 620 мс после ухода со страницы.
+            const ctx=context;
+            if(ctx){
+                const close=()=>ctx.close().catch(()=>{});
+                if(route && !route.audio.paused && mediaTail){
+                    const timer=setTimeout(close,850);
+                    route.audio.addEventListener('emptied',()=>{clearTimeout(timer);close();},{once:true});
+                }else close();
+            }
+            context = loops = route = direct = null;
         }
 
         return {unlock, sync, between, hand, reset};
@@ -277,6 +453,12 @@
         tape: null, side: 'A', index: 0, offset: 0, finished: false,
         audio: null, playing: false, loading: false, pauseLocked: false, error: '', seekUntil: 0, direction: 1,
         battery: 100, volume: 0.5, step: 0.05, buttons: {}, sounds: {}, handWinding: false,
+        speaker: pref('speaker')==='true', slot: pref('slot')==='1'?1:0,
+        presets:[0,2].map((fallback,i)=>{
+          const value=Number.parseInt(pref('preset'+i),10);
+          return tones[value]?value:fallback;
+        }),
+        get tone(){return tones[this.presets[this.slot]];},
         get songs() { return this.tape?.sides[this.side] || []; },
         get track() { return this.songs[this.index]; },
         get seconds() { return this.audio?.readyState ? this.audio.currentTime : this.offset; },
@@ -445,6 +627,7 @@
             audio.src = player.track.url;
         }
         if (!player.playing) player.loading = true;
+        atmosphere.sync(player);
         updateBuffer();
         audio.play().catch(failed);
     }
@@ -554,7 +737,11 @@
     function clickDeck(action, browse = false) {
         if (!player.visible || !player.ready || player.motion || player.handWinding) return;
         endSeek();
-        if (action === 'eject') {
+        if(action==='jack'){
+            player.speaker=!player.speaker;
+            pref('speaker',String(player.speaker));
+            effect(fx.adjust);
+        } else if (action === 'eject') {
             door(!player.lid, !player.lid && (browse || !player.tape) ? () => library() : null);
         } else if (action === 'remove' && player.lid && player.tape) {
             clearList();
@@ -635,6 +822,22 @@
       const {tape,lid,motion,playing,loading,finished,side,track,volume,pauseLocked,error}=player;
       updateBuffer();
       const blocked=!player.ready||!!motion||player.handWinding;
+      $('.ct-tones').hidden=!list.hidden;
+      for(const b of node.querySelectorAll('[data-slot]')){
+        const slot=+b.dataset.slot;
+        b.disabled=blocked;
+        b.setAttribute('aria-pressed',String(player.slot===slot));
+        b.setAttribute('aria-label','Звучание '+b.textContent+' · '+tones[player.presets[slot]].name);
+        const select=b.nextElementSibling;
+        select.disabled=blocked;
+        select.value=String(player.presets[slot]);
+      }
+      const jack=btn('jack');
+      jack.disabled=blocked;
+      jack.setAttribute('aria-pressed',String(!player.speaker));
+      jack.title=player.speaker?'Подключить наушники':'Вынуть штекер и включить динамик';
+      jack.setAttribute('aria-label','Наушники 3,5 мм. '+jack.title);
+      jack.children[1].textContent=player.speaker?'Динамик':'Наушники';
       $('.ct-menu output').textContent='Звук '+Math.round(volume*100)+'%';
       const browse=btn('browse');
       browse.textContent=tape?.name||'Выбрать кассету';
@@ -731,12 +934,26 @@
     for(const name of ['pointerup','pointercancel','lostpointercapture'])node.addEventListener(name,endSeek);
     window.addEventListener('blur',endSeek,{signal});
     node.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')atmosphere.unlock()});
+    function compare(slot){
+      player.slot=slot;
+      pref('slot',String(slot));
+      updateDisplay();
+    }
+    node.addEventListener('change',e=>{
+      const select=e.target;
+      if(!select.matches('[data-tone]')||select.disabled)return;
+      const slot=+select.dataset.tone;
+      player.presets[slot]=+select.value;
+      pref('preset'+slot,select.value);
+      compare(slot);
+    });
     node.addEventListener('click',e=>{
       const b=e.target.closest('button');
       if(!b||b.disabled||!player.visible)return;
       if(skipClick===b&&e.detail){skipClick=null;return;}
       if(b.dataset.act==='center'){inspection.reset();deck.center();return;}
       if(!player.ready||player.motion||player.handWinding)return;
+      if(b.dataset.slot!==undefined)return compare(+b.dataset.slot);
       if(b.dataset.tape){
         const tape=catalogue.find(t=>t.id===b.dataset.tape);
         if(tape&&player.lid)insertTape(tape);
@@ -851,7 +1068,7 @@
     const remembered=pref('selected');
     loadTape(catalogue.find(t=>t.id===remembered)||catalogue[0]);
     deck=window.createCassetteView($('canvas'),player,clickDeck,updateDisplay,point,
-      {atmosphere,clock,windSide,remember,seek,effect,paused,signal});
+      {atmosphere,clock,windSide,remember,seek,effect,paused,signal,makeJack});
     inspection=inspectModel(stage,[
       ['Кассета','Открой крышку и вращай бобину. Против часовой стрелки лента идёт вперёд.'],
       ['Клавиши','Треугольник запускает ленту. Оранжевая клавиша переворачивает кассету.']

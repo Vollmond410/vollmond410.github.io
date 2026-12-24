@@ -1810,8 +1810,64 @@
     highlight();
   }
 
+  // Отдельная координата прокрутки сохраняет выбранную вручную границу.
+  function scrollDrawing(hero, grip) {
+    const portfolio=$('#portfolio'), bridge=portfolio.querySelector('.draft-bridge');
+    const rows=[...portfolio.querySelectorAll('.role')];
+    let frame=0, previous=-1, enabled=false;
+    const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+    function render() {
+      frame=0;
+      const active=motionAllowed() && !root.matches('.watching,.blueprint');
+      if(!active) {
+        if(enabled) {
+          hero.classList.remove('travelling');
+          hero.style.removeProperty('--travel');
+          bridge.style.removeProperty('--stroke');
+          for(const row of rows)row.style.removeProperty('--enter');
+          enabled=false;previous=-1;
+        }
+        return;
+      }
+      const rect=hero.getBoundingClientRect(), h=window.innerHeight;
+      const y=-rect.top/Math.max(1,rect.height);
+      const travel=grip.hidden || hero.matches('.dragging,.marked,[data-view],.camera-in') || grip.matches(':focus-visible')
+        ? 0 : smooth((y-.035)/.52);
+      const stroke=smooth((y-.17)/.54);
+      const values=rows.map(row=>smooth((h-row.getBoundingClientRect().top)/Math.min(h*.35,260)));
+      enabled=true;
+      if(previous!==travel) {
+        previous=travel;
+        hero.classList.toggle('travelling',travel>0);
+        if(travel) hero.style.setProperty('--travel',travel.toFixed(4));
+        else hero.style.removeProperty('--travel');
+      }
+      const apply=(el,key,value)=>{
+        const n=value.toFixed(4);
+        if(el.style.getPropertyValue(key)!==n)el.style.setProperty(key,n);
+      };
+      apply(bridge,'--stroke',stroke);
+      rows.forEach((row,i)=>apply(row,'--enter',values[i]));
+    }
+    const update=()=>{frame ||= requestAnimationFrame(render)};
+    window.addEventListener('scroll',update,{passive:true});
+    window.addEventListener('resize',update);
+    reduced.addEventListener('change',update);
+    const watch=new MutationObserver(update);
+    for(const node of [hero,root,grip])
+      watch.observe(node,{attributes:true,attributeFilter:['class','data-view','hidden']});
+    grip.addEventListener('focus',update);
+    grip.addEventListener('blur',update);
+    if(window.ResizeObserver) {
+      const observer=new ResizeObserver(update);
+      for(const node of [hero,portfolio]) observer.observe(node);
+    }
+    render();
+  }
+
   function revealDrawing(markProjects) {
     const hero=$('.hero'), grip=$('.split-grip');
+    scrollDrawing(hero,grip);
     const start=78;
     let value=start, drag=null;
     function set(valueIn, animate=false) {
@@ -2287,6 +2343,75 @@
     return clear;
   }
 
+  // Загрузка файлов и появление модели независимы. Пока нет геометрии,
+  // показываем эскиз. После загрузки рисуем тот же ракурс реальными полигонами.
+  function loadingSketch(group) {
+    const node=make('div','scene-sketch');
+    node.setAttribute('aria-hidden','true');
+    node.innerHTML='<svg viewBox="0 0 300 260" stroke="currentColor" fill="none" stroke-width="1.6"><use/></svg>';
+    node.querySelector('use').setAttribute('href','#draft-'+group);
+    return node;
+  }
+  const builds=new WeakMap();
+  window.vmRenderModel=(renderer,scene,camera,redraw,model=renderer)=>{
+    let entry=builds.get(renderer);
+    if(entry?.done && entry.model===model)return renderer.render(scene,camera);
+    const canvas=renderer.domElement, T=window.THREE;
+    if(!entry || entry.model!==model) {
+      entry?.stop();
+      let timer;
+      const events=new AbortController();
+      const host=canvas.closest('.work-demo') || canvas;
+      function stop() {
+        clearTimeout(timer);
+        events.abort();
+        entry.material?.dispose();
+        entry.material=null;
+        entry.done=true;
+        effects.get(canvas)?.cancel();
+        delete canvas.dataset.build;
+      }
+      function advance() {
+        if(!canvas.isConnected || renderer.getContext().isContextLost())return stop();
+        entry.material.dispose();
+        entry.material=null;
+        entry.phase++;
+        if(entry.phase===1 && motionAllowed()) {
+          entry.material=new T.MeshMatcapMaterial({color:0x9caab2,side:T.DoubleSide});
+          canvas.dataset.build='surface';
+          timer=setTimeout(advance,180);
+        } else {
+          stop();
+          playEffect(canvas,[
+            {filter:'saturate(.25) brightness(.77)'},{filter:'saturate(.85) brightness(1.09)',offset:.65},
+            {filter:'saturate(1) brightness(1)'}
+          ],380);
+        }
+        redraw?.();
+      }
+      entry={model,stop,phase:0,done:false};
+      builds.set(renderer,entry);
+      if(!motionAllowed() || document.hidden || !canvas.isConnected)stop();
+      else {
+        canvas.dataset.build='wire';
+        entry.material=new T.MeshBasicMaterial({wireframe:true,color:0x8db4c5,transparent:true,opacity:.36});
+        timer=setTimeout(advance,190);
+        const skip=()=>{stop();redraw?.()};
+        reduced.addEventListener('change',skip,{signal:events.signal});
+        for(const type of ['pointerdown','keydown','wheel'])
+          host.addEventListener(type,skip,{capture:true,passive:true,signal:events.signal});
+        canvas.addEventListener('webglcontextlost',stop,{signal:events.signal});
+      }
+    }
+    if(!motionAllowed())entry.stop();
+    if(!entry.material)return renderer.render(scene,camera);
+    const saved=scene.overrideMaterial;
+    try {
+      scene.overrideMaterial=entry.material;
+      renderer.render(scene,camera);
+    } finally {scene.overrideMaterial=saved}
+  };
+
   function portfolio() {
     $$('.role').forEach(projectSketches);
     whenNear($('#portfolio .wrap'), 70, ()=>$('#portfolio').classList.add('with-art'));
@@ -2357,6 +2482,7 @@
     register('docs','exhibits.css exhibits.js','mountExhibit');
     register('pda shells','devices.css three.min.js devices.js','mountDevice');
     register('radio','radio.css spectr.js radio.js','mountRadio');
+    register('veles','veles.css veles.js','mountVeles');
     register('mech','mech.css three.min.js dread.js mech.js','mountMech');
     register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js','mountCassette');
     register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js','mountAirfield');
@@ -2463,6 +2589,7 @@
     let cutaway;
     function resetCamera() {
       hero.classList.remove('camera-in');
+      backdrop.style.removeProperty('transform-origin');
       dialog.classList.remove('camera-in');
       cutaway?.remove();
       cutaway=null;
@@ -2546,10 +2673,14 @@
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
-      const model=['cassette','radio','mech','pda','shells','auger','labelroll','pitch','depth'].includes(id);
+      const model=['cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
       const label=make('span','',model?'Загрузка 3D-сцены…':'Загрузка примера…');
       const progress=make('progress','vm-progress');
       progress.setAttribute('aria-label','Загружено ресурсов');
+      if(model) {
+        state.classList.add('scene-loading');
+        state.append(loadingSketch(current.group));
+      }
       state.append(label,progress);
       state.setAttribute('role','status');
       demo.setAttribute('aria-busy','true');
@@ -2563,12 +2694,12 @@
             await load(name);
             if(!active() || !state.contains(progress)) return;
             progress.value=++done;
-            label.textContent=(model?'3D-сцена':'Пример')+' · '+done+' из '+files.length;
+            label.textContent=(model?'Ресурсы 3D-сцены':'Пример')+' · '+done+' из '+files.length;
           }));
         }
         if(!active()) return;
         demo.replaceChildren();
-        cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail,inspectModel,template?load:null);
+        cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail,inspectModel,template?load:null,loadingSketch);
         lastView=demo.getBoundingClientRect();
         if(entering) fly(current);
         // Линия переходит от выбранной вкладки к области примера.
@@ -3180,44 +3311,154 @@
   }
 
   function animatePortrait() {
-    const portrait=$('.portrait');
-    const art=portrait.querySelector('svg');
-    let frame;
-    function center() {
+    const portrait=$('.portrait'), canvas=portrait.querySelector('canvas'), ctx=canvas.getContext('2d');
+    const modes=$('.portrait-modes'), keys=[...modes.children];
+    const image=new Image(), size=canvas.width, glyphs=' .,:;!+ox*%#$@';
+    const base=make('canvas'), ink=base.getContext('2d',{willReadFrequently:true});
+    if(!ctx || !ink) return;
+    base.width=base.height=size;
+
+    // Формируем новый отпечаток только при смене режима. В кадре двигаем готовые строки.
+    function compose(mode) {
+      if(mode==='original') {
+        ink.drawImage(image,0,0,size,size);
+        return;
+      }
+      const cols=mode==='edges'?120:48, rows=mode==='ascii'?30:cols;
+      const w=size/cols, h=size/rows;
+      ink.imageSmoothingQuality='high';
+      ink.drawImage(image,0,0,cols,rows);
+      const data=ink.getImageData(0,0,cols,rows).data;
+      const light=Float32Array.from({length:cols*rows},(_,i)=>
+        (data[i*4]*.21+data[i*4+1]*.72+data[i*4+2]*.07)/255);
+      ink.fillStyle='#141519';
+      ink.fillRect(0,0,size,size);
+      ink.fillStyle='#fff';
+      ink.font='20px Terminus, monospace';
+      for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) {
+        const i=y*cols+x, v=light[i];
+        if(mode==='ascii') {
+          ink.globalAlpha=v*.21;
+          ink.fillRect(x*w,y*h,w,h);
+          ink.globalAlpha=Math.min(1,.25+v*1.7);
+          const glyph=glyphs[Math.round(Math.pow(v,.65)*(glyphs.length-1))];
+          ink.fillText(glyph,x*w,(y+1)*h-2,w);
+          ink.fillText(glyph,x*w+1,(y+1)*h-2,w);
+        } else if(mode==='dots') {
+          ink.beginPath();
+          ink.arc((x+.5)*w,(y+.5)*h,w*.5*Math.sqrt(v),0,2*Math.PI);
+          ink.fill();
+        } else if(x && x+1<cols && y && y+1<rows) {
+          const slope=Math.hypot(light[i+1]-light[i-1],light[i+cols]-light[i-cols]);
+          ink.globalAlpha=Math.min(1,Math.max(0,(slope-.065)*2.8));
+          ink.fillRect(x*w,y*h,w,h);
+        }
+      }
+      ink.globalAlpha=1;
+    }
+
+    let visible=!window.IntersectionObserver, frame, timer, origin=0, last=0, sweep=-Infinity, ripple=-Infinity;
+    const active=()=>visible && !document.hidden && motionAllowed();
+    const wake=()=>{if(!frame) frame=requestAnimationFrame(draw);};
+    function draw(now) {
+      frame=0;
+      if(!active()) return sync();
+      if(now-last<32) return wake();
+      last=now;
+      const t=(now-sweep)/1250, age=(now-ripple)/780;
+      ctx.drawImage(base,0,0);
+      if(t>=1 && age>=1) return;
+      const scan=t*(size+128)-64;
+      for(let y=0;y<size;y+=8) {
+        const d=(y-scan)/60;
+        const pulse=age<1 ? (1-age)*Math.sin((y-origin)/17-age*9)*Math.exp(-Math.abs(y-origin)/110):0;
+        const shift=Math.round(pulse*21+(Math.abs(d)<1?Math.sin(d*5)*(1-Math.abs(d))*25:0));
+        if(shift) ctx.drawImage(base,0,y,size,8,shift,y,size,8);
+      }
+      if(t<1 && portrait.dataset.mode==='ascii') {
+        ctx.font=ink.font;
+        for(let y=Math.floor(scan/16)*16-16;y<=scan+16;y+=16) {
+          ctx.fillStyle='#141519';
+          ctx.fillRect(0,y,size,16);
+          ctx.fillStyle='#fff';
+          for(let x=0;x<size;x+=10) {
+            ctx.globalAlpha=.25+.75*Math.random();
+            ctx.fillText(glyphs[Math.floor(Math.random()*glyphs.length)],x,y+14,10);
+          }
+          ctx.globalAlpha=1;
+        }
+      }
+      wake();
+    }
+    function sync() {
       cancelAnimationFrame(frame);
-      art.style.removeProperty('transform');
+      clearTimeout(timer);
+      frame=0;
+      sweep=ripple=-Infinity;
+      leave();
+      ctx.drawImage(base,0,0);
+      if(!active()) return;
+      if(portrait.dataset.mode==='ascii') {
+        sweep=performance.now();
+        wake();
+        timer=setTimeout(sync,13000);
+      }
+    }
+    function leave() {
       portrait.style.removeProperty('--spot-x');
       portrait.style.removeProperty('--spot-y');
     }
-    portrait.addEventListener('pointermove',e=>{
-      if(!motionAllowed()) return;
-      cancelAnimationFrame(frame);
-      frame=requestAnimationFrame(()=>{
-        const r=portrait.getBoundingClientRect();
-        const x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
-        art.style.transform='translate(-50%,-55%) perspective(410px) rotateY('+x*28+'deg) rotateX('+(-y*25)+'deg) translate('+x*6+'%,'+y*6+'%)';
-        portrait.style.setProperty('--spot-x',(x+.5)*100+'%');
-        portrait.style.setProperty('--spot-y',(y+.5)*100+'%');
-      });
-    });
-    portrait.addEventListener('pointerleave',center);
-    portrait.addEventListener('pointercancel',center);
-    const sweep=make('span','portrait-scan');
-    sweep.setAttribute('aria-hidden','true');
-    portrait.append(sweep);
-    function scan(first) {
-      if (!motionAllowed() || sweep.getAnimations?.().length) return;
-      // В круге помещается 31 строка ASCII. При наведении подсвечиваем их без затемнения.
-      sweep.classList.toggle('develop',first);
-      playEffect(sweep,[
-        {transform:'translateY(0)',opacity:first ? .92 : 0},
-        {opacity:1,offset:.12},
-        {opacity:1,offset:.84},
-        {transform:'translateY(100%)',opacity:0}
-      ],first?970:680,0,'steps(31,end)');
+    function select(key) {
+      const mode=key.dataset.portraitMode;
+      if(mode===portrait.dataset.mode) return;
+      compose(mode);
+      portrait.dataset.mode=mode;
+      for(const button of keys) button.setAttribute('aria-pressed',String(key===button));
+      portrait.setAttribute('aria-label','Портрет Vollmond · '+key.textContent+'. Следующий вид');
+      sync();
     }
-    whenNear(portrait,0,()=>scan(true));
-    portrait.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') scan(false); });
+    whenNear(portrait,200,async()=>{
+      image.src=canvas.dataset.src;
+      try {
+        await Promise.all([image.decode(),document.fonts.ready]);
+        select(keys[0]);
+      } catch {
+        // При отсутствии картинки или запрете чтения canvas остаётся встроенный SVG.
+        return;
+      }
+      portrait.querySelector('svg').setAttribute('hidden','');
+      portrait.disabled=false;
+      canvas.hidden=modes.hidden=false;
+      keys.forEach(key=>key.addEventListener('click',()=>select(key)));
+      portrait.addEventListener('click',()=>{
+        const index=keys.findIndex(key=>key.dataset.portraitMode===portrait.dataset.mode);
+        select(keys[(index+1)%keys.length]);
+      });
+      portrait.addEventListener('pointermove',e=>{
+        if(!active() || e.pointerType==='touch') return;
+        const box=portrait.getBoundingClientRect();
+        origin=(e.clientY-box.top)/box.height*size;
+        portrait.style.setProperty('--spot-x',(e.clientX-box.left)/box.width*100+'%');
+        portrait.style.setProperty('--spot-y',origin/size*100+'%');
+        if(performance.now()-ripple<350) return;
+        ripple=performance.now();
+        wake();
+      });
+      portrait.addEventListener('pointerleave',leave);
+      portrait.addEventListener('pointercancel',leave);
+      if(window.IntersectionObserver) new IntersectionObserver(([entry])=>{
+        visible=entry.isIntersecting;
+        sync();
+      }).observe(portrait);
+      document.addEventListener('visibilitychange',sync);
+      reduced.addEventListener('change',sync);
+      let paused=root.classList.contains('paused');
+      new MutationObserver(()=>{
+        if(paused===root.classList.contains('paused')) return;
+        paused=!paused;
+        sync();
+      }).observe(root,{attributes:true,attributeFilter:['class']});
+    });
   }
 
   // Вращаем отдельно разряды счётчика. Настоящее значение всегда остаётся в тексте.

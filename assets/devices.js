@@ -45,10 +45,11 @@
     pendingFiles.set(id,task);
     return task;
   }
-  async function decode(T,data,screen){
+  async function decode(T,data,screen,onTextures){
     const bytes=Uint8Array.from(atob(data.mesh),c=>c.charCodeAt(0));
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const buffer=new DataView(await new Response(stream).arrayBuffer());
+    onTextures();
     const loader=new T.TextureLoader();
     const images=await Promise.all(data.images.map(s=>loader.loadAsync('data:image/webp;base64,'+s)));
     for(const tex of images){
@@ -220,7 +221,7 @@
     };
   }
 
-  function studio(canvas,panel){
+  function studio(canvas,panel,schedule){
     const T=window.THREE;
     const context=T&&(canvas.getContext('webgl2',{alpha:true,antialias:true})||canvas.getContext('webgl',{alpha:true,antialias:true}));
     if(!T)return null;
@@ -266,8 +267,10 @@
         try{
           const source=await asset(i);
           if(dead||generation!==seq)return false;
-            progress();
-          const item=await decode(T,source,screen);
+          progress('геометрия');
+          const item=await decode(T,source,screen,()=>{
+            if(!dead && generation===seq)progress('текстуры');
+          });
           if(dead||generation!==seq){item.dispose();return false;}
           current=item;
           scene.add(item.body,item.back);
@@ -319,7 +322,8 @@
         }
         camera.updateProjectionMatrix();
         if(changed)screen.needsUpdate=true;
-        renderer.render(scene,camera);
+        if(context)window.vmRenderModel(renderer,scene,camera,schedule,current);
+        else renderer.render(scene,camera);
       },
       dispose(){
         dead=true;generation++;clear();
@@ -412,7 +416,7 @@
     fill(0,0,540,960,gloss);
   }
   const views=new Map();
-  window.mountDevice=(container,id,mediaTail,inspectModel)=>{
+  window.mountDevice=(container,id,mediaTail,inspectModel,loadAsset,loadingSketch)=>{
     const node=document.createElement('div'),shells=id==='shells';
     node.className='vm-device';
     const button=(key,label)=>'<button type="button" data-do="'+key+'">'+label+'</button>';
@@ -502,11 +506,11 @@
       label.textContent='Загрузка '+codes[which]+'…';
       meter.className='vm-progress';
       meter.setAttribute('aria-label','Загрузка модели КПК');
-      status.replaceChildren(label,meter);
+      status.replaceChildren(loadingSketch('devices'),label,meter);
       status.setAttribute('aria-busy','true');
       try{
-        if(await world.select(which,()=>{
-          label.textContent='Сборка '+codes[which]+' · текстуры';
+        if(await world.select(which,stage=>{
+          label.textContent='Сборка '+codes[which]+' · '+stage;
         })){
           status.removeAttribute('aria-busy');
           status.textContent='';
@@ -588,7 +592,7 @@
       else st.pitch=limit(st.pitch+(e.key==='ArrowUp'?10:-10),-65,65);
       update();
     });
-    try{if(window.DecompressionStream)world=studio(canvas,panel);}catch{}
+    try{if(window.DecompressionStream)world=studio(canvas,panel,schedule);}catch{}
     if(world)load();
     else{
       status.textContent='Не удалось запустить 3D. Доступен экран КПК.';

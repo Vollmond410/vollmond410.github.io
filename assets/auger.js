@@ -221,7 +221,7 @@
       tube.position.set(0,shift*Math.cos(group.rotation.x),-shift*Math.sin(group.rotation.x));
       shaft.position.set(0,-tube.position.y,-tube.position.z);
       bearing.position.copy(shaft.position);bearing.position.x=mode===3?-95:0;
-      renderer.render(scene,camera);
+      window.vmRenderModel(renderer,scene,camera,draw);
     }
     function preset(n){
       mode=n;zoom=1;pan=0;
@@ -592,7 +592,7 @@
         group.position.x=line.root.position.x=span/2-spec.length-endMargin;
         group.rotation.x=rollAngle(spec,state);
         line.move(state);
-        renderer.render(scene,camera);
+        window.vmRenderModel(renderer,scene,camera,draw);
       });
     }
     return {paint,dispose(){

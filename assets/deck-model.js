@@ -2505,6 +2505,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         scene.add(tubeLight, dialLight);
 
         for(const light of [keyLight,rim,...scene.children.filter(n=>n.isHemisphereLight)])light.intensity*=Math.PI;
+        let jack;
         function load() {
             loading = true;
             Promise.all([unpackDeck(),lettering]).then(([model])=>{
@@ -2526,6 +2527,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
                 cassette = makeTape(body, model, state);
                 parts.push(glass, cassette.back, cassette.ports, cassette.mechanism.key, cassette.mechanism.bed);
                 meters = makeMeters(body);
+                jack = api.makeJack?.(body, parts);
                 state.ready = true;
                 if (state.visible) show();
                 refresh();
@@ -2591,6 +2593,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             const m = state.motion;
             const t = m ? clamp((now - m.start) / m.ms, 0, 1) : 1;
             const animate = !paused();
+            jack?.(state.speaker, dt, animate);
             let openness = state.lid ? 1 : 0;
             if (m?.kind === 'lid') {
                 if (!animate) openness = state.lid ? smooth(t) : 1 - smooth(t);
@@ -2651,7 +2654,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             lastFrame = now;
             cameraUpdate(now,dt);
             animateDeck(now, dt);
-            if(!disposed) renderer.render(scene, camera);
+            if(!disposed) window.vmRenderModel(renderer,scene,camera);
         }
 
         function pointRay(event) {
@@ -2668,6 +2671,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
                 object.visible && (object.name !== 'changeButton' || cassette.tape.visible));
             if (!hit) return;
             const part = hit.object;
+            if (part.userData.jack) return {part, action:'jack', text:state.speaker ? 'Подключить наушники' : 'Вынуть штекер'};
             const key = keys.get(part);
             if (key) {
                 const blocked = keyBlock(state, key.action);

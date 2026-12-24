@@ -86,7 +86,10 @@ img, canvas { display: block }
   padding:clamp(84px,11.8svh,128px) var(--edge) 0;
 }
 .backdrop, .scene, .mist, #rain, .shade { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-.backdrop { overflow:hidden; z-index:-1; background:#161a1c }
+.backdrop {
+  overflow:hidden; z-index:-1; background:#161a1c;
+  transform-origin:41% 39%; scale:calc(1 + .105 * var(--travel,0));
+}
 .scene,.engraving {object-fit:cover;object-position:64% 41%}
 .scene { transition:filter 1.2s ease }
 .mist {
@@ -96,19 +99,23 @@ img, canvas { display: block }
 .hero[data-weather=fog] .mist {opacity:1}
 .hero[data-weather=storm] .mist {opacity:.14}
 .drawing {
-  position:absolute; inset:0; clip-path:inset(0 0 0 var(--split));
+  --cut:calc(var(--split) * (1 - var(--travel,0)));
+  position:absolute; inset:0; clip-path:inset(0 0 0 var(--cut));
   pointer-events:none; color:var(--accent-light);
   mask-image:linear-gradient(transparent,#0003 clamp(84px,11.8svh,128px),black 26% 76%,transparent 100%);
 }
 .engraving {width:100%;height:100%}
 .drawing::after {
-  position:absolute;inset:0 auto 0 var(--split);content:"";width:12px;
+  position:absolute;inset:0 auto 0 var(--cut);content:"";width:12px;
   background:linear-gradient(currentColor,currentColor) left / 1px 100% no-repeat,
     repeating-linear-gradient(0deg,currentColor 0 1px,transparent 1px 50px) left / 100% 100% no-repeat,
     repeating-linear-gradient(0deg,currentColor 0 1px,transparent 1px 10px) left / 4px 100% no-repeat;
   mask-image:linear-gradient(transparent 8%,black 25% 78%,transparent 93%);
 }
 .hero[data-view] .drawing::after {display:none}
+.hero.travelling .drawing {transition-property:opacity,filter}
+.hero.travelling .drawing::after {transition:none}
+.hero.travelling .split-grip:not(:focus-visible) {opacity:0;pointer-events:none}
 .hero[data-view=photo] .split-grip svg path {d:path("M13 7 8 12l5 5m6-10-5 5 5 5")}
 .hero[data-view=draft] .split-grip svg path {d:path("m7 7 5 5-5 5m6-10 5 5-5 5")}
 .split-grip {
@@ -386,7 +393,32 @@ img, canvas { display: block }
 .portfolio-totals span+span::before {content:""; width:5px;height:5px;background:var(--accent-light)}
 .portfolio, .stats {scroll-margin-top:calc(22px - var(--section))}
 .portfolio {padding-top:var(--section)}
+.portfolio .wrap {position:relative}
+.draft-bridge {
+  position:absolute; pointer-events:none; left:0; right:0; bottom:calc(100% + var(--section) * .17);
+  height:calc(var(--section) + 145px); color:var(--accent-light); opacity:var(--stroke,0);
+  mask-image:linear-gradient(transparent,#0006 56%,black 85%);
+}
+.draft-bridge svg {width:100%;height:100%;overflow:visible}
+.draft-bridge path {vector-effect:non-scaling-stroke}
+.draft-bridge path[pathLength] {stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--stroke,0));opacity:.5}
+.draft-bridge .bridge-dims {opacity:var(--stroke,0)}
+.draft-bridge::before,.draft-bridge::after {
+  position:absolute;content:"";left:.8%;right:.8%;bottom:17.5%;height:4px;
+  transform:scaleX(var(--stroke,0));opacity:.52;
+  background:repeating-linear-gradient(90deg,#c1d9e8 0 1px,transparent 1px 9px);
+}
+.draft-bridge::after {height:10px;background-size:45px 100%;background-image:linear-gradient(90deg,#c1d9e8 1px,transparent 1px)}
+@media(prefers-reduced-motion:no-preference) {
+  .role:not(:focus-within)>:is(.role-cover,.project-list) {
+    opacity:calc(.5 + .5 * var(--enter,1));translate:0 calc((1 - var(--enter,1)) * 24px);
+  }
+  .role:not(:focus-within) .project-list {translate:0 calc((1 - var(--enter,1)) * 42px)}
+}
 .roles {display:grid;gap:clamp(30px,3.8vw,60px)}
+@media(max-width:720px) {
+  .draft-bridge {height:calc(var(--section) + 60px);mask-image:linear-gradient(transparent 27%,black 83%)}
+}
 .role {
   display:grid;grid-template-columns: minmax(0, .94fr) minmax(0, 1fr);
   column-gap:clamp(34px,4.4vw,82px);
@@ -602,27 +634,44 @@ img, canvas { display: block }
   gap:clamp(30px,3.8vw,60px) clamp(36px,5vw,80px);
   align-items:center; overflow-wrap:anywhere;
 }
-.identity {grid-area:who;display:flex;align-items:center;gap:clamp(22px,2.7vw,48px)}
+.identity {
+  grid-area:who;display:grid;grid-template-columns:auto minmax(0,1fr);
+  gap:12px clamp(22px,2.7vw,48px);align-items:end;
+}
 .identity p {color:#bfc2c6;font-size:clamp(16px,1.42vw,22px);line-height:1.2}
 .identity h2 {
   font-size:clamp(46px,5.9vw,95px); letter-spacing:-.02em;
   line-height:.97;margin:10px 0 0 -.03em;
 }
 .portrait {
-  width:clamp(120px,11.2vw,170px); aspect-ratio:1; flex:none;
-  position:relative; border-radius:50%; overflow:hidden; background:#141519;
+  grid-row:1 / 3;align-self:center;width:clamp(140px,14vw,200px); aspect-ratio:1;
+  position:relative; border-radius:50%; overflow:hidden; background:#141519;isolation:isolate;
 }
+.portrait:disabled {cursor:default}
+.portrait canvas {width:100%;height:auto;pointer-events:none}
 .portrait svg {
   width:160%;height:auto;max-width:none;position:absolute;top:50%;left:50%;display:block;
   transform:translate(-50%,-55%); filter:grayscale(1) contrast(1.13) brightness(1.32);
 }
-.portrait::after {content:"";position:absolute;inset:0;background:var(--accent-light);mix-blend-mode:multiply}
-.portrait-scan {
-  position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none;
-  border-top:1px solid var(--accent-light);
-  box-shadow:0 -1px 5px var(--accent-light);
+.portrait:not([data-mode="original"])::after {
+  content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;
+  background:radial-gradient(circle at var(--spot-x,-200%) var(--spot-y,-200%),#fffee9,var(--accent-light) 45%);
 }
-.portrait-scan.develop {background:#141519d9}
+.portrait-modes {display:flex;align-self:start;flex-wrap:wrap;gap:3px}
+.portrait-modes button {
+  padding:0 clamp(6px,.65vw,11px);font-size:clamp(15px,1.15vw,18px);
+  min-height:38px;border-bottom:1px solid #fff3;color:#bfc2c6;
+}
+.portrait-modes button:is(:hover,:focus-visible) {color:var(--accent-light);border-color:currentColor}
+.portrait-modes button[aria-pressed=true] {
+  background:var(--accent-dark);color:var(--accent-light);border-color:currentColor;
+}
+@media(max-width:940px) {
+  .portrait {grid-row:auto}
+  .identity {align-items:center}
+  .portrait-modes {grid-column:1 / -1}
+  .portrait-modes button {flex:1 0 auto;padding-inline:4px;min-height:42px}
+}
 .bio-columns {
   grid-area:copy;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   border-top:1px solid #ffffff2b;padding-top:clamp(32px,3.6vw,56px);
@@ -707,6 +756,33 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 .demo-state button {padding:10px 18px;border:1px solid var(--accent-light);color:var(--accent-light)}
 .demo-state button:hover {color:var(--bg);background:var(--accent-light)}
 .work-demo[aria-busy=true] .demo-state::before {content:"";width:48px;height:2px;background:var(--accent-light)}
+.work-demo[aria-busy=true] .scene-loading::before {display:none}
+.work-demo .scene-loading {
+  background:radial-gradient(ellipse at 50% 40%,#1b2b36,transparent 65%),#0d1013;
+  color:#d5e0e5
+}
+.work-demo .scene-sketch {
+  position:relative;overflow:hidden;pointer-events:none;color:#b5cfdc;
+  width:min(216px,46vw,30vh);aspect-ratio:300/260;margin:auto;
+  background:linear-gradient(90deg,#adcae215 1px,transparent 1px) center / 18px 18px,
+    linear-gradient(#adcae215 1px,transparent 1px) center / 18px 18px;
+}
+.work-demo .scene-sketch svg {display:block;width:100%;height:100%}
+.work-demo :is(.vm-msg,.mx-load,.vr-wait) .scene-sketch {width:min(158px,40vw,23vh);margin-bottom:6px}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.paused) .scene-sketch::after {
+    content:"";position:absolute;inset:0 0 74%;border-bottom:1px solid var(--accent-light);
+    background:linear-gradient(transparent,color-mix(in srgb,var(--accent-light) 19%,transparent));
+    animation:scene-pass 1.65s ease-in-out infinite;
+  }
+  @keyframes scene-pass {
+    0% {transform:translateY(-100%);opacity:0}
+    15%,80% {opacity:1}
+    100% {transform:translateY(300%);opacity:0}
+  }
+  :root:not(.paused) .vr-stage:has(.vr-wait[hidden]) iframe {animation:radio-surface .65s ease-out}
+  @keyframes radio-surface {from {filter:grayscale(1) brightness(.65)} to {filter:none}}
+}
 @media(prefers-reduced-motion:no-preference) {
   .work-demo[aria-busy=true] .demo-state::before {animation:loading-demo .72s ease-in-out infinite alternate}
   @keyframes loading-demo {from{transform:scaleX(.25)}to{transform:scaleX(1)}}
@@ -1019,11 +1095,6 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 }
 .radio-point.clipped+.radio-status {top:calc(29% + 24px);font-size:15px}
 .split-grip {z-index:2}
-.portrait::after {background:radial-gradient(circle at var(--spot-x,-200%) var(--spot-y,-200%),#fffee9, var(--accent-light) 50%)}
-@media(prefers-reduced-motion:no-preference) {
-  :root:not(.paused) .portrait svg {transition:transform .28s ease-out}
-}
-:root.paused .portrait svg {transition:none!important;transform:translate(-50%,-55%)!important}
 
 /* Режим чертежа распространяется и на примеры, цвет указателей берётся из редактора. */
 :root.blueprint {
