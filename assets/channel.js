@@ -12,6 +12,8 @@
   // Время местное. Утром и вечером яркость и цвет меняются постепенно.
   const clock=$('#sun-time'), auto=$('#local-time'), state=$('#sun-state');
   const presets=hero.querySelectorAll('[data-time]'), clockKey='vollmond.lightMinute';
+  const tour=$('#day-tour'), watch=$('#day-clock'), dial=watch.querySelector('span');
+  let cycle=null;
   try {
     const stored=localStorage.getItem(clockKey);
     if(stored!==null && /^\d{1,4}$/.test(stored) && +stored<=1439) {
@@ -35,6 +37,7 @@
       h<18.5?'Вечер':h<19.8?'Закат':'Сумерки';
     const text=hhmm+' · '+phase;
     if(state.value!==text) state.value=text;
+    if(cycle) dial.textContent=hhmm;
     clock.setAttribute('aria-valuetext',text);
     const variables={
       darkness:dark, dawn, sunset,
@@ -47,13 +50,48 @@
       hero.style.setProperty('--'+key,typeof v==='number'?v.toFixed(4):v);
     }
     hero.classList.toggle('after-hours',dark>.6);
+    if(root.classList.contains('paused')) hero.dispatchEvent(new Event('lightchange'));
     for(const button of presets) {
-      const selected=!auto.checked && mins===+button.dataset.time &&
+      const selected=!cycle && !auto.checked && mins===+button.dataset.time &&
         (!button.dataset.sky||button.dataset.sky===hero.dataset.weather);
       button.setAttribute('aria-pressed',String(selected));
     }
   }
+  // Виртуальные часы не перезаписывают сохранённое время. Один оборот — три минуты.
+  function dayCycle(on) {
+    if(on===Boolean(cycle))return;
+    if(on) {
+      cycle={auto:auto.checked,minute:clock.value,elapsed:0,last:null};
+      auto.checked=false;
+      clock.value=330;
+      state.setAttribute('aria-live','off');
+    } else {
+      auto.checked=cycle.auto;
+      clock.value=cycle.minute;
+      cycle=null;
+      dial.textContent='Сутки';
+      state.removeAttribute('aria-live');
+    }
+    const label=on?'Остановить цикл суток':'Сутки за 3 минуты';
+    tour.querySelector('span').textContent=label;
+    watch.title=label;
+    watch.setAttribute('aria-label',label);
+    for(const button of [watch,tour]) button.setAttribute('aria-pressed',String(on));
+    lightNow();
+    if(!on) hero.dispatchEvent(new Event('daycycleend'));
+  }
+  function advanceDay(now) {
+    if(!cycle)return;
+    if(now===null || cycle.last===null) {cycle.last=now;return;}
+    cycle.elapsed=(cycle.elapsed+now-cycle.last)%180000;
+    cycle.last=now;
+    const minute=(330+Math.floor(cycle.elapsed/125))%1440;
+    if(minute===+clock.value)return;
+    clock.value=minute;
+    lightNow();
+  }
   function setLight(mins) {
+    dayCycle(false);
     auto.checked=mins===null;
     if(!auto.checked) clock.value=mins;
     try {
@@ -220,7 +258,7 @@
     surge=setTimeout(()=>hero.classList.remove('voltage-drop'),950);
   }
   window.vmChannel={
-    connect(fn){signal=fn;},
+    connect(fn){signal=fn;}, dayCycle,advanceDay,
     radio,showMessage,blackout,
     hasTape:()=>unlocked
   };

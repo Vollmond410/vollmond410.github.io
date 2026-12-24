@@ -434,7 +434,8 @@ img, canvas { display: block }
 }
 .role-subtitle p {grid-area:1/1}
 .role-cover.show-sketch [data-copy$=Label] {visibility:hidden}
-.sketch-label {color:var(--accent-light)}
+.sketch-label {color:var(--accent-light);overflow-wrap:anywhere}
+.role-cover.show-sketch .role-subtitle {max-width:min(40%,19ch)}
 .sketch {
   position:absolute;inset:0;z-index:1;pointer-events:none;
   color:var(--accent-light);background:
@@ -513,7 +514,7 @@ img, canvas { display: block }
   .role-cover h3 {font-size:clamp(36px,9vw,54px)}
   .role-subtitle {font-size:clamp(16px,4vw,21px);margin-top:9px;max-width:min(48%,18ch)}
   .sketch-nav {margin-top:6px; font-size:15px}
-  .sketch svg {right:7%;width:50%}
+  .sketch svg {right:7%;width:50%;top:3%;height:calc(94% - 34px)}
   .roles {gap:46px}
   .art::before {left:23%}
   .role-hint {font-size:16px}

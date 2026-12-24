@@ -72,6 +72,21 @@
 .time-options button {background:#ffffff0b;padding:0 2px;line-height:1.05}
 .time-options button:is(:hover,[aria-pressed=true]),.observe:hover,.observe[aria-pressed=true] {color:var(--accent-light)}
 .time-options button[aria-pressed=true] {background:var(--accent-dark);box-shadow:inset 0 -2px var(--accent-light)}
+#day-tour,#day-clock {gap:9px;color:#d4dde2;font-size:16px}
+#day-tour {width:100%;margin-top:6px;border:1px solid #d5e0e22e}
+#day-tour svg,#day-clock svg {color:var(--accent-light)}
+#day-tour:is(:hover,[aria-pressed=true]),#day-clock:is(:hover,[aria-pressed=true]) {
+  color:var(--accent-light);background:var(--accent-dark)
+}
+#day-clock {padding:0 6px}
+#day-clock span {min-width:5ch}
+.hero:not(.observing) #day-clock {display:none}
+@media(max-width:389px) {
+  #day-clock {gap:4px;padding:0 3px}
+}
+@media(max-width:345px) {
+  #day-clock svg {display:none}
+}
 .observe[aria-pressed=false] .observe-exit,.observe[aria-pressed=true] svg > :not(.observe-exit) {display:none}
 @media(max-width:520px) {
   #weather-panel {padding:8px 11px 12px;font-size:16px}
@@ -97,6 +112,7 @@
     width:min(716px,100vw - var(--edge)*2);padding:4px 12px 2px;font-size:16px;
   }
   .sun-controls {grid-area:1/2/3/3;border:0;padding:0;margin:0}
+  .sun-controls #day-tour {min-height:36px}
   .volume-row {grid-column:1/-1;grid-template-columns:auto 1fr auto;gap:14px;margin-top:8px;padding:0}
   #ambience-volume {grid-area:1/2;margin:0}
   .time-options button {min-width:0}

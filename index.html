@@ -25,11 +25,11 @@
   <link rel="icon" href="assets/img/v.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/Terminus.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/img/zone.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="assets/style.css?v=17">
+  <link rel="stylesheet" href="assets/style.css?v=18">
   <link rel="stylesheet" href="assets/metrics.css?v=1">
   <link rel="stylesheet" href="assets/mobile.css?v=2">
   <link rel="stylesheet" href="assets/drawing.css?v=1">
-  <link rel="stylesheet" href="assets/channel.css?v=3">
+  <link rel="stylesheet" href="assets/channel.css?v=4">
   <template id="demo-assets">
     <link rel="stylesheet" href="assets/demos.css?v=7">
     <link rel="stylesheet" href="assets/engineering.css?v=7">
@@ -69,8 +69,8 @@
   <script defer src="assets/metrics.js?v=1"></script>
   <script defer src="assets/mobile.js?v=2"></script>
   <script defer src="assets/drawing.js?v=3"></script>
-  <script defer src="assets/channel.js?v=3"></script>
-  <script defer src="assets/app.js?v=23"></script>
+  <script defer src="assets/channel.js?v=4"></script>
+  <script defer src="assets/app.js?v=24"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -175,6 +175,12 @@
                 <button type="button" data-time="1140" data-sky="clear">Закат</button>
                 <button type="button" data-time="1380">Ночь</button>
               </div>
+              <button type="button" id="day-tour" aria-pressed="false">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                  <path d="M2 17h20M6 17a6 6 0 0 1 12 0M12 3v4M3 7l3 3m12 0 3-3M7 21h10"/>
+                </svg>
+                <span>Сутки за 3 минуты</span>
+              </button>
             </div>
             <div class="volume-row">
               <label for="ambience-volume">Громкость</label>
@@ -182,6 +188,12 @@
               <input id="ambience-volume" type="range" min="0" max="100" value="35">
             </div>
           </div>
+          <button type="button" id="day-clock" aria-label="Сутки за 3 минуты" aria-pressed="false" title="Сутки за 3 минуты">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/>
+            </svg>
+            <span>Сутки</span>
+          </button>
           <button class="observe" type="button" aria-label="Режим наблюдения" aria-pressed="false" title="Режим наблюдения · O">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M5 12q7-9 14 0-7 9-14 0Z"/>
@@ -462,29 +474,48 @@
   </dialog>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <symbol id="draft-kontur" viewBox="0 0 300 260">
-    <g opacity=".55"><path stroke-dasharray="14 4 2 4" d="M149 48v198M16 131h268M189 14v151M19 185l120 60m20 0 120-60"/><path d="M29 173v25m240-25v25m-245-4 10-7m230 0 10 7m-130 46h10"/></g>
-    <path fill="#101820" d="m29 131 120-60 120 60v42l-120 60-120-60Z"/>
-    <path fill="#18232b" d="m29 131 120-60 120 60-120 60Z"/>
-    <path d="M149 191v42M29 137l120 60 120-60M29 167l120 60 120-60"/>
-    <path opacity=".5" stroke-dasharray="1 6" d="m34 154 110 56" stroke-width="23" stroke-linecap="butt"/>
-    <g class="draft-code" stroke="none" fill="currentColor" font-size="16">
-      <text x="15" y="22">N10 G17</text><text x="15" y="39">N20 G90</text>
-      <text x="221" y="19">N30 G54</text>
+    <g opacity=".55" stroke-dasharray="14 4 2 4">
+      <path d="M149 6v244M14 134h270M19 185l120 60m20 0 120-60"/>
+      <path d="M29 173v25m240-25v25m-245-4 10-7m230 0 10 7m-130 46h10"/>
     </g>
-    <g transform="matrix(1 .5 -1 .5 149 71)">
-    <rect x="14" y="14" width="92" height="92" rx="14" fill="#101820"/>
-    <path d="M14 47q0-15 15-15h61q16 0 16 15" opacity=".7"/>
-    <g id="draft-holes"><circle cx="11" cy="11" r="4"/><circle cx="109" cy="11" r="4"/></g>
-    <use href="#draft-holes" y="98"/>
-    <path class="draft-cut" d="M88 48v32q0 8-8 8H40q-8 0-8-8V40q0-8 8-8h32q7 0 7 8v32q0 7-7 7H48q-7 0-7-7V48q0-7 7-7h15q7 0 7 7v15q0 7-7 7h-6q-7 0-7-7V50h10v10" stroke="currentColor" stroke-width="2.1"/>
+    <path fill="#101820" d="m29 134 120-60 120 60v39l-120 60-120-60Z"/>
+    <path fill="#18232b" d="m29 134 120-60 120 60-120 60Z"/>
+    <path d="M149 194v39M29 140l120 60 120-60M29 167l120 60 120-60"/>
+    <path opacity=".5" stroke-dasharray="1 6" d="m34 156 110 55" stroke-width="21" stroke-linecap="butt"/>
+    <path opacity=".55" d="M156 206l106-53m-106 72 106-53"/>
+    <g transform="matrix(1 .5 -1 .5 149 74)">
+      <rect x="14" y="14" width="92" height="92" rx="8" fill="#101820"/>
+      <path d="M14 95V43q0-9 9-9h74q9 0 9 9v52" opacity=".55"/>
+      <g id="draft-holes"><circle cx="11" cy="11" r="4"/><circle cx="109" cy="11" r="4"/></g>
+      <use href="#draft-holes" y="98"/>
+      <circle cx="60" cy="60" r="18"/><circle cx="60" cy="60" r="12"/>
+      <path d="M31 60h58M60 31v58" opacity=".75" stroke-dasharray="10 3 2 3"/>
     </g>
-    <g stroke="currentColor"><path d="M57 100V45M29 86l58 29m0-30-58 30M53 51l4-6 4 6m18 35 8-1-3 7m0 16 3 7-8-1"/>
-    <path d="M189 78v61" stroke-dasharray="4 4"/><ellipse cx="189" cy="139" rx="9" ry="5"/></g>
-    <path fill="#101820" d="M172 26a17 8 0 0 1 34 0v34l-8 12v23a9 5 0 0 1-18 0V72l-8-12Z"/>
-    <path opacity=".6" d="M177 35v16m4-15v16m15-16v16m4-17v16M156 201l106-53m-106 72 106-53"/><path d="M172 26a17 8 0 0 0 34 0m-34 25a17 8 0 0 0 34 0m-34 8a17 8 0 0 0 34 0m-26 13a9 5 0 0 0 18 0m-6 5-12 14m18-9-13 17m13-7-6 7"/>
-    <path opacity=".5" stroke-dasharray="2 4" d="M71 63h100m33-37v111m-16-111h24m-26 111h26"/>
-    <path opacity=".75" d="m218 31 8-10m-8 121 8-10M58 107v8m5-5 7 4M121 233v-7m59 7v-7"/>
+    <path class="draft-cut" d="M149 98 221 134 149 170 77 134 149 98" stroke="currentColor" stroke-width="2.6"/>
+    <g class="draft-code" stroke="none" fill="currentColor" font-size="17">
+      <text x="23" y="22">N10 X60</text><text x="23" y="41">N20 Y-60</text>
+      <text x="23" y="60">N30 X0</text><text x="23" y="79">N40 Y0</text>
+      <path class="draft-cursor" d="M9 68v11l8-5.5Z"/>
+    </g>
+    <g transform="translate(244 68)" stroke="currentColor">
+      <path d="M0 0V-38m-4 6 4-6 4 6M0 0l32-16-8-1m8 1-4 7M0 0l32 16-8 1m8-1-4-7"/>
+      <ellipse rx="4" ry="2"/>
+    </g>
+    <g transform="translate(149 98)">
+      <g class="draft-probe">
+        <path stroke="currentColor" opacity=".75" d="M0-26V0" stroke-dasharray="4 4"/>
+        <ellipse rx="8" ry="4" stroke="currentColor" fill="#172029"/>
+        <circle r="2" fill="currentColor" stroke="none"/>
+        <g class="draft-head">
+          <path fill="#101820" d="M-17-79a17 6 0 0 1 34 0v26l-9 10v19a8 4 0 0 1-16 0v-19l-9-10Z"/>
+          <path opacity=".6" d="M-12-71v10m5-9v10m14-10v10m5-11v10"/>
+          <path d="M-17-79a17 6 0 0 0 34 0m-34 20a17 6 0 0 0 34 0m-34 6a17 6 0 0 0 34 0m-25 10a8 4 0 0 0 16 0"/>
+          <path d="M-8-26l12-12M-2-21 8-31M-8-34l4-4" stroke="currentColor"/>
+        </g>
+      </g>
+    </g>
     </symbol>
+    <clipPath id="auger-window"><rect width="552" height="104"/></clipPath>
     <symbol id="draft-cad" viewBox="0 0 300 260">
     <g transform="translate(149 134) rotate(-30)">
       <g class="auger-dim" stroke="currentColor" stroke-width="1.15">
@@ -492,28 +523,52 @@
         <path d="M-143-46l8-2.6v5.2ZM138-46l-8-2.6v5.2Z" fill="currentColor" stroke="none"/>
       </g>
       <path d="M-159 0h318" opacity=".48" stroke-dasharray="14 5 2 5"/>
-      <image class="auger-art" href="assets/img/auger.webp" x="-161" y="-30.33" width="322" height="60.66" />
+      <g class="auger-art">
+        <image class="auger-still" href="assets/img/auger.webp" x="-161" y="-30.33" width="322" height="60.66"/>
+        <g transform="translate(-161 -30.33) scale(.58333333)" clip-path="url(#auger-window)" class="auger-window" opacity="0">
+          <image class="auger-turn" data-src="assets/img/auger-turn.webp" width="552" height="2496"/>
+        </g>
+      </g>
       <path class="auger-dim" d="M63 32v9h75v-9M80 39v4m20-4v4m22-4v4" stroke="currentColor" opacity=".9"/>
     </g>
     </symbol>
     <symbol id="draft-cnc" viewBox="0 0 300 260">
-    <path opacity=".5" stroke-dasharray="14 3 2 3" d="M150 14v232M40 143h220M98 22H64v131m-5-126 10-10m-10 131 10-10M42 86h217M236 78v75m-5-5 10-10m-10-47 10-10"/>
+    <path opacity=".5" stroke-dasharray="14 3 2 3" d="M176 8v235M42 87h217M236 78v75m-5-5 10-10m-10-47 10-10"/>
     <path fill="#101820" d="m22 169 89-39 167 39v38l-87 38-169-39Z"/>
     <path fill="#18232b" d="m22 169 89-39 167 39-87 39Z"/>
     <path d="M191 208v37m-169-69 169 39 87-39M22 199l169 39 87-39"/>
     <path d="m196 225 78-34" stroke-width="16" stroke-linecap="butt" opacity=".45" stroke-dasharray="1 5"/>
     <ellipse cx="70" cy="170" rx="11" ry="5"/><ellipse cx="227" cy="169" rx="11" ry="5"/>
-    <path d="m82 183 49-22q16-7 32-2t6 11l-48 22Z" fill="#101820"/><path d="m99 187 42-19q13-5 28 2" stroke="currentColor"/>
-    <g class="draft-cutter">
-    <path fill="#101820" d="M130 86h40v80q-16 9-40 0Z"/>
-    <path d="M130 97q9 7 28 0m-28 41q4-18 40-28m-40 53q6-19 40-28m-20 36 20-11" opacity=".55"/>
-    <path stroke="currentColor" stroke-width="2.1" d="M130 102c8-6 28-8 40-21m-40 48c6-18 31-15 40-35m-40 60c6-18 31-15 40-35m-35 49c6-10 26-8 35-24"/>
-    <path fill="#18232b" d="M109 19h82v32l-7 8v17l-15 13a20 6 0 0 1-38 0l-15-13V59l-7-8Z"/>
-    <path d="M109 19q39 14 82 0m-82 24q39 14 82 0m-82 8q39 14 82 0m-75 9q34 12 68 0m-68 16q34 12 68 0M120 32v8m9-7v9m42-9v9m9-10v8M126 64v14m14-13v15m20-15v15m14-16v14"/>
-    <path stroke="currentColor" d="m119 145-17-12m15 19-16-3m81-3 15-12m-13 18 23-3"/>
+    <path opacity=".55" d="M54 177l32-14m125 13 32-14M65 161l10 18m147-19 10 18M30 181l152 35m-152-26 152 35"/>
+    <path d="M22 169v-59m98 71V99m-105 19h112m-110 5 10-10m88 10 10-10M100 190l96-42" opacity=".68" stroke-dasharray="10 3 2 3"/>
+    <g transform="translate(120 181) scale(1 .36)" stroke-linecap="round">
+      <path class="draft-slot" stroke-width="43" d="M0 0 56-68"/>
+      <path class="draft-slot" stroke="#080f17" stroke-width="39" d="M0 0 56-68"/>
+      <path class="draft-slot" stroke="#384753" stroke-width="26" d="M0 6 56-62"/>
+      <path class="draft-slot" opacity=".8" stroke="currentColor" stroke-width="3" d="M0 5 56-63"/>
     </g>
-    <path opacity=".55" d="M79 161l-24 13m159-4 23-5M68 161l5 17m151-18 7 17M98 123l21 8m64 0 23-11M30 181l152 35m-152-26 152 35"/>
-    <path d="M21 153h78m-77-7v14m77-14v14m-81-3 8-8m69 8 8-8M114 30v9m72-9v9" stroke-width="1"/>
+    <g transform="translate(176 156.52)">
+      <g class="draft-cutter">
+        <path fill="#101820" d="M-20-85h40v80q-17 10-40 0Z"/>
+        <path fill="#253340" stroke="none" d="M-12-79h9v74h-9Z"/>
+        <svg x="-20" y="-75" width="40" height="70" overflow="hidden">
+          <g class="draft-flutes" stroke="currentColor" stroke-width="2.2">
+            <g id="draft-helix">
+              <path d="M0 24C7 8 33 16 40 0M0 48C7 32 33 40 40 24M0 72C7 56 33 64 40 48"/>
+              <path d="M0 32C7 16 33 24 40 8M0 56C7 40 33 48 40 32M0 80C7 64 33 72 40 56" stroke="#dae4eb" stroke-width="1.3" opacity=".6"/>
+            </g>
+            <use href="#draft-helix" y="72"/><use href="#draft-helix" y="144"/>
+            <use href="#draft-helix" y="216"/><use href="#draft-helix" y="288"/>
+          </g>
+        </svg>
+        <path fill="#18232b" d="M-41-135h82v32l-7 8v17l-15 13a20 6 0 0 1-38 0l-15-13v-17l-7-8Z"/>
+        <path d="M-41-135q39 14 82 0m-82 24q39 14 82 0m-82 8q39 14 82 0m-75 9q34 12 68 0m-68 16q34 12 68 0M-30-122v8m9-7v9m42-9v9m9-10v8M-24-90v14m14-13v15m20-15v15m14-16v14"/>
+        <g opacity="0" class="draft-swarf" stroke="currentColor" stroke-width="2">
+          <path d="M-19-9q-8 2-6-5t4-1M-29-21l-5-4"/><path d="M21-12q5-6 7-2t-4 3M32-21l7-1"/>
+          <path d="M-18-8l-11-3m-6-4q-5 5-7-1"/>
+        </g>
+      </g>
+    </g>
     </symbol>
     <symbol id="draft-docs" viewBox="0 0 300 260">
     <path opacity=".5" stroke-dasharray="14 3 2 3" d="M150 14v232M17 123h266M16 43h268M16 210h268"/>
@@ -533,29 +588,53 @@
     <g transform="matrix(1 -.14 0 1 210 113)">
     <path d="M-44 0H44M-31-32v64m11-64v64m39-34v34M-39-41h73m-65-6v12m61-12v12m-64-3 6-6m55 6 6-6" opacity=".55"/>
     <path d="M-31-32h11v12h40v6h10v28H20v6h-40v12h-11Z"/><path d="M-31-9h61m-61 18h61" stroke="currentColor"/>
+    <path d="M-31-15l11-17m-5 23 5-8m3 8 7-11m2 11 7-11m2 11 7-11m2 11 7-11M-31 26l11-17m-5 23 5-8m3-4 7-11m2 11 7-11m2 11 7-11m2 11 7-11" opacity=".65"/>
     </g>
     </g>
     <path opacity=".65" d="M42 167q51-6 94 17m-94-9q51-6 94 17m-94-9q28-3 60 3m62-20q43-23 94-17m-94 25q43-23 94-17m-94 25q43-23 94-17m-94 25q20-11 49-15"/>
-    <path opacity=".6" d="M144 56v157M156 56v157M191 104l6-9m-4 10 7-10m-3 9 7-10m-3 9 7-10m-3 9 7-10m-3 10 7-11m-3 10 7-10m-3 10 7-11m-3 10 7-11"/>
+    <path opacity=".6" d="M144 56v157M156 56v157"/>
+    <g transform="translate(150 0)">
+      <g class="draft-leaf" opacity="0">
+        <path d="M0 58q48-33 119-22v166q-70-11-119 19Z" fill="#192935"/>
+        <path d="M5 61q45-30 108-21v157q-69-9-108 18Z" opacity=".55"/>
+        <path d="M14 71q44-23 89-17m-89 24q20-11 47-15" stroke="currentColor"/>
+        <g transform="matrix(1 -.14 0 1 60 113)">
+          <path d="M-40-26h80v52h-80Z M-34-18h21v36h-21Zm47 0h21v36H13Z"/>
+          <path d="M-40 0h80M0-34v68M-40-39h80m-80-4v11m80-11v11" opacity=".7"/>
+          <circle r="9" stroke="currentColor"/>
+        </g>
+        <path d="M14 166q43-23 88-17m-88 25q43-23 88-17m-88 25q43-23 88-17m-88 25q20-11 49-15" opacity=".75"/>
+      </g>
+    </g>
     <path d="M112 202v29l10-4 9 10v-30Z" fill="currentColor" stroke="none"/>
     </symbol>
     <symbol id="draft-devices" viewBox="0 0 300 260">
     <path opacity=".45" d="M66 54H37m29 174H37m9-180v186m-5-175 10-10m-10 184 10-10M212 33h49m-39 173h39m-9-180v186m-5-174 10-10m-10 183 10-10"/>
-    <g transform="matrix(1 -.25 0 1 98 62)">
-    <path fill="#18232b" d="M0 176l-17-13V4l8-10h112l18 11-2 154Z"/>
-    <path d="M-17 4 0 16M-9-6 7 6m-24 110 18 13m-18 20 18 13M21-6v-8h14v8m5 0v-8h14v8"/>
-    <path fill="#101820" d="M2-6v-12h4v-24h6v24h4v12ZM0 10 8 2h105l8 8v158l-8 8H8l-8-8Zm-16 46-5-4v34l5 4Z"/>
-    <path d="M3-18h12M3-13h12M-12 20l5 4m-5 3 5 4m-5 3 5 4M-12 127l5 4m-5 3 5 4m-5 3 5 4M37 9h43M8 11h2m101 0h2M8 167h2m101 0h2M16 14h89v122H16Z"/>
-    <rect class="draft-backlight" x="21" y="19" width="79" height="112" fill="currentColor" stroke="none" opacity=".14"/>
-    <path opacity=".55" d="M21 19h79v112H21Zm1 32 22 17-11 20 28 24-9 19m32 0-23-21 25-35-16-18 5-24m24 48-38 30m-38-3 10-20-10-10M21 33h79M24 24h15M24 28h23"/>
-    <g stroke="currentColor">
-    <path class="draft-power" d="M79 28v-2m4 2v-4m4 4v-6m4 6v-7M33 114l2-15 10 11-8-1Zm40-65 7-7 7 7-7 7Z"/>
-    <path class="draft-route" stroke-dasharray="4 4" d="M42 101 61 85 51 71 75 54"/>
-    <circle cx="60" cy="155" r="13"/>
+    <g class="draft-handset" style="transform-origin:145px 134px">
+      <g transform="matrix(1 -.22 0 1 98 62)">
+        <path fill="#18232b" d="M0 176l-17-13V4l8-10h112l18 11-2 154Z"/>
+        <path d="M-17 4 0 16M-9-6 7 6m-24 110 18 13m-18 20 18 13M21-6v-8h14v8m5 0v-8h14v8"/>
+        <path fill="#101820" d="M2-6v-12h4v-24h6v24h4v12ZM-16 46l-5-4v34l5 4Z"/>
+        <path d="M3-18h12M3-13h12M-12 20l5 4m-5 3 5 4m-5 3 5 4M-12 127l5 4m-5 3 5 4m-5 3 5 4"/>
+        <g class="draft-faceplate">
+          <path fill="#101820" d="M0 10 8 2h105l8 8v158l-8 8H8l-8-8Z"/>
+          <path d="M36 9h43M8 11h2m101 0h2M8 167h2m101 0h2M16 14h89v122H16Z"/>
+          <rect class="draft-backlight" x="21" y="19" width="79" height="112" fill="currentColor" stroke="none" opacity=".14"/>
+          <g class="draft-raster">
+            <path opacity=".7" d="M21 19h79v112H21Zm1 32 22 17-11 20 28 24-9 19m32 0-23-21 25-35-16-18 5-24m24 48-38 30m-38-3 10-20-10-10M21 33h79M24 24h15M24 28h23"/>
+            <g stroke="currentColor">
+              <path d="M79 28v-2m4 2v-4m4 4v-6m4 6v-7M33 114l2-15 10 11-8-1Zm40-65 7-7 7 7-7 7Z"/>
+              <path class="draft-route" stroke-dasharray="4 4" stroke-width="2.4" d="M42 101 61 85 51 71 75 54"/>
+              <circle class="draft-ping" cx="80" cy="49" r="13" opacity="0" style="transform-origin:80px 49px"/>
+            </g>
+          </g>
+          <path class="draft-scan" d="M22 22H99" stroke="currentColor" stroke-width="3" opacity="0"/>
+          <circle cx="60" cy="155" r="13" stroke="currentColor"/>
+          <path d="M16 150h23v10H16Zm65 0h23v10H81Zm-28 5h14m-7-7v14"/>
+        </g>
+      </g>
     </g>
-    <path d="M16 150h23v10H16Zm65 0h23v10H81Zm-28 5h14m-7-7v14"/>
-    </g>
-    <path stroke="currentColor" d="M106 20 79 33H26m153 58 47-27h49m-117 138 37 26h43"/>
+    <path class="draft-leaders" stroke="currentColor" d="M106 20 79 33H26m153 58 47-27h49m-117 138 37 26h43"/>
     <g transform="translate(145 158) rotate(5)">
       <g class="draft-tape" stroke-width="2">
         <rect width="126" height="78" rx="6" fill="#141e26"/>
@@ -569,75 +648,131 @@
     </g>
     </symbol>
     <symbol id="draft-systems" viewBox="0 0 300 260">
-    <path opacity=".45" d="M17 189h265M25 42v113M32 79h-8v110M16 79h206M73 174v51m149-51v51M66 216h164m-162 5 10-10m139 10 10-10M24 147v24m253-65v105m-6-4 12-12M23 201h262m-266 6 11-11"/>
-    <g id="draft-tire" transform="translate(73 163)">
-    <circle r="25" fill="#101820"/><circle r="21" stroke-dasharray="2 4" stroke-width="4" opacity=".55"/>
-    <circle r="15"/><circle r="5"/>
-    <path d="M0-15v10M14-5 5-2m4 14L3 4m-12 8 6-8m-11-9 9 3" stroke-width="3"/>
-    <path stroke="currentColor" d="M-32 0h15m34 0h16M0 19v13M0-19v-14"/>
+    <g opacity=".55">
+      <path d="M9 160 147 91l146 73-138 69Zm-98-49 139-69m-89 95 137-70M55 137l146 73m-98-97 145 73" stroke-dasharray="6 6"/>
+      <path d="M122 95V16l164 82v78m-151-76V36l138 69v63M122 19l11-6 164 82v76l-11 5m0-78 11-3M134 42l139 69M174 50v-7m34 25v-8m33 25v-8"/>
+      <path stroke="currentColor" stroke-width="3" d="M141 35l22 11m19 10 22 11m20 10 22 11m12 6 13 6"/>
+      <g transform="matrix(1 .5 0 1 136 44)">
+        <g class="draft-shutter" style="transform-origin:0 0">
+          <path fill="#192939" d="M0 0h136v7H0Z" vector-effect="non-scaling-stroke"/>
+          <path opacity="0" class="draft-slats" d="M0 1h136M0 2h136M0 3h136M0 4h136M0 5h136M0 6h136" stroke-width=".15"/>
+        </g>
+      </g>
     </g>
-    <use href="#draft-tire" x="149"/>
-    <path class="draft-lamps" d="M29 125 2 118v23l28-9m239-5 25-6v19l-26-5" fill="currentColor" stroke="none" opacity="0"/>
-    <path fill="#18232b" d="m27 122 10-7 58-7 43-27q18-4 53 0l44 23 32 5 6 11-4 21 9 3v12l-26 5a30 30 0 0 0-60 2h-89a30 30 0 0 0-60-2l-21-6v-10l7-1Z"/>
-    <path d="M109 108h50V86h-18Zm57-22v22h53l-33-22ZM109 108l-4 8 5 39h55l5-15-4-32m-16 12h10M36 115h210l26 7M98 140h99M29 145h20m203 0h17M25 150h16m218 0h18m-166 0h55m14 0h13M119 108l-6-7h14l2 7"/>
-    <path opacity=".55" d="M133 103l12-12m-5 12 12-12m22 13 12-12m-3 12 9-9M111 126h48m-46 5h24m64-6h40M63 122h27M174 116l5 23M114 147h20"/>
-    <path stroke="currentColor" d="M30 114l53-5m-38 0v-8h8v9m8-1V94l9-4 4 3v15M29 125l15-1-3 8H29m242-4h-13v8h12M95 108l-40-63-8-7 34 57m-3-13-19 30M181 81l25-29h63m-95 110-12 27h-43M45 37H20"/>
-    <path d="M25 41v38m-5-33 10-10m-9 48 10-10" opacity=".55"/>
-    <path d="M90 118v5m4-5v5m4-5v5m107-26h-22M50 95h9m11 1h12m119 25h34m16-4h5"/>
+    <path d="M12 181l133 67 126-63M48 174l-32 16m138 46-17 16m123-75 21 12" opacity=".65"/>
+    <g class="draft-walker">
+      <g transform="translate(116 112)">
+        <g class="draft-tripod-a">
+          <g id="draft-strut">
+            <path fill="#101820" d="m-13-3 10-6 18 2 4 7L6 5H-8l-5-3Zm5-9 5-18 17-2 3 6-7 19-9 4-9-3Z"/>
+            <path fill="#233341" d="M-5-35v-10l10-7 12 4 7 11-5 12-15 1Z"/>
+            <path d="m-4-44 13 4 7-6M9-40l2 15m-9 4-4 12m6-10L1-8M-9-2 2 1l14-4"/>
+            <circle cx="16" cy="-36" r="5"/>
+            <path d="M-2-36l8 3m10-3h.1M-7 1l6 2" stroke="currentColor" stroke-width="3"/>
+          </g>
+        </g>
+      </g>
+      <g transform="translate(67 137)"><g class="draft-tripod-b"><use href="#draft-strut"/></g></g>
+      <g transform="translate(23 162)"><g class="draft-tripod-a"><use href="#draft-strut"/></g></g>
+      <g>
+        <path stroke-width="11" stroke="#1b2b36" d="M36 124l28 6M82 100l30 8m20-34 23 5M138 169l-18-22m79-12-19-11m60-13-24-9"/>
+        <path d="M36 119l28 6m-28 4 28 6M82 95l30 8m-30 2 30 8M134 172l-18-22m26 16-18-22m73-5-19-11m23 3-19-11m56-5-24-9m28 1-24-9"/>
+      </g>
+      <g class="draft-carriage">
+        <path fill="#101820" d="m45 131 15-24 96-45 66 30 6 25-92 51-29 1-59-25Z"/>
+        <path fill="#243441" d="m45 131 3-10 103-55 22 2 51 26 4 12-97 51-23 2Z"/>
+        <path d="M46 124l63 28 21-1 94-50m-111 58v10m19-12v10m-75-45 39-21 60 29-34 17-16-2Zm15-3 33 16m17-1-26-12m9-14-6 4m13-1-7 4m13 0-7 4m14 0-6 3m12 1-5 3" opacity=".8"/>
+        <path fill="#15222b" d="m85 93 9-22 46-22 24 1 41 21 8 25-47 25-22-1Z"/>
+        <path fill="#243441" d="m94 71 50-24 23 2 38 20-46 25h-17Z"/>
+        <ellipse cx="149" cy="68" rx="20" ry="9"/>
+        <ellipse cx="149" cy="67" rx="15" ry="6"/>
+        <path d="m103 70 17-8m-12 11 15-7m47 12 17-8m-12 1-11 5m-51-10V41m67 20V31m-21 63 7 27m-22-1-2-26m28 0 30-16 4 11-30 15Z"/>
+        <path fill="#080f15" d="m82 83 7-7 50 24 1 12-58-27Z"/>
+        <path stroke="currentColor" d="m90 84 14 7m5 2 3 2m4 1 4 2m4 2 10 5m46-74v12m-67 3v7m-45 78 21 10m88-43 18-10" stroke-width="2.6"/>
+        <g stroke="currentColor" stroke-width="4">
+          <path d="m53 141 6 3m37 16 6 3M189 76l4-2m-87-1 5 2"/>
+          <path class="draft-lamps" d="m69 149 14 6"/>
+        </g>
+      </g>
+      <g transform="translate(252 153) scale(-1 1)"><g class="draft-tripod-b"><use href="#draft-strut"/></g></g>
+      <g transform="translate(210 181) scale(-1.07 1.07)"><g class="draft-tripod-a"><use href="#draft-strut"/></g></g>
+      <g transform="translate(156 215) scale(-1.15 1.15)"><g class="draft-tripod-b"><use href="#draft-strut"/></g></g>
+    </g>
+    <g class="draft-leaders" stroke="currentColor">
+      <path d="M96 80 61 46H14M213 180l26 26h44"/><circle cx="98" cy="82" r="3"/>
+    </g>
     </symbol>
     <symbol id="draft-world" viewBox="0 0 300 260">
-    <path opacity=".45" d="m18 176 129-64 132 66-129 65Zm35 17 130-65m-83 89 128-64m-31 67L66 154m177 42L111 132M18 127l216-108M18 138 245 25M105 75v153m97-177v171" stroke-dasharray="6 5"/>
-    <g class="draft-cliff">
-    <path fill="#101820" d="m153 55 65-32 58 29v103l-42 21-15-6-12-34-39-19-15-37Z"/>
-    <path d="m153 55 11 19 24-1 35 17 12 23 41-21M169 76l5 31 30 16 17 28 8 20m12-54 35-17m-36 37 36-19m-109-61 47-23 45 21m-67-2 23-11 20 9" opacity=".65"/>
+    <g class="draft-plot">
+      <path d="m9 165 136-68 146 73-135 68Zm0 0v7l147 73 135-68v-7m-135 68v7" fill="#121e27"/>
+      <path d="m32 155 145 72M61 139l144 74M89 125l144 73M119 110l144 73m-98-76L30 175m164-53L59 190m165-53L88 205m165-53-135 68" opacity=".38"/>
+      <path d="M37 178 148 122l89 45-108 55" stroke="currentColor" stroke-dasharray="6 6"/>
     </g>
-    <g class="draft-bank">
-    <path fill="#18232b" d="m23 145 48-24 34 15 18 27-9 28-45 21-46-22Z"/>
-    <path opacity=".65" d="m23 145 47 23 43-21m-90 6 46 23 50-24m-50 24v36m10-30 29-15-6 15-24 12M23 171l39 20m-39-11 26 12"/>
-    <path id="draft-pine" d="M37 134v-12m-9 4 5-10h-3l5-9h-3l5-13 6 13h-3l5 9h-3l5 10Z" fill="#101820"/>
-    <use href="#draft-pine" transform="translate(34 28)scale(.72)"/>
-    <use href="#draft-pine" transform="translate(233 -12)scale(.89)"/>
-    <path opacity=".6" d="m122 208 11 5 41-21 10 5 18-9m-64 33 12 6 39-20m32-85 10 11 6-14m5 38 29-15"/>
+    <g class="draft-depot">
+      <path fill="#101820" d="M92 124V80l66-33 41 1 43 41v43l-66 33Z"/>
+      <path fill="#243441" d="M92 80l66-33 41 1-66 33Zm41 1 66-33 43 41-66 33Z"/>
+      <path d="m92 80 41 1 43 41v43m-84-85 84 42m-76-46 40 1 43 41m-68-49 40 1 43 41m-69-49 40 1 43 41m-68-49 40 1 43 41m-66 11-27-13-14-14m62 44 54-27m-54 39 54-27m-54 36 54-27" opacity=".65"/>
+      <path fill="#1d303e" d="M104 130V96l47 23v34m-47-51 47 23m-47-16 47 23m-47-16 47 23m-47-16 47 23"/>
+      <path d="m118 99 24 12m-19-20 18 9m47 23 14-7m4-2 14-7m4-2 11-5" stroke="currentColor" stroke-width="2.7"/>
     </g>
-    <g class="draft-piers">
-    <g id="draft-pier">
-    <path fill="#101820" d="m95 184 9-5v-49l23 3v62l-10 5-22-11Z"/>
-    <path d="m95 184 22 10 10-5m-10 5v6m-13-21 13 6v-47m0 47 6-4v-44"/>
+    <g class="draft-watch">
+      <path fill="#101820" d="M43 149V83l27 10v66h-5V97l-17-7v56Zm27 10 22-11V83l-5 4v58l-17 9Z"/>
+      <path d="m45 94 22 53m-21-9 22-35m2 47 19-56m-1 48-18-36M60 88v-37M70 89V21" opacity=".9"/>
+      <path fill="#233341" d="M33 78V49l29-14 40 18v30L71 98Z"/>
+      <path d="M33 49 71 68l31-15M71 68v30M33 74l38 19 31-15M33 64l38 19 31-15M42 54v14m19-5v14m19-13v15m12-21v14"/>
+      <path d="M38 60 65 73M77 72l19-9M70 21v8" stroke="currentColor" stroke-width="2.5"/>
+      <circle cx="70" cy="21" r="3" fill="currentColor" stroke="none"/>
     </g>
-    <use href="#draft-pier" x="59" y="-30"/>
+    <g class="draft-crates">
+      <path fill="#18232b" d="M45 171v-24l31-15 58 29v24l-31 16Z"/>
+      <path d="m45 147 58 29 31-15m-31 15v25m-52-48v17m7-13v17m7-14v17m7-13v17m7-14v17m7-13v17m7-14v17m15-13 22-11v16l-22 11Zm11-5v16" opacity=".8"/>
+      <path stroke="currentColor" stroke-width="3" d="m52 141 56 28m-48-31 55 27m-46-30 54 27"/>
     </g>
-    <g class="draft-road">
-    <path fill="#18232b" d="m36 147 183-92 40 20v9L76 176l-40-20Zm0 0 40 20 183-92M76 167v9m15-57 40 20m22-51 40 20"/>
-    <g stroke="currentColor">
-    <path d="M37 145v-8l182-92v9m-143 112v-10l183-92v10M105 142v10m29-25v10m31-26v10m29-25v10m32-26v10M78 116v9m57-37v9m56-37v9"/>
-    <path stroke-dasharray="10 5" d="M56 157 239 65"/>
-    <path d="M106 100 74 68H26m161 93 23 38h53"/>
-    <circle cx="106" cy="104" r="4"/><circle cx="185" cy="157" r="4"/>
+    <g class="draft-fence">
+      <path fill="#101820" d="m154 223 97-49v-24l-97 49Z"/>
+      <path d="m154 220 97-66m0 7-92 59m6-4 86-47m-98 31 98-50m-99 48v28m21-39v28m20-38v28m20-38v28m20-38v28m20-38v28"/>
+      <path d="M149 220v-28l-19-10v9l19 9m0 4-18-9" stroke="currentColor"/>
     </g>
+    <g class="draft-leaders" stroke="currentColor">
+      <path d="M155 67 114 28H93m149 113 31-32V76M61 81l-45 21v35"/><circle cx="155" cy="67" r="3"/>
     </g>
     </symbol>
     <symbol id="draft-depth" viewBox="0 0 300 260">
-    <path opacity=".45" d="m18 165 127 64 135-68M20 80l134-67M92 75l123-61M265 67l12-6M156 120v118m112-81v34M30 183l119 59M95 218l-9 9m-48-34 9-9"/>
-    <path fill="#101820" d="m28 162V83l112-56 64 16 64 48v79l-112 56Z"/>
-    <path fill="#18232b" d="m28 83 64 16 112-56-64-16ZM156 147l112-56v79l-112 56Z"/>
-    <path d="M92 99l64 48v79m-99-45v-74l70 35v70M28 83l128 64m-98-29 69 35m-69-30 69 35m-69-30 69 35m-69-30 69 35m-69-30 69 35m-69-30 69 35" opacity=".65"/>
-    <path fill="#101820" d="M54 175v-64l76 38v64l-7-3v-56l-62-31v56ZM28 81v7l128 64 112-56v-7l-112 56Z"/>
-    <g opacity=".8">
-    <path id="draft-frame" d="M55 68l65 16 64 48v79m-65-127v15l17-2m-17 2-17-19"/>
-    <use href="#draft-frame" x="28" y="-14"/>
-    <use href="#draft-frame" x="56" y="-28"/>
-    <path d="m49 86 110-55M72 91l108-53M110 109l110-55m-85 72 109-55M156 174l112-56m-112 66 112-56m-112 90 112-56m-109-3 21 41m-21 7 21-62m63-31 22 42m-21 8 21-70" opacity=".65"/>
+    <g opacity=".55">
+      <path d="m12 197 133 50 141-58M22 182V76l123-53 121 39v126M22 75l123-12 121 39M145 23v44M22 150l123-34 121 44m-117-73 91 28m-12-47v119M38 79v64M66 74v44m39-46v35M41 89l83-14M36 115l90-17"/>
+      <path d="M136 22 17 74m189 105-65-20-119 29m257-9-132 48-126-36m16-4 22 15m74 40 15-15M177 85l64 20" stroke-dasharray="7 5"/>
+    </g>
+    <ellipse cx="92" cy="204" rx="57" ry="15" stroke="currentColor" stroke-dasharray="28 6 4 6"/>
+    <ellipse cx="92" cy="204" rx="43" ry="10" opacity=".7"/>
+    <g fill="#15232e">
+      <path d="M73 135h39l3 22 4 43-12 1-10-33-6-11-3 15-5 31-13 1 1-41Zm-3 66 13-1 7 6-4 4H68Zm37-2 11-2 10 5-2 4h-18Z"/>
+      <path d="m75 157 12 4m14-4 11-3m-41 19 14 2m20-6 10-1m-45 26h13m24-1 10-1M78 142v11m32-11v6"/>
+      <path d="M79 89l5-12h14l4 9 13 5 1 28-5 6 1 14-41 3 2-23-8-10 2-17Z"/>
+      <path d="M78 71q-1-16 14-17 14 0 13 16v7l-6 7-10-1-6-6-4-1Z"/>
+      <path fill="#243441" d="M77 66q1-17 16-17 11 0 14 11l9 4-14 4-25 1Z"/>
+      <path d="M88 60l16-1M93 71h10l-2 4m-1 4h-4M83 90l11 6 5-7m-19-1-5 25m27-24 4 19m-33 18 39 2m-30 1v10m21-10v10"/>
+      <path d="m76 91-8 1-7 12-1 16 19 14 12-3-7-10-10-8 3-10m34-12 7 4 8 21-4 10-15 8-7-8 12-12-4-11"/>
+      <path d="m83 123 26-11 13 12-26 13Z" stroke="currentColor"/>
+      <path d="m88 123 20-8m-14 12 13-5m-8 10 13-5"/>
     </g>
     <g stroke="currentColor">
-    <g class="draft-projector">
-    <path fill="#18232b" d="m22 107 67 18v35l-67-18Z"/>
-    <path d="m31 118 18 5m5 1 27 8m-50-6 44 12m-44-5 28 8m5 1 8 2m4 10 20 24h7"/>
-    </g>
-    <ellipse cx="113" cy="210" rx="21" ry="9" stroke-dasharray="14 5"/>
-    </g>
-    <g fill="#18232b">
-    <circle cx="113" cy="159" r="6"/>
-    <path d="M103 187v-16l6-5h8l6 5v16h-4v24h-5l-1-19-2 17h-5v-22Zm3 0v-12m13 12v-12m-13 9h13"/>
+      <path class="draft-trace" d="m110 77 17-11 18 6" stroke-dasharray="45"/>
+      <circle cx="110" cy="77" r="2" fill="currentColor"/>
+      <g transform="matrix(1 .25 0 1 143 54)">
+        <g class="draft-projector">
+          <path fill="#121f2b" d="M0 0h130l9 9v75H0Z"/>
+          <path fill="#213140" d="M0 84l-5 5h139l5-5M0 84l-5 5V5l5-5"/>
+          <path d="M7 17V7h10m104 70h10V67M9 34h119" opacity=".8"/>
+          <g class="draft-plate">
+            <text x="12" y="26" fill="currentColor" stroke="none" font-size="21">АНГАР 03</text>
+            <path d="M13 44h70m6 0h11m-87 7h94" opacity=".7"/>
+            <rect x="13" y="60" width="17" height="16" fill="currentColor"/>
+            <path d="M25 63h-7v10h7m-7-5h6" stroke="#101820" stroke-width="2"/>
+            <text x="39" y="74" stroke="none" fill="#dae4eb" font-size="16">Механик</text>
+            <path d="m112 22-6 6-3-3 7-7a8 8 0 0 1 9-9l-5 5 5 4 5-5a8 8 0 0 1-10 9Z"/>
+          </g>
+        </g>
+      </g>
     </g>
     </symbol>
   </svg>
