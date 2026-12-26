@@ -129,6 +129,7 @@ window.createCncStage=(T,host)=>{
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
     renderer.render(scene,camera);
+    return camera;
   }
   function dispose(){
     const geo=new Set(geometries.values()),mats=new Set(materials.values()),textures=new Set();

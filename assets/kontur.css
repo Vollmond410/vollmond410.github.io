@@ -105,7 +105,7 @@
 .kt-bar:first-child output,.kt-bar:first-child b{color:#c3d8e6}
 .kt-total{border-top:1px solid var(--kl);font-size:clamp(15px,2.8cqw,19px);padding:10px 3.5%;text-align:center}
 .kt-total,.kt-source{text-wrap:balance}
-.kt-art,.kt-guide svg,.kt-edm svg{
+.kt-art,.kt-edm svg{
   background-image:radial-gradient(#39393c .8px,transparent 1px);
   background-size:16px 16px;
   background-position:center;
@@ -116,11 +116,6 @@
 .kt-edm svg{max-width:208px;margin:auto}
 .kt-edm strong{font-size:clamp(22px,4.2cqw,32px);display:block;margin-top:5px}
 .kt-edm p:last-child{font-size:14px}
-.kt-guide .kt-guide{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--kl)}
-.kt-guide section{padding:14px}
-.kt-guide section+section{border-left:1px solid var(--kl)}
-.kt-guide svg{max-width:225px;margin:12px auto}
-.kt-guide b{font-size:clamp(16px,3cqw,20px)}
 @container (max-width:530px){
   .kt-editor{grid-template-columns:1fr}
   .kt-lines{max-height:256px}
@@ -133,11 +128,6 @@
   .kt-sliders output{font-size:14px}
   .kt-sliders>div>label{align-items:center;gap:4px}
   .kt-edm{grid-template-columns:34% 1fr}
-  .kt-panel .kt-guide{grid-template-columns:1fr}
-  .kt-guide section{display:grid;grid-template-columns:minmax(0,33%) 1fr;gap:8px;padding:12px}
-  .kt-guide section+section{border-left:0;border-top:1px solid var(--kl)}
-  .kt-guide section small{grid-column:1/-1}
-  .kt-guide svg{margin:auto}
 }
 @container(max-width:495px){
   .kt-sliders{grid-template-columns:1fr;gap:10px}

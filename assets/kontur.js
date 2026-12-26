@@ -298,49 +298,7 @@
     update();
   }
 
-  function icon(type){
-    const stock=line('M38 31H167V79H38Z','#92939a',1,'#37353a')+
-      line('M10 55H201','#aaa4aa',1,'none','8 3 1 3')+
-      rect(22,19,19,72,'#55525a',edge)+rect(38,23,20,12,'#85858a',edge)+rect(38,75,20,12,'#85858a',edge);
-    const clock=circle(51,55,33,white,'#1b1b20')+seq(12,i=>{
-      const a=i*Math.PI/6;
-      return line(`M${51+25*Math.cos(a)} ${55+25*Math.sin(a)}l${5*Math.cos(a)} ${5*Math.sin(a)}`,edge,1.5);
-    })+line('M51 33V55L66 59',accent,3)+circle(51,55,3,accent,accent);
-    const advance=line('M104 55H191L183 50M191 55L183 60',accent,2)+seq(5,i=>line(`M${106+i*20} 69v8`));
-    const drill=rect(39,73,125,18,'#45434a',edge)+rect(87,73,17,18,'#101016')+
-      line('M86 10H105V48L95 55L86 48Z',white,1,'#4e4e53')+line('M86 20L105 13M86 33L105 26M86 46L105 39')+
-      line('M26 13H178 M26 63H178',edge,1,'none','6 4');
-    const views={
-      origin:line('M32 13V84H185 M27 21L32 13L37 21 M177 79L185 84L177 89')+
-        line('M32 84L148 25',accent,2)+line('M148 84V25H32',edge,1,'none','5 3')+circle(148,25,5,white,accent)+circle(32,84,3,white),
-      turning:stock+line('M182 11V26H69L78 21M69 26L78 31',accent,2),
-      facing:stock+line('M192 17H173V53L168 45M173 53L178 45',accent,2),
-      minute:clock+advance,
-      revolution:circle(51,55,33,edge,'#35353a')+circle(51,55,18,edge,'#101012')+
-        line('M89 54A38 38 0 1 1 68 21L58 21M68 21L64 11',accent,2)+advance,
-      initial:drill+line('M134 83V13L128 21M134 13L140 21',accent,2),
-      plane:drill+line('M134 83V63L128 71M134 63L140 71',accent,2)
-    };
-    return views[type];
-  }
-  function guide(root){
-    const records=[
-      ['G90',['origin','Абсолютные координаты','Координата точки отсчитывается от нуля рабочей системы.'],['turning','Продольное точение','Простой токарный цикл с продольным проходом.']],
-      ['G94',['minute','Подача в минуту','В метрическом режиме F выражает путь за минуту.'],['facing','Торцевое точение','Простой цикл с поперечным проходом по торцу.']],
-      ['G98',['initial','Возврат к исходному уровню','В сверлильном цикле инструмент возвращается на исходную высоту.'],['minute','Подача в минуту','При G21 значение F задано в мм/мин.']],
-      ['G99',['plane','Возврат к уровню R','В сверлильном цикле инструмент возвращается на уровень R.'],['revolution','Подача на оборот','При G21 значение F задано в мм/об.']]
-    ];
-    root.innerHTML=header('Справочник','FANUC / GSK')+
-      '<div class="kt-choices"></div><div class="kt-guide" aria-live="polite"></div>'+
-      hint('Фрезерный FANUC B-64694RU-2/01, раздел 2. Токарный GSK980TDi, РЭ, раздел 3.1. Значение зависит от типа системы ЧПУ.');
-    choices(root,'Код команды',records.map(x=>x[0]),idx=>{
-      root.querySelector('.kt-guide').innerHTML=records[idx].slice(1).map(([type,title,desc],i)=>
-        `<section><small>${i?'GSK980TDi · токарный':'FANUC · фрезерный'}</small>
-        ${svg(title,210,105,icon(type))}<div><b>${title}</b><p>${desc}</p></div></section>`).join('');
-    });
-  }
-
-  const panels={analysis,compare,milling,edm,guide};
+  const panels={analysis,compare,milling,edm};
   window.mountKontur=(container,id,state={})=>{
     if(!Object.hasOwn(panels,id))return;
     const root=document.createElement('div');

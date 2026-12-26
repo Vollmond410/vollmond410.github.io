@@ -2474,7 +2474,7 @@
       const files=assets.split(' ');
       for(const id of ids.split(' ')) modules.set(id,{files,mount});
     }
-    register('analysis milling edm guide','kt-workspace.css kontur.css kontur.js','mountKontur');
+    register('analysis milling edm','kt-workspace.css kontur.css kontur.js','mountKontur');
     register('compare','kt-workspace.css kontur.css rpm.css rpm.js kontur.js','mountKontur');
     register('kontur products defects production','kt-workspace.css kt-workspace.js','mountKtWorkspace');
     register('diagnostics','kt-workspace.css kt-check.css kt-check.js','mountKtCheck');
@@ -2484,7 +2484,7 @@
     register('world ui','demos.css demos.js','mountWorkDemo');
     register('auger labelroll pitch','auger.css rpm.css rpm.js three.min.js auger.js','mountAuger');
     register('rollcad','auger.css auger.js','mountAuger');
-    register('docs','exhibits.css exhibits.js','mountExhibit');
+    register('docs guide','kt-workspace.css exhibits.css exhibits.js rpm.css rpm.js three.min.js cnc-stage.js command-book.js command-path.js command-tools.js command-view.js command-lab.css command-lab.js','mountCommandLab');
     register('pda shells','devices.css three.min.js devices.js','mountDevice');
     register('radio','radio.css spectr.js radio.js','mountRadio');
     register('veles','veles.css veles.js','mountVeles');
@@ -2739,7 +2739,7 @@
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
-      const model=['cnc','cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
+      const model=['cnc','docs','guide','cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
       const label=make('span','',model?'Загрузка 3D-сцены…':'Загрузка примера…');
       const progress=make('progress','vm-progress');
       progress.setAttribute('aria-label','Загружено ресурсов');
@@ -3224,7 +3224,7 @@
       target.append(row);
       return {fill,label,count};
     });
-    const units=$$('[data-unit]');
+    const units=$$('#languages [data-unit]');
     function update(button,animate) {
       const share=button.dataset.unit==='share';
       choose(units,button);

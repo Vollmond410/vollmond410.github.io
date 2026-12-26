@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="assets/cnc.css?v=1">
     <link rel="stylesheet" href="assets/restoration.css?v=7">
     <link rel="stylesheet" href="assets/exhibits.css?v=15">
+    <link rel="stylesheet" href="assets/command-lab.css?v=1">
     <link rel="stylesheet" href="assets/auger.css?v=2">
     <link rel="stylesheet" href="assets/airfield.css?v=4">
     <link rel="stylesheet" href="assets/cassette.css?v=17">
@@ -45,14 +46,19 @@
     <link rel="stylesheet" href="assets/radio.css?v=1">
     <link rel="stylesheet" href="assets/mech.css?v=1">
     <link rel="stylesheet" href="assets/ash.css?v=7">
-    <link rel="stylesheet" href="assets/kontur.css?v=8">
+    <link rel="stylesheet" href="assets/kontur.css?v=9">
     <link rel="stylesheet" href="assets/kt-workspace.css?v=1">
     <link rel="stylesheet" href="assets/kt-check.css?v=1">
     <link rel="stylesheet" href="assets/kt-sim.css?v=1">
     <script defer src="assets/demos.js?v=7"></script>
     <script defer src="assets/rpm.js?v=1"></script>
     <script defer src="assets/engineering.js?v=9"></script>
-    <script defer src="assets/cnc-stage.js?v=1"></script>
+    <script defer src="assets/cnc-stage.js?v=2"></script>
+    <script defer src="assets/command-book.js?v=1"></script>
+    <script defer src="assets/command-path.js?v=1"></script>
+    <script defer src="assets/command-tools.js?v=1"></script>
+    <script defer src="assets/command-view.js?v=1"></script>
+    <script defer src="assets/command-lab.js?v=1"></script>
     <script defer src="assets/cnc-lathe.js?v=1"></script>
     <script defer src="assets/cnc-mill.js?v=1"></script>
     <script defer src="assets/cnc-wire.js?v=1"></script>
@@ -66,7 +72,7 @@
     <script defer src="assets/radio.js?v=2"></script>
     <script defer src="assets/veles.js?v=1"></script>
     <script defer src="assets/ash.js?v=7"></script>
-    <script defer src="assets/kontur.js?v=9"></script>
+    <script defer src="assets/kontur.js?v=10"></script>
     <script defer src="assets/kt-workspace.js?v=1"></script>
     <script defer src="assets/kt-check.js?v=1"></script>
     <script defer src="assets/kt-sim.js?v=1"></script>
@@ -86,7 +92,7 @@
   <script defer src="assets/mobile.js?v=2"></script>
   <script defer src="assets/drawing.js?v=3"></script>
   <script defer src="assets/channel.js?v=4"></script>
-  <script defer src="assets/app.js?v=27"></script>
+  <script defer src="assets/app.js?v=28"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -448,7 +454,7 @@
       ["edm", "DK7755", "Проволочная резка", "В КОНТУРЕ можно подобрать карту обработки по материалу и толщине заготовки, а затем проверить её источник.", "Поменяй толщину и проход. Сравни точное совпадение с ближайшими строками.", "Учебные карты. Параметры генератора и рабочие настройки станка исключены."],
       ["feed", "Подача", "Минутная подача", "За оборот фреза проходит расстояние, равное подаче на зуб, умноженной на число зубьев. Умножь его на обороты шпинделя в минуту и получишь минутную подачу.", "Поменяй обороты, число зубьев или подачу на зуб. Дуга показывает подачу за оборот, вращение замедлено в 300 раз.", "Учебные данные. Для настройки станка не предназначены."],
       ["production", "Производство", "Выпуск партии", "Я разделил учёт операций и выпуск готовых изделий. В приложении есть технологические карты, статистика по станкам, календарь и комплект документов для передачи смены.", "Проведи одну партию через две операции и сравни счётчики.", "Количество и время заданы для примера. Прогноз по остаткам требует нормы для каждой операции."],
-      ["guide", "Документация", "Один код, разные задачи", "В настольном КОНТУРЕ есть справочник команд и руководство с помощью по F1. Здесь можно сравнить, как меняется смысл команды на разных стойках.", "Выбери код и сравни обе карточки. Обрати внимание на тип станка.", "Примеры для фрезерного FANUC и токарного GSK980TDi."]
+      ["guide", "Документация", "Справочник команд", "Найди команду по коду или назначению. Переключи стойку, чтобы сравнить примеры для фрезерного и токарного станков.", "Попробуй G90, G94, G98 или G99. На этих стойках они выполняют разные задачи.", "Учебная выборка КОНТУРа. Примеры не предназначены для запуска на станке."]
     ],
     "cad": [
       ["auger", "Мойка ампул", "Шнек мойки ампул", "На основном участке шнека шаг канавки составляет 16 мм. Ближе к выходу он постепенно увеличивается до 46 мм, и ампулы расходятся.", "Выбери «Канавка» и включи вращение. Оранжевым отмечена одна из ампул. Отключи «Ампулы», чтобы рассмотреть профиль шнека.", "Реконструкция по модели КОМПАС-3D версии 2.1 и программе O0970."],
@@ -460,7 +466,7 @@
       ["cnc", "ЧПУ", "Обработка металла", "Готовлю токарные программы для GSK и фрезерные для SINO V-10B с FANUC. Для проволочной резки на DK7755 работаю с AutoCut.", "Выбери этап или перемещай ползунок, чтобы увидеть, как меняется деталь. В 3D потяни за модель для поворота или включи слежение за зоной резания.", "Три учебных 3D-сценария. Время условное. Рабочие программы и настройки станков не используются."]
     ],
     "docs": [
-      ["docs", "Панели", "Справочник станков", "В КОНТУРЕ я собрал техническую документацию станков. Для быстрого поиска у каждой клавиши есть короткое пояснение. Здесь показан фрагмент справочника для SINO V-10B со стойкой FANUC 0i-MF Plus.", "Выбери клавиатуру стойки или пульт станка. Нажми на клавишу, чтобы узнать её назначение.", "Упрощённая схема. Полные инструкции по работе со станком смотри в документации производителя."]
+      ["docs", "Команды", "Справочник в КОНТУРЕ", "Найди команду по коду или назначению и посмотри, как она работает на выбранной стойке.", "Сравни G90 на двух стойках или пройди цикл G83 по шагам.", "Учебная выборка. Перемещения и время условны. Примеры не предназначены для запуска на станке."]
     ],
     "devices": [
       ["pda", "3D-КПК", "Полевой КПК", "В Ashes World игрок держит КПК в руках. Для базового S-01 я подготовил семь тем интерфейса. Здесь можно изучить корпус, открыть карту и заглянуть в полевой журнал.", "Нажимай на экран и кнопки под ним. Потяни за корпус для поворота. Выключи и включи КПК, чтобы услышать звуки запуска.", "Модель и звуки из s_pda. На экране показан демонстрационный маршрут."],
