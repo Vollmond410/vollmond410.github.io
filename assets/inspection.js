@@ -238,8 +238,8 @@
     bar.innerHTML='<label class="vi-mode"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10M7 5l9 5v10"/></svg>'+
       '<span>Осмотр</span><select aria-label="Технический осмотр">'+
       Object.entries(titles).map(([v,s])=>'<option value="'+v+'">'+s+'</option>').join('')+'</select></label>'+
-      '<div class="vi-adjust" hidden><button type="button" aria-label="Сменить ось сечения">X</button>'+
-      '<input type="range" min="0" max="100" step="1"><output></output></div>';
+      '<div class="vi-adjust" hidden><button type="button"></button>'+
+      '<input type="range" min="0" max="100" step="1"><output aria-hidden="true"></output></div>';
     const get=s=>bar.querySelector(s),field=get('select'),text=get('span'),slider=get('input'),axis=get('button');
     const adjust=get('.vi-adjust'),value=get('output');
     for(const ev of ['pointerdown','pointermove','pointerup','click','keydown','wheel'])
@@ -285,10 +285,18 @@
       else state.separation=slider.valueAsNumber/100;
       paint();
     };
+    const nextAxis={x:'y',y:'z',z:'x'};
+    function showAxis(){
+      const current=state.axis.toUpperCase(),next=nextAxis[state.axis].toUpperCase();
+      axis.textContent=current;
+      axis.title='Сечение по оси '+current+'. Переключить на '+next;
+      axis.setAttribute('aria-label',axis.title);
+    }
     axis.onclick=()=>{
-      state.axis={x:'y',y:'z',z:'x'}[state.axis];
-      axis.textContent=state.axis.toUpperCase();paint();
+      state.axis=nextAxis[state.axis];
+      showAxis();paint();
     };
+    showAxis();
     host.append(bar);
     return ()=>{
       dead=true;cancelAnimationFrame(raf);bar.remove();
@@ -297,4 +305,3 @@
     };
   };
 })();
-
