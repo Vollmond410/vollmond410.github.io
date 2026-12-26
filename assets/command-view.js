@@ -98,8 +98,9 @@ window.createCommandView=(host,redraw)=>{
         c.fillStyle='#cedbe5';c.beginPath();c.moveTo(tip,0);c.lineTo(tip+9,-5);c.lineTo(tip+9,5);c.fill();
       }
       for(let j=0;j<3;j++){
-        const a=frame.angle+tau*j/3;
-        if(Math.sin(a)>0)metal(-47,-22*Math.cos(a)-3,15,6);
+        // Вид сверху на ту же тройку кулачков, что в command-tools.js.
+        const a=frame.angle+tau*j/3+.26;
+        if(Math.cos(a)>0)metal(-47,-22*Math.sin(a)-3,15,6);
       }
       metal(x+3,-y-40,11,36);
       c.fillStyle='#d7993d';c.beginPath();c.moveTo(x,-y);c.lineTo(x+2,-y-10);c.lineTo(x+12,-y-12);c.lineTo(x+9,-y-2);c.fill();
@@ -146,13 +147,14 @@ window.createCommandView=(host,redraw)=>{
       };
     }
     track(t,frame);
-    if(path.spindle||path.motion==='dwell'){
+    const showSpin=path.spindle||(lathe&&frame.speed>0);
+    if(showSpin||path.motion==='dwell'){
       const x=w-43,y=h-46,r=23;
       dot([x,y],r+6,'#0e131be6');
-      const fraction=path.spindle?-frame.angle/tau:t;
+      const fraction=showSpin?-frame.angle/tau:t;
       const at=a=>[x+r*Math.cos(tau*a),y+r*Math.sin(tau*a)];
       for(let i=0;i<12;i++)dot(at(i/12),1.4,'#9babb4');
-      const sign=path.motion==='spindleCCW'?-1:1;
+      const sign=showSpin?-path.spinSign:1;
       const arc=Array.from({length:28},(_,i)=>at(fraction-sign*(27-i)/48-.25));
       stroke(arc,marker,2.2);arrow(arc.at(-3),arc.at(-1));
       stroke([[x,y],arc.at(-1)],'#f5f8fa',1.7);

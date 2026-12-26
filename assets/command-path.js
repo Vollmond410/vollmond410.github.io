@@ -8,6 +8,10 @@ window.createCommandPath=(lathe,motion,rpm=900,params={})=>{
   const clamp=x=>Math.max(0,Math.min(x,1));
   const drill=['initial','plane','drill','peck','chipBreak','drillDwell'].includes(motion);
   const spindle=['spindleCW','spindleCCW','stop'].includes(motion);
+  // Как в «ЧПУ → Точение», смотрим на патрон со стороны задней бабки.
+  // Для обработки с передним резцом и торможения GSK берём положительный
+  // угол вокруг X модели. В примерах M03 и M04 направление задаёт сам код.
+  const spinSign=motion==='spindleCCW'||(lathe&&motion!=='spindleCW')?1:-1;
   const flow=['coolantOn','coolantOff'].includes(motion);
   const variable=motion==='css'||motion==='limitRpm';
   const tail=motion==='tailIn'||motion==='tailOut';
@@ -230,7 +234,7 @@ window.createCommandPath=(lathe,motion,rpm=900,params={})=>{
       const variableTime=a.seconds*(17-r)/9;
       turns=k*(Math.min(time,a.time)/17+a.seconds/9*Math.log(17/r))+speed*Math.max(0,time-a.time-variableTime);
     }
-    const angle=(motion==='spindleCCW'?1:-1)*turns*tau/1200;
+    const angle=spinSign*turns*tau/1200;
     let readout=plane+' · мм';
     if(motion==='dwell')readout=(index===0?delay:index===1?delay*(1-u):0).toFixed(1)+' с';
     if(spindle||variable||motion==='rpm')readout=Math.round(speed)+' об/мин';
@@ -246,5 +250,5 @@ window.createCommandPath=(lathe,motion,rpm=900,params={})=>{
     if(program)readout=hold?block+' · пауза':block;
     return {point:pos,angle,coolant,drill,cut,index,u,step,readout,time,speed,tailstock,block,hold};
   }
-  return {motion,steps,route,guides,duration,sample,usesRpm,spindle,flow,drill,plane,program,pauseAt};
+  return {motion,steps,route,guides,duration,sample,usesRpm,spindle,spinSign,flow,drill,plane,program,pauseAt};
 };
