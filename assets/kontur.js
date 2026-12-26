@@ -132,32 +132,46 @@
     return ()=>{ draft=area.value; editing=!label.hidden; };
   }
 
-  function compare(root){
+  function compare(root,state){
+    const settings=state.compare??=[{rpm:3000,fz:3},{rpm:3000,fz:4}];
     root.innerHTML=header('Расчёт A / B','Прямой проход')+
-      `<div class="kt-fixed">3 000 об/мин · 4 зуба · сечение 2 × 2 мм · путь 100 мм</div>
-      <div class="kt-sliders">${['A','B'].map((letter,i)=>`<label>${letter} · fz <output></output>
-        <input aria-label="Подача на зуб, вариант ${letter}" type="range" min="1" max="10" value="${i?4:3}"></label>`).join('')}</div>
+      `<div class="kt-fixed">4 зуба · сечение 2 × 2 мм · путь 100 мм</div>
+      <div class="kt-sliders">${['A','B'].map((letter,i)=>`<div class="kt-mode">
+        <div class="kt-rpm"></div>
+        <label>${letter} · fz <output></output>
+        <input aria-label="Подача на зуб, вариант ${letter}" type="range" min="1" max="10" value="${settings[i].fz}"></label>
+      </div>`).join('')}</div>
       <div class="kt-bars"></div><div class="kt-total" aria-live="polite"></div>`+
       hint('Vf = fz × z × n. Время t = 60 × L / Vf, с. Съём Q = ap × ae × Vf / 1000, см³/мин. Без учёта разгона и пауз.');
-    const sliders=[...root.querySelectorAll('input')];
+    const sliders=[...root.querySelectorAll('.kt-mode>label input')];
     const bars=root.querySelector('.kt-bars');
+    root.querySelectorAll('.kt-rpm').forEach((el,i)=>{
+      const variant=i?'B':'A';
+      window.mountRpm(el,{label:variant+' · Обороты',name:'Обороты шпинделя, вариант '+variant,value:settings[i].rpm},value=>{
+        settings[i].rpm=value;
+        update();
+      });
+      sliders[i].oninput=update;
+    });
     function update(){
-      const numbers=sliders.map(slider=>{
+      const numbers=sliders.map((slider,i)=>{
+        settings[i].fz=slider.valueAsNumber;
         const fz=slider.valueAsNumber/100;
-        const feed=fz*4*3000;
+        const feed=settings[i].fz*4*settings[i].rpm/100;
         const label=num(fz,2)+' мм/зуб';
         slider.previousElementSibling.value=label;
         slider.setAttribute('aria-valuetext',label);
         return [feed,60*100/feed,feed*2*2/1000];
       });
       const [a,b]=numbers;
-      bars.innerHTML=[['Подача','мм/мин',0],['Время','с',1],['Съём','см³/мин',2]].map(([metric,unit,digits],i)=>
+      const feedDigits=numbers.some(values=>!Number.isInteger(values[0]))?2:0;
+      bars.innerHTML=[['Подача','мм/мин',feedDigits],['Время','с',2],['Съём','см³/мин',3]].map(([metric,unit,digits],i)=>
         `<div class="kt-metric"><span>${metric}<small>${unit}</small></span><div>${numbers.map((arr,index)=>
           `<div class="kt-bar"><b>${index?'B':'A'}</b><div><i style="width:${100*arr[i]/Math.max(a[i],b[i])}%"></i></div><output>${num(arr[i],digits)}</output></div>`).join('')}</div></div>`).join('');
       const delta=(i)=>`${b[i]>a[i]?'+':''}${num((b[i]/a[i]-1)*100,1)}%`;
       root.querySelector('.kt-total').textContent=a[0]===b[0]?'Показатели совпадают':`B к A · съём ${delta(2)} · время ${delta(1)}`;
     }
-    root.addEventListener('input',update);update();
+    update();
   }
 
   // Условное изометрическое изображение зоны фрезерования, без расчёта траектории.
@@ -327,11 +341,11 @@
   }
 
   const panels={analysis,compare,milling,edm,guide};
-  window.mountKontur=(container,id)=>{
+  window.mountKontur=(container,id,state={})=>{
     if(!Object.hasOwn(panels,id))return;
     const root=document.createElement('div');
     root.className='kt-panel kt-'+id;
-    const cleanup=panels[id](root);
+    const cleanup=panels[id](root,state);
     container.replaceChildren(root);
     return cleanup;
   };

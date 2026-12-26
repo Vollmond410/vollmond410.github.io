@@ -308,10 +308,10 @@
       '<button class="sp-play" type="button"></button>'+
       '<button type="button" class="sp-step" aria-label="Повернуть на четверть оборота">+90°</button>'+
       '<input class="sp-angle" type="range" min="0" max="360" step="1" value="0" aria-label="Угол поворота в градусах"><output>0°</output></div>'+
-      '<label class="sp-speed"><span>Скорость</span><input type="range" min="1" max="90" value="'+rpm+'" aria-label="Скорость вращения в оборотах в минуту"><output></output></label>';
-    const get=s=>host.querySelector(s), angle=get('.sp-angle'), speed=get('.sp-speed input');
+      '<div class="sp-speed"></div>';
+    const get=s=>host.querySelector(s), angle=get('.sp-angle');
     const spin=get('.sp-play'), step=get('.sp-step');
-    const angleOut=get('.sp-actions output'), speedOut=get('.sp-speed output');
+    const angleOut=get('.sp-actions output');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let playing=autoplay&&!reduced.matches,visible=true,last=null,frame=0;
     const state={phase:0, marked:3};
@@ -341,11 +341,7 @@
     spin.onclick=()=>{playing=!playing;sync();};
     step.onclick=()=>{pause();advance(.25);paint();};
     angle.oninput=()=>{pause();state.phase=Number(angle.value)/360;paint();};
-    speed.oninput=()=>{
-      rpm=Number(speed.value);speedOut.textContent=rpm+' об/мин';
-      speed.setAttribute('aria-valuetext',speedOut.textContent);
-    };
-    speed.oninput();
+    window.mountRpm(get('.sp-speed'),{label:'Скорость',name:'Обороты шнека',min:1,max:90,value:rpm},n=>{rpm=n;});
     const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
     observer.observe(host.parentElement);
     const motion=()=>{if(reduced.matches)pause();};

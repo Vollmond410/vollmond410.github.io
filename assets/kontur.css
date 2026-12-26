@@ -88,12 +88,16 @@
 .kt-filter,.kt-sliders{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:10px 3.5%}
 .kt-filter label,.kt-sliders label{min-width:0}
 .kt-filter label{font-size:15px}
-.kt-sliders label{color:var(--kp);display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
-.kt-sliders label:first-child,.kt-sliders label:first-child output{color:#c3d8e6}
-.kt-sliders label:first-child input[type=range]{accent-color:#aec6d2}
+.kt-sliders{padding-top:0;gap:clamp(12px,4cqw,40px)}
+.kt-mode{min-width:0;--rpm-tone:var(--kp)}
+.kt-mode:first-child{--rpm-tone:#c3d8e6}
+.kt-mode>label{color:var(--rpm-tone);display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;margin-top:8px}
+.kt-mode>label output,.kt-mode .vm-rpm>span{color:var(--rpm-tone)}
+.kt-mode .vm-rpm input[type=range]{order:1;flex:0 0 100%}
+.kt-mode input[type=range]{accent-color:var(--rpm-tone)}
 .kt-metric{display:grid;align-items:center;grid-template-columns:18% 1fr;gap:8px;border-top:1px solid var(--kl);padding:6px 3.5%}
 .kt-metric small{display:block}
-.kt-bar{display:grid;align-items:center;grid-template-columns:1ch 1fr 5.5ch;gap:8px;line-height:1.4}
+.kt-bar{display:grid;align-items:center;grid-template-columns:1ch 1fr 9ch;gap:8px;line-height:1.4}
 .kt-bar>div{height:8px;background:#302d31}
 .kt-bar i{display:block;background:var(--kp);height:100%}
 .kt-bar output{text-align:right}
@@ -127,13 +131,18 @@
   .kt-side p{font-size:15px}
   .kt-metric{grid-template-columns:68px 1fr;gap:3px;font-size:15px}
   .kt-sliders output{font-size:14px}
-  .kt-sliders label{align-items:center;gap:4px}
+  .kt-sliders>div>label{align-items:center;gap:4px}
   .kt-edm{grid-template-columns:34% 1fr}
   .kt-panel .kt-guide{grid-template-columns:1fr}
   .kt-guide section{display:grid;grid-template-columns:minmax(0,33%) 1fr;gap:8px;padding:12px}
   .kt-guide section+section{border-left:0;border-top:1px solid var(--kl)}
   .kt-guide section small{grid-column:1/-1}
   .kt-guide svg{margin:auto}
+}
+@container(max-width:495px){
+  .kt-sliders{grid-template-columns:1fr;gap:10px}
+  .kt-mode+.kt-mode{border-top:1px solid var(--kl);padding-top:9px}
+  .kt-mode>label{margin-top:0}
 }
 @container(max-width:385px){
   .kt-panel .kt-scrub{gap:0 8px}

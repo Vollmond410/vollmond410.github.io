@@ -48,7 +48,7 @@
 .sp-drive input {flex:1; min-width:0; width:0; margin:0; accent-color:var(--accent); height:29px; cursor:pointer}
 .sp-drive .sp-step {min-width:58px}
 .sp-speed {color:#bfc3c5; font-size:16px}
-.sp-speed output {min-width:9ch; color:var(--accent); text-align:right}
+.sp-speed.vm-rpm label input[type=number] {width:5.5ch}
 .sp-box .sp-glass {position:absolute; left:10px; bottom:10px; min-height:35px; font-size:16px; padding-inline:10px; background:#141518e8}
 .sp-glass::before {content:""; display:inline-block; width:8px; height:8px; margin-right:9px; border-radius:50%; outline:1px solid currentColor}
 .sp-glass[aria-pressed=true]::before {background:var(--accent)}

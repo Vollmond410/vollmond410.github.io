@@ -4,20 +4,28 @@
   grid-template-columns: minmax(0,1fr) minmax(0,1.08fr);
   align-items: center;
   background: #101011;
-  aspect-ratio: 512 / 300;
-  padding: 3% 3% 3% 1%;
+  padding: 12px 3% 12px 1%;
 }
 .work-demo .wd-board .eng-stage svg {
   background: transparent;
   aspect-ratio: 1;
+  justify-self:center;
+  max-width:295px;
 }
+@keyframes eng-rotate { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:no-preference) {
+  .eng-rotor {transform-origin:0 0;animation:eng-rotate 6s linear infinite}
+  .paused .eng-rotor {animation-play-state:paused}
+}
+.eng-rpm {border-top:1px solid #474246;padding:9px 16px}
+.eng-rpm input[type=range]{height:34px;margin:0}
 .work-demo .wd-board .eng-result {
   display: grid;
   font-size: clamp(14px, 3.5cqw, 21px);
   gap: 1.1cqw;
 }
 .work-demo .eng-result strong {
-  font-size: clamp(30px, 11cqw, 70px);
+  font-size: clamp(25px, 9.5cqw, 66px);
   color: #efefef;
   line-height: 1;
 }
@@ -65,6 +73,9 @@
   background: var(--accent-dark);
 }
 @container (max-width: 425px) {
+  .eng-rpm input[type=range]{order:1;flex-basis:100%}
+  .work-demo .eng-result b[data-substitution] {white-space:normal;overflow-wrap:anywhere}
+  .work-demo .eng-result strong {white-space:nowrap}
   .work-demo .wd-controls.eng-feed {
     grid-template-columns: minmax(0, 1fr);
   }

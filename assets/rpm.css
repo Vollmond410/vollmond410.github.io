@@ -1,0 +1,18 @@
+.vm-rpm {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px 10px;min-width:0;font:400 16px/1.2 Terminus,monospace;
+  color:var(--rpm-tone,var(--accent-light));
+}
+.vm-rpm>span {color:#d8dce0}
+.vm-rpm label {display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:text}
+.vm-rpm input[type=range] {flex:1;min-width:45px;accent-color:currentColor;color:inherit;cursor:pointer}
+.vm-rpm label input[type=number] {
+  flex:none;min-width:0;width:8.5ch;height:35px;font:inherit;text-align:right;
+  background:#101214;border:1px solid #53575c;color:inherit;
+  padding:4px 5px;cursor:text;border-radius:0;color-scheme:dark;
+}
+.vm-rpm input:focus-visible {outline:1px solid currentColor;outline-offset:2px}
+.vm-rpm input[aria-invalid=true] {border-color:#ffb594}
+.vm-rpm small {flex-basis:100%;font-size:14px;color:#ffb594}
+.vm-rpm small[hidden] {display:none}
+@media(pointer:coarse){.vm-rpm label input[type=number],.vm-rpm input[type=range]{height:44px}}

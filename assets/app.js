@@ -2474,10 +2474,15 @@
       const files=assets.split(' ');
       for(const id of ids.split(' ')) modules.set(id,{files,mount});
     }
-    register('analysis compare milling edm guide','kontur.css kontur.js','mountKontur');
-    register('cnc feed','demos.css engineering.css engineering.js','mountEngineeringDemo');
+    register('analysis milling edm guide','kt-workspace.css kontur.css kontur.js','mountKontur');
+    register('compare','kt-workspace.css kontur.css rpm.css rpm.js kontur.js','mountKontur');
+    register('kontur products defects production','kt-workspace.css kt-workspace.js','mountKtWorkspace');
+    register('diagnostics','kt-workspace.css kt-check.css kt-check.js','mountKtCheck');
+    register('simulation','kt-workspace.css kt-sim.css kt-sim.js','mountKtSim');
+    register('feed','kt-workspace.css demos.css engineering.css rpm.css rpm.js engineering.js','mountEngineeringDemo');
+    register('cnc','demos.css engineering.css engineering.js','mountEngineeringDemo');
     register('world ui','demos.css demos.js','mountWorkDemo');
-    register('auger labelroll pitch','auger.css three.min.js auger.js','mountAuger');
+    register('auger labelroll pitch','auger.css rpm.css rpm.js three.min.js auger.js','mountAuger');
     register('rollcad','auger.css auger.js','mountAuger');
     register('docs','exhibits.css exhibits.js','mountExhibit');
     register('pda shells','devices.css three.min.js devices.js','mountDevice');
@@ -2668,6 +2673,67 @@
       if(move)move.finished.then(done,done);
       else done();
     }
+    // У каждого примера остаётся собственная ссылка #demo-… и место в навигации.
+    // В КОНТУРЕ родственные примеры сгруппированы в общем боковом меню.
+    const submodes=$('.kt-submodes');
+    const topics=[
+      ['kontur','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+      ['products','M2 5h8l2 3h10v12H2zM3 11h18'],
+      ['diagnostics analysis','M4 3h12v5M4 3v18h7M7 8h5M7 12h3M20 15a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm-1 3 4 4'],
+      ['defects','M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M12 7v6m0 2v2'],
+      ['simulation','M3 14v6h6M21 10V4h-6M4 4h3v3H4zM17 17h3v3h-3zM7 6h3q2 0 2 3v6q0 3 3 3h2'],
+      ['compare milling edm feed','M4 2h16v20H4zM7 5h10v4H7zM7 13h2m2 0h2m2 0h2M7 17h2m2 0h2m2 0h2','Калькулятор технолога'],
+      ['production','M2 21V10l7-4v5l7-4v4l2-8h3l1 18zM6 16h2m3 0h2m3 0h2'],
+      ['guide','M12 6Q8 3 2 4v15q7-1 10 2 3-3 10-2V4q-6-1-10 2v15']
+    ].map(([keys,icon,title])=>({keys:keys.split(' '),icon,title}));
+    const ktState={check:{},sim:{},work:{},calc:{}};
+    function modeButton(key,label,icon){
+      const b=make('button');
+      b.type='button';
+      b.dataset.mode=key;
+      if(icon)b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="'+icon+'"/></svg>';
+      b.append(document.createTextNode(label));
+      b.onclick=()=>open(key,true);
+      return b;
+    }
+    function selectMode(item){
+      const kt=item.group==='kontur';
+      dialog.classList.toggle('is-kontur',kt);
+      const topic=kt&&topics.find(t=>t.keys.includes(item.id));
+      const keys=topic?.keys;
+      if(current?.group!==item.group){
+        const group=work[item.group];
+        modes.replaceChildren();
+        modes.hidden=group.length<2;
+        if(kt){
+          const brand=make('div','kt-brand');
+          brand.innerHTML='<svg width="25" height="25" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 4H12V13L22 4H29L17 16L29 28H21L12 19V28H3Z"/><path d="M7.5 9V23"/></svg><strong>КОНТУР</strong><small>1.26.0</small>';
+          const menu=make('button','kt-menu');
+          menu.type='button';
+          menu.onclick=()=>menu.setAttribute('aria-expanded',menu.getAttribute('aria-expanded')!=='true');
+          modes.append(brand,menu);
+          for(const t of topics){
+            const key=t.keys[0];
+            modes.append(modeButton(key,t.title||byId.get(key).tab,t.icon));
+          }
+        }else for(const [key,label] of group)modes.append(modeButton(key,label));
+      }
+      const primary=modes.querySelector('[data-mode="'+(kt?keys[0]:item.id)+'"]');
+      choose([...modes.querySelectorAll('[data-mode]')],primary);
+      submodes.hidden=!kt||keys.length===1;
+      submodes.replaceChildren();
+      if(!kt)return primary;
+      const menu=modes.querySelector('.kt-menu');
+      menu.textContent=primary.textContent;
+      menu.setAttribute('aria-expanded','false');
+      if(!submodes.hidden){
+        submodes.append(...keys.map(k=>modeButton(k,k==='diagnostics'?'Проверка':byId.get(k).tab)));
+        const selected=submodes.querySelector('[data-mode="'+item.id+'"]');
+        choose([...submodes.children],selected);
+        if(keys.includes(current?.id))return selected;
+      }
+      return dialog.classList.contains('mobile-work')?menu:primary;
+    }
     let current, cleanup, generation=0;
     async function showDemo(id,entering=false,direction=0) {
       const ticket=++generation;
@@ -2699,7 +2765,17 @@
         }
         if(!active()) return;
         demo.replaceChildren();
-        cleanup=window[mount](demo,id==='feed'?'kontur':id,mediaTail,inspectModel,template?load:null,loadingSketch);
+        if(mount==='mountKtWorkspace'){
+          const overview=id==='kontur'?topics.slice(1).map(({keys,title})=>{
+            const entry=byId.get(keys[0]);
+            return {key:entry.id,label:title||entry.tab,description:entry.text};
+          }):[];
+          cleanup=window[mount](demo,id,ktState.work,key=>open(key,true),overview);
+        }
+        else if(mount==='mountKtCheck')cleanup=window[mount](demo,ktState.check);
+        else if(mount==='mountKtSim')cleanup=window[mount](demo,ktState.sim);
+        else if(id==='feed'||id==='compare')cleanup=window[mount](demo,id==='feed'?'kontur':id,ktState.calc);
+        else cleanup=window[mount](demo,id,mediaTail,inspectModel,template?load:null,loadingSketch);
         lastView=demo.getBoundingClientRect();
         if(entering) fly(current);
         // Линия переходит от выбранной вкладки к области примера.
@@ -2757,7 +2833,11 @@
     }
     function open(id, focusTab=false) {
       const item=byId.get(id);
-      if(!item || (dialog.open && current===item)) return;
+      if(!item)return;
+      if(dialog.open && current===item){
+        modes.querySelector('.kt-menu')?.setAttribute('aria-expanded','false');
+        return;
+      }
       stopFlight();
       mobileWork?.enter(id);
       dialog.dataset.example=id;
@@ -2777,26 +2857,13 @@
       nextButton.querySelector('use').setAttribute('href','#draft-'+following.group);
       nextButton.querySelector('.next-title').textContent=following.title;
       nextButton.title='Далее · '+following.title;
-      const group=work[item.group];
-      if(current?.group!==item.group) {
-        modes.replaceChildren();
-        modes.hidden=group.length<2;
-        for (const [key,label] of group) {
-          const button=make('button','',label);
-          button.type='button';
-          button.dataset.mode=key;
-          button.onclick=()=>open(key,true);
-          modes.append(button);
-        }
-      }
+      const active=selectMode(item);
       const step=dialog.open && n<seq.indexOf(current) ? -1 : 1;
       const related=dialog.open && current?.group===item.group;
       playEffect($('#work-number'),[
         {transform:'translateY('+step*12+'px)',opacity:.25},{transform:'none',opacity:1}
       ],260);
       current=item;
-      const active=modes.querySelector('[data-mode="'+id+'"]');
-      choose([...modes.children],active);
       const entering=!dialog.open;
       if(entering) {
         approach(item);
@@ -2831,6 +2898,8 @@
       sourceCard=null;
       expanded(false);
       teardown();
+      // Текст введённых для проверки программ и отметки хранятся только в открытом портфолио.
+      ktState.check={};ktState.sim={};ktState.work={};ktState.calc={};
       if(!location.hash.startsWith('#demo-'))return;
       if(history.state?.gallery) history.back();
       else location.hash='portfolio';
