@@ -14,17 +14,18 @@ window.createCommandView=(host,redraw)=>{
       Object.assign(view,{yaw,pitch,zoom:1});
       aim.set(...target);
       if(path.drill)view.pitch=.37;
-      if(lathe&&['cw','ccw'].includes(path.motion))aim.y=17;
+      if(lathe&&['cw','ccw','threePoint'].includes(path.motion))view.pitch=.82;
+      if(!lathe&&path.plane==='ZX')view.pitch=.23;
+      if(!lathe&&path.plane==='YZ'){view.yaw=1.23;view.pitch=.25}
     }
   }
   function select(turning,plan){
-    const changed=lathe!==turning||path?.drill!==plan.drill;
+    const changed=lathe!==turning||path?.motion!==plan.motion;
     lathe=turning;path=plan;
     if(!stage.available)return;
     if(!models.has(lathe))models.set(lathe,stage.build(kit=>window.createCommandTools(kit,lathe)));
     model=models.get(lathe);
     if(changed)reset();
-    else if(lathe)aim.y=['cw','ccw'].includes(plan.motion)?17:model.camera.target[1];
   }
   function stroke(points,color,size=1,dash=[]){
     c.beginPath();c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=size;
@@ -67,9 +68,10 @@ window.createCommandView=(host,redraw)=>{
     }
   }
   function projection(w,h,frame){
-    const cross=path.drill,scale=Math.min(w/111,h/(lathe?78:74));
-    const ox=w/2,oy=h/2+(lathe?11:cross?10:0)*scale;
-    project=([x,y,z])=>[ox+x*scale,oy-(lathe||cross?y:-z)*scale];
+    const cross=path.drill||(!lathe&&['YZ','ZX'].includes(path.plane));
+    const scale=Math.min(w/(frame.tailstock!=null?145:111),h/(lathe?82:cross?84:74));
+    const ox=w/2,oy=h/2+(lathe?-12:cross?14:0)*scale;
+    project=([x,y,z])=>[ox+(path.plane==='YZ'?-z:x)*scale,oy+(lathe?y:cross?-y:z)*scale];
     c.save();c.translate(ox,oy);c.scale(scale,scale);
     c.fillStyle='#11161b';c.fillRect(-w/scale,-h/scale,2*w/scale,2*h/scale);
     for(let i=-150;i<=150;i+=5){
@@ -84,11 +86,17 @@ window.createCommandView=(host,redraw)=>{
     }
     const [x,y,z]=frame.point;
     if(lathe){
+      c.scale(1,-1);
       metal(-55,-26,17,52);
       const end=frame.cut?.end??frame.cut?.start??28,r=frame.cut?.bore??frame.cut?.radius;
       metal(-38,-17,38+end,34);
       if(end<28&&r>0)metal(end,-r,28-end,r*2);
       stroke([[-53,0],[44,0]],'#ccdfef',.34,[3,1]);
+      if(frame.tailstock!=null){
+        const tip=46-18*frame.tailstock;
+        metal(55,-11,28,22);metal(tip+9,-5,50-tip,10);
+        c.fillStyle='#cedbe5';c.beginPath();c.moveTo(tip,0);c.lineTo(tip+9,-5);c.lineTo(tip+9,5);c.fill();
+      }
       for(let j=0;j<3;j++){
         const a=frame.angle+tau*j/3;
         if(Math.sin(a)>0)metal(-47,-22*Math.cos(a)-3,15,6);
@@ -101,7 +109,8 @@ window.createCommandView=(host,redraw)=>{
       }
     }else if(cross){
       metal(-42,0,84,14);
-      c.fillStyle='#171e24';c.fillRect(-4,0,8,frame.cut.depth);
+      if(frame.drill){c.fillStyle='#171e24';c.fillRect(-4,0,8,frame.cut.depth)}
+      c.translate(path.plane==='YZ'?-z:x,0);
       metal(-4,-y-29,8,29);
       for(let i=0;i<7;i++)stroke([[-4,-y-i*4],[4,-y-i*4-3]],'#25303c',1.5);
       metal(-11,-y-51,22,22);
@@ -127,10 +136,12 @@ window.createCommandView=(host,redraw)=>{
     c.lineJoin='round';c.lineCap='round';
     if(flat)projection(w,h,frame);
     else{
-      model.pose(...frame.point,frame.angle,frame.coolant,frame.drill,frame.cut,t);
+      model.pose(...frame.point,frame.angle,frame.coolant,frame.drill,frame.cut,t,frame.tailstock);
       const camera=stage.render(model,view,aim,w,h);
       project=point=>{
-        vec.set(...point).project(camera);
+        if(lathe)vec.set(point[0],0,point[1]);
+        else vec.set(...point);
+        vec.project(camera);
         return [(vec.x+1)*w/2,(1-vec.y)*h/2];
       };
     }

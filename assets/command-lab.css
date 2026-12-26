@@ -61,6 +61,11 @@
 .cmd-camera button+button{border-left:1px solid #ffffff44}
 .cmd-phase{display:flex;align-items:center;padding:8px 14px;gap:14px;color:#e0e5ea;background:#1d2126;font-size:16px}
 .cmd-phase span{flex:none;color:var(--hot)}
+.cmd-program{display:flex;flex-wrap:wrap;background:#090c0f;gap:2px;padding:3px}
+.cmd-program button{font-size:15px;flex:auto;background:#202529;padding:5px 7px;color:var(--muted)}
+.cmd-program [aria-current],.cmd-program button:hover{color:var(--hot);box-shadow:inset 0 -2px var(--hot);background:var(--wash)}
+.cmd-optional{display:flex;align-items:center;gap:9px;font-size:16px;cursor:pointer}
+.cmd-optional input{accent-color:var(--hot);width:19px;height:19px}
 .cmd-playback{display:grid;grid-template-columns:40px 96px 40px minmax(45px,1fr) 78px;align-items:center;gap:6px;padding:10px 14px}
 .cmd-playback :is(select,button){border:1px solid #454c54;color:#e9ecf0;display:flex;align-items:center;justify-content:center;gap:7px;line-height:1;background:#1c2025}
 .cmd-playback [data-play]{background:var(--hot);color:#110f0d;border-color:transparent}

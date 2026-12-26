@@ -30,7 +30,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   const iframe=$('iframe'),display=$('.vr-monitor span'),link=$('.vr-monitor a');
   const dial=$('.vr-freq input'),volume=$('.vr-volume input'),ptt=$('.vr-ptt');
   const wait=$('.vr-wait'),abort=new AbortController(),{signal}=abort;
-  const openLinks={barn:'К поиску пикапа',cassette:'К кассетам',restoration:'К ремонту'};
+  const openLinks={cassette:'К кассетам'};
   let live=true,ready=false,timeout,holding=false;
   function handset(){return live&&iframe.contentWindow?.vmHandset}
   function send(key,value){if(ready)handset()?.command(key,value)}

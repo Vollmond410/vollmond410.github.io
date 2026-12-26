@@ -44,6 +44,7 @@ window.mountCommandLab=el=>{
           </div>
           <span class="cmd-readout"></span>
         </div>
+        <div class="cmd-program" role="group" aria-label="Последовательность кадров" hidden></div>
         <div class="cmd-phase"><span></span><b></b></div>
         <div class="cmd-playback">
           <button type="button" data-start title="В начало" aria-label="В начало">${restart}</button>
@@ -53,6 +54,7 @@ window.mountCommandLab=el=>{
           <select aria-label="Скорость показа"><option value=".25">×0,25</option><option value=".5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option></select>
         </div>
         <div class="cmd-settings">
+          <label class="cmd-optional" hidden><input type="checkbox" checked>Условная остановка M01</label>
           <label class="cmd-param" hidden><span></span><input type="range"><output></output></label>
           <div class="cmd-rpm"></div>
         </div>
@@ -72,17 +74,18 @@ window.mountCommandLab=el=>{
   let unit='fanuc',record,filter='',plan,playing=false,t=0,rpm=900,raf,last,dead=false;
   const params={};
   const tuning=[
-    [['cw','ccw'],'radius','Радиус R','мм',9,20,18],
-    [['dwell'],'delay','Выдержка','с',1,10,3],
+    [['cw','ccw','planeXY','planeZX','planeYZ','threePoint'],'radius','Радиус R','мм',9,20,18],
+    [['dwell','drillDwell'],'delay','Выдержка','с',1,10,3],
     [['absolute','relative'],'xWord','Значение X','мм',4,28,20],
     [['drill'],'depth','Глубина','мм',3,10,10],
-    [['peck'],'peckSize','Шаг Q','мм',2,6,4],
+    [['peck','chipBreak'],'peckSize','Шаг Q','мм',2,6,4],
     [['initial','plane'],'clearance','Уровень R','мм',2,12,4],
     [['longitudinal'],'diameter','Диаметр','мм',24,32,28],
     [['facing'],'facingDepth','Припуск','мм',1,8,3],
     [['minute'],'perMinute','Подача F','мм/мин',90,360,180,10],
     [['revolution'],'perRev','Подача F','мм/об',.1,.4,.2,.01],
-    [['css'],'velocity','Скорость резания','м/мин',30,120,60]
+    [['css'],'velocity','Скорость резания','м/мин',30,120,60],
+    [['limitRpm'],'cap','Предел','об/мин',800,1100,900,50]
   ];
   function configure(){
     const option=tuning.find(([types])=>types.includes(record.motion));
@@ -135,6 +138,16 @@ window.mountCommandLab=el=>{
     plan=window.createCommandPath(unit==='gsk',record.motion,rpm,params);
     view.select(unit==='gsk',plan);
     q('.cmd-rpm').hidden=!plan.usesRpm;
+    q('.cmd-optional').hidden=plan.motion!=='optional';
+    const blocks=q('.cmd-program');
+    blocks.hidden=!plan.program;
+    blocks.replaceChildren();
+    if(plan.program)for(const step of plan.steps){
+      const b=document.createElement('button');
+      b.type='button';b.textContent=step.block;b.title=step.name;
+      b.onclick=()=>seek(step.time/plan.duration);
+      blocks.append(b);
+    }
     draw();
   }
   function choose(row){
@@ -146,7 +159,7 @@ window.mountCommandLab=el=>{
     q('.cmd-foot small').textContent=row.source;
     const alt=book[other()].find(r=>r.code===row.code);
     compare.hidden=!alt;
-    compare.textContent=alt?name(other())+' · '+(alt.motion===row.motion?row.code:alt.title)+' →':'';
+    compare.textContent=alt?name(other())+' · '+(alt.title===row.title?row.code:alt.title)+' →':'';
     host.setAttribute('aria-label',name(unit)+' · '+row.code+' · '+row.title);
     pressed(all('[data-code]'),'code',row.code);
     configure();compile();
@@ -237,13 +250,25 @@ window.mountCommandLab=el=>{
     write('.cmd-readout',frame.readout);
     write('.cmd-phase span',(frame.index+1)+' / '+plan.steps.length);
     write('.cmd-phase b',frame.step.name);
+    if(plan.program){
+      const selected=q('.cmd-program').children[frame.index];
+      if(!selected.hasAttribute('aria-current')){
+        q('.cmd-program [aria-current]')?.removeAttribute('aria-current');
+        selected.setAttribute('aria-current','step');
+      }
+    }
     scrub.value=Math.round(t*1000);
     scrub.setAttribute('aria-valuetext',frame.step.name+' · '+Math.round(t*100)+'%');
     next.disabled=t>=1;
   }
   function tick(now){
     if(!playing||dead||document.hidden)return;
+    const previous=t;
     if(last!=null)t=Math.min(1,t+Math.min(150,now-last)*Number(speed.value)/(plan.duration*1000));
+    if(plan.pauseAt!=null&&previous<plan.pauseAt&&t>=plan.pauseAt){
+      seek(plan.pauseAt);
+      return;
+    }
     last=now;draw();
     if(t>=1)setPlaying(false);
     else raf=requestAnimationFrame(tick);
@@ -254,6 +279,10 @@ window.mountCommandLab=el=>{
     if(on)raf=requestAnimationFrame(tick);
   }
   const seek=fraction=>{t=Math.min(1,fraction);setPlaying(false);draw()};
+  q('.cmd-optional input').onchange=e=>{
+    params.optionalStop=e.target.checked;
+    t=0;compile();setPlaying(!reduce.matches);
+  };
   run.onclick=()=>{if(t>=1)t=0;setPlaying(!playing)};
   q('[data-start]').onclick=()=>seek(0);
   next.onclick=()=>{

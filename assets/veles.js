@@ -102,7 +102,7 @@
     return {w,h};
   }
 
-  window.mountVeles = function mountVeles(host, id) {
+  function mountSection(host) {
     const root = document.createElement('div');
     root.className='veles';
     root.innerHTML=[
@@ -428,6 +428,553 @@
     return ()=>{
       gone=true; life.abort(); observer?.disconnect();
       cancelAnimationFrame(frame); root.remove();
+    };
+  }
+
+  // Учебный портовый район. Облако генерируется на устройстве из размеров
+  // зданий и рельефа и не содержит карты, координат или меток сервера.
+  function makeDistrict(){
+    const cloud=[];
+    let seed=127;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const add=(x,y,z,layer,tone=1)=>cloud.push({x,y,z,layer,tone});
+    const river=y=>65+Math.cos(y*.057)*7;
+    // Поверхность дороги, грунта и северного склона.
+    for(let i=0;i<38000;i++){
+      const x=random()*246-123,y=random()*183-87;
+      const road=Math.abs(x+13)<5||Math.abs(y+13)<5||Math.abs(y-38)<4;
+      if(x>river(y)&&x<91&&!(road&&y<0)){
+        if(random()<.2)add(x,y,-1,'terrain',.3);
+        continue;
+      }
+      const hill=Math.max(0,Math.abs(y)-44)*.17+Math.max(0,Math.abs(x)-80)*.14;
+      const z=road?.01:Math.max(0,hill*(1+.4*Math.sin(x*.17)+.25*Math.cos(y*.14)))+random()*.2;
+      add(x,y,z,'terrain',road?.83:.35+random()*.3);
+    }
+    function line(a,b,n,shade=1,layer='yard'){
+      for(let i=0;i<n;i++){
+        const f=i/n;add(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,layer,shade);
+      }
+    }
+    for(const delta of [-4,4]){
+      line([-120,-13+delta,.35],[120,-13+delta,.35],520,.94,'terrain');
+      line([-13+delta,-90,.35],[-13+delta,93,.35],364,.94,'terrain');
+      line([-120,38+delta,.35],[58,38+delta,.35],398,.94,'terrain');
+    }
+    for(let i=-120;i<120;i+=7)line([i,-13,.5],[i+3,-13,.5],8,1,'terrain');
+    function block(x,y,w,d,h,roof=0,layer='yard'){
+      const point=(u,v,z,t)=>add(x+u*w,y+v*d,z,layer,t);
+      for(let i=0;i<(w*d+2*(w+d)*h)*2.8;i++){
+        const u=random()-.5,v=random()-.5;
+        if(i<w*d*2.8)point(u,v,h+roof*(1-2*Math.abs(u)),u<0?.85:.57);
+        else if(random()<w/(w+d))point(u,random()<.5?-.5:.5,random()*h,.77);
+        else point(random()<.5?-.5:.5,v,random()*h,.54);
+      }
+      for(const q of [-1,1]){
+        for(const s of [-1,1])line([x+q*w/2,y+s*d/2,0],[x+q*w/2,y+s*d/2,h],h*6,1,layer);
+        line([x+q*w/2,y-d/2,h],[x+q*w/2,y+d/2,h],d*5,1,layer);
+        line([x+q*w/2,y-d/2,h],[x,y-d/2,h+roof],w*3,1,layer);
+      }
+      line([x,y-d/2,h+roof],[x,y+d/2,h+roof],d*4,1,layer);
+    }
+    for(const args of [[-60,4,21,14,9,2],[-38,5,15,12,6,2],[-52,22,32,12,13,1],
+      [-30,22,8,7,5,1],[-28,-32,8,6,3.5,.8],[-46,-33,17,10,5,2],[-59,-31,5,5,4],
+      [12,16,19,25,11,3],[35,14,17,21,8,2],[13,-34,23,14,7,2],[35,-43,12,14,11,1],
+      [48,10,4,18,4],[101,-30,10,19,5],[105,9,9,22,12]])block(...args);
+    for(let i=0;i<12;i++)block(36+7*(i%3),-23-3*Math.floor(i/3),6,2.4,2.6*(1+i%2),0,'goods');
+    for(let i=0;i<4;i++){
+      const x=-64+i*9;
+      for(let n=0;n<1250;n++){
+        const a=random()*Math.PI*2,z=random()*(i%2?24:29),r=2-z*.028;
+        add(x+r*Math.cos(a),30+r*Math.sin(a),z,'yard',Math.cos(a)>.5?.65:1);
+      }
+    }
+    for(const x of [51,54])for(const y of [19,22]){
+      line([x,y,0],[x,y,18],100);line([x,y,18],[52.5,20,24],40);
+      for(let j=0;j<4;j++)line([x,y,j*4],[105-x,41-y,j*4+4],55);
+    }
+    for(const y of [19,22]){
+      for(const z of [16,18])line([42,y,z],[78,y,z],240);
+      for(let x=42;x<78;x+=3)line([x,y,16],[x+3,y,18],18);
+      line([52.5,y,24],[72,y,18],92);line([72,y,18],[72,y,5],74);
+    }
+    // Равномерная выборка для изменения детализации во время панорамирования.
+    for(let i=cloud.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1));[cloud[i],cloud[j]]=[cloud[j],cloud[i]];
+    }
+    return cloud;
+  }
+
+  const palettes={
+    'Классика':['#71acf5','#82d2e7','#d2efe5','#efca86','#ffa55f'],
+    'Лёд':['#5576be','#669edc','#7ed1ef','#b6edf7','#f1fdff'],
+    'Жар':['#754f96','#b2649c','#e58476','#fbb75f','#fff2a1'],
+    'Рельеф':['#498f87','#76b38a','#b6c980','#d3a97b','#ede4cf']
+  };
+  const themes=[
+    ['Babylon','#ffbb63','#121615'],['Полевой терминал','#bee28f','#0f2015'],
+    ['Тихий режим','#b6cadd','#10151e'],['Архив','#473b2c','#d5cba9'],
+    ['Промышленный терминал','#ff8465','#261813'],['Ретро-ОС','#68ffae','#002f23'],
+    ['Фокус','#ede9ee','#121112']
+  ];
+  const glyphs={
+    back:'M20 12H4m7-7-7 7 7 7',settings:'M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-6 3v4',
+    screen:'M4 3h7v12H4zM10 15h11v6H10zm11-4a8 8 0 0 0-7-8m4 5 3 3 2-4',
+    north:'M12 2 4 22l8-5 8 5-8-20Zm0 2v13',travel:'M4 4l17 8-7 2-2 7z',
+    view:'M12 2 2 7v10l10 5 10-5V7L12 2Zm0 20V12l10-5M2 7l10 5',
+    layers:'M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+    places:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Zm3-13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+    route:'M8 5h8a4 4 0 1 1 0 8H8a3.5 3.5 0 0 0 0 7h8M8 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm12 15a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+    plus:'M4 12h16M12 4v16',minus:'M4 12h16',hide:'M5 5l14 14m0-14L5 19',show:'M3 5h18M3 12h18M3 19h18',
+    locate:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v6m0 10v6M1 12h6m10 0h6M11 12h2',
+    target:'M5 22V3h14l-3 5 3 5H5',profile:'M3 20V5m0 15h18M4 15l4-6 4 3 5-8 4 9M12 3v15',
+    pins:'M8 4v8l-4 3h16l-4-3V4M6 4h12m-6 11v7'
+  };
+  const ico=(key,title)=>'<button type="button" class="vp-icon" title="'+title+'" aria-label="'+title+'" data-cmd="'+key+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+glyphs[key]+'"/></svg></button>';
+  const btn=(key,title,pressed)=>'<button type="button" data-cmd="'+key+'"'+(pressed===undefined?'':' aria-pressed="'+pressed+'"')+'>'+title+'</button>';
+  const row=(...parts)=>'<div class="vp-row">'+parts.join('')+'</div>';
+  const themeOptions=themes.map(([theme],i)=>'<option value="'+i+'">'+theme+'</option>').join('');
+  const defaultView=()=>({x:-6,y:1,yaw:-14,tilt:44,zoom:1});
+  const meters=d=>Math.round(d)+' м';
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const number=new Intl.NumberFormat('ru-RU');
+  const storageKey='vollmond.veles.preferences.v1';
+  const categories={work:'Производство',supply:'Торговля',hazard:'Опасные районы',own:'Свои метки'};
+  const sources={terrain:'Рельеф и дороги',yard:'Здания и техника',goods:'Контейнеры'};
+  const newPlayer=()=>({x:-13,y:-13,z:1.6});
+
+  window.mountVeles=(host,id,mediaTail)=>{
+    const app=document.createElement('div');
+    app.className='vp-device';
+    const tools=[['north','Север'],['travel','В пути'],['view','Вид карты'],['layers','Слои карты'],['places','Места'],['route','Остановки маршрута'],['minus','Отдалить'],['plus','Приблизить'],['locate','Я здесь'],['target','К цели']];
+    app.innerHTML='<div class="vp-case"><div class="vp-screen">'+
+      '<header><time></time><b>ВЕЛЕС</b><span aria-hidden="true"><i></i><i></i><i></i><i></i><em></em></span></header>'+
+      '<div class="vp-map"><canvas tabindex="0" aria-label="Облако точек порта. Стрелки перемещают карту, Shift со стрелками вращает её. Плюс и минус меняют масштаб."></canvas>'+
+      '<div class="vp-top">'+ico('back','Назад к обзору')+ico('screen','Повернуть экран')+ico('settings','Точки')+ico('pins','Значки')+ico('profile','Разрез гаража')+'</div>'+
+      ico('hide','Скрыть кнопки')+ico('show','Показать кнопки')+
+      '<div class="vp-nav">'+tools.map(args=>ico(...args)).join('')+'</div>'+
+      '<div class="vp-legend"></div><div class="vp-readout"></div>'+
+      '<div class="vp-scale"><span></span><i></i></div><button type="button" class="vp-count" data-cmd="settings"></button>'+
+      '<section class="vp-pop" hidden><div class="vp-heading"><h4></h4>'+btn('close','Закрыть')+'</div><div class="vp-options"></div></section>'+
+      '</div><div class="vp-section" hidden>'+btn('map','← Назад к карте')+'<div></div></div></div>'+
+      '<span class="vp-stamp" aria-hidden="true">S A R C O F A G U S</span></div>'+
+      '<div class="vp-under"><select aria-label="Тема интерфейса КПК">'+themeOptions+'</select>'+btn('view','Вид')+btn('places','Места')+btn('profile','Разрез')+'</div>';
+    host.replaceChildren(app);
+    const q=s=>app.querySelector(s),all=s=>[...app.querySelectorAll(s)];
+    const map=q('.vp-map'),canvas=q('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+    if(!ctx)return mountSection(host);
+    const panel=q('.vp-pop'),content=q('.vp-options'),section=q('.vp-section'),readout=q('.vp-readout');
+    const cloud=makeDistrict();
+    const places=[
+      {x:-28,y:-32,z:4,title:'Гараж',group:'work'},
+      {x:-52,y:22,z:14,title:'Котельная',group:'hazard'},
+      {x:12,y:16,z:14,title:'Мастерская',group:'work'},
+      {x:40,y:-26,z:5,title:'Снабжение',group:'supply'},
+      {x:52,y:20,z:18,title:'Портовый кран',group:'work'},
+      {x:-60,y:4,z:11,title:'Склад',group:'supply'},
+      {x:101,y:-30,z:5,title:'Переправа',group:'hazard'}
+    ];
+    const prefs={theme:0,limit:75000,size:1.1,light:1,color:'Классика',labels:true,pins:1};
+    try{
+      const data=JSON.parse(localStorage.getItem(storageKey));
+      if(data){
+        for(const key of ['size','light','limit','pins'])if(Number.isFinite(data[key])){
+          const limits={size:[.5,2],light:[.3,1.5],limit:[5000,100000],pins:[.65,1.4]};
+          prefs[key]=clamp(data[key],...limits[key]);
+        }
+        if(Number.isInteger(data.theme)&&themes[data.theme])prefs.theme=data.theme;
+        if(Object.hasOwn(palettes,data.color))prefs.color=data.color;
+        if(typeof data.labels==='boolean')prefs.labels=data.labels;
+      }
+    }catch{}
+    const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(prefs))}catch{}};
+    const clock=()=>q('time').textContent=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    clock();const timer=setInterval(clock,30000);
+    const applyTheme=()=>{
+      const [,accent,bg]=themes[prefs.theme];
+      app.style.setProperty('--vp-accent',accent);
+      app.style.setProperty('--vp-bg',bg);
+      app.style.setProperty('--vp-ink',prefs.theme===3?'#201c16':'#e0e5df');
+      q('.vp-under select').value=prefs.theme;
+      save();
+    };
+    applyTheme();
+    const touchSound=new Audio('assets/audio/pda/tap.ogg');
+    const buttonSound=new Audio('assets/audio/pda/clickbutton.ogg');
+    function sound(hardware=false){
+      if(document.hidden)return;
+      const audio=hardware?buttonSound:touchSound;
+      mediaTail?.stop();audio.volume=.28;audio.currentTime=0;
+      audio.play().catch(()=>{});
+    }
+    const hidden=new Set(),favorites=new Set(),route=[];
+    const state={...defaultView(),slice:false,z:3,radius:2,focus:false,byZ:false};
+    let player=newPlayer(),chosen,target,active='',trip=false,follow=false,manualRotate=false;
+    let overlay=[],toMap,scale=1,drag,frame,last=0,gone=false,disposeSection;
+    const visible=o=>!hidden.has(o.group)&&(!state.slice||!state.byZ||Math.abs(o.z-state.z)<=state.radius);
+    const fit=()=>Math.min(canvas.clientHeight/126,canvas.clientWidth/182);
+    const center=o=>{state.x=o.x;state.y=o.y;follow=false};
+    const zoom=factor=>state.zoom=clamp(state.zoom*factor,.48,5);
+    function queue(){
+      if(!gone&&!map.hidden&&!frame)frame=requestAnimationFrame(draw);
+    }
+    function draw(now){
+      frame=0;if(gone||map.hidden)return;
+      const {w,h}=fitCanvas(canvas,ctx);
+      if(!w||!h)return;
+      let moving=false;
+      if(trip&&target){
+        const d=dist(player,target),step=last?Math.min(1,(now-last)/1000*10/Math.max(.001,d)):0;
+        player.x+=(target.x-player.x)*step;player.y+=(target.y-player.y)*step;
+        if(dist(player,target)<.1){
+          if(route[0]===target)route.shift();
+          target=route[0];trip=!!target;
+          q('[data-cmd=target]').disabled=!target;
+          q('[data-cmd=travel]').setAttribute('aria-pressed',String(trip));
+          if(active==='route')open('route');
+        }
+        moving=trip;
+      }
+      last=moving?now:0;
+      if(follow){state.x=player.x;state.y=player.y}
+      const yaw=state.yaw*Math.PI/180,tilt=state.tilt*Math.PI/180;
+      const ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
+      scale=fit()*state.zoom;
+      const xy=(x,y,z=0)=>[w/2+((x-state.x)*ca+(y-state.y)*sa)*scale,h/2-(((y-state.y)*ca-(x-state.x)*sa)*ct+z*st)*scale];
+      toMap=(x,y)=>{
+        const u=(x-w/2)/scale,v=(h/2-y)/(ct*scale);
+        return {x:state.x+u*ca-v*sa,y:state.y+u*sa+v*ca,z:0};
+      };
+      const colors=palettes[prefs.color];
+      ctx.fillStyle=prefs.theme===3?'#191714':themes[prefs.theme][2];ctx.fillRect(0,0,w,h);
+      const n=Math.min(cloud.length,prefs.limit,drag||moving?18500:100000);
+      const size=clamp(scale*.44,1.05,3.7)*prefs.size;
+      let count=0;
+      for(let i=0;i<n;i++){
+        const p=cloud[i];
+        if(hidden.has(p.layer)||state.slice&&Math.abs(state.z-p.z)>state.radius||state.focus&&dist(p,state)>35)continue;
+        const x=p.x-state.x,y=p.y-state.y;
+        const u=w/2+(x*ca+y*sa)*scale,v=h/2-((y*ca-x*sa)*ct+p.z*st)*scale;
+        if(u<0||u>w||v<0||v>h)continue;
+        const high=state.slice?(p.z-state.z+state.radius)/(2*state.radius):p.z/23;
+        ctx.fillStyle=colors[clamp(Math.round(high*4),0,4)];
+        ctx.globalAlpha=Math.min(1,prefs.light*p.tone);
+        ctx.fillRect(u,v,size,size);count++;
+      }
+      ctx.globalAlpha=1;
+      const playerPoint=xy(player.x,player.y,player.z);
+      if(target||route.length){
+        const stops=target&&route[0]!==target?[target]:route;
+        const coords=[playerPoint,...stops.map(o=>xy(o.x,o.y,o.z))];
+        path(ctx,coords,null,'#0b111c',4);
+        ctx.setLineDash([6,4]);path(ctx,coords,null,'#ffb65e',2);ctx.setLineDash([]);
+      }
+      ctx.font='15px Terminus, monospace';ctx.textBaseline='middle';
+      overlay=[];
+      for(const o of new Set([...places,...route,target,chosen])){
+        if(!o||(!visible(o)&&o!==target&&o!==chosen))continue;
+        let [x,y]=xy(o.x,o.y,o.z);
+        const isGoal=o===target;
+        if(isGoal){x=clamp(x,16,w-16);y=clamp(y,54,h-46)}
+        const color=isGoal?'#ffbf6a':({hazard:'#ff9076',work:'#9fe9ff',supply:'#bbeba0',own:'#d2baff'})[o.group];
+        const radius=11*prefs.pins;
+        const item=route.indexOf(o);
+        ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle='#0c151df5';ctx.fill();
+        ctx.lineWidth=isGoal||o===chosen?2.5:1.5;ctx.strokeStyle=color;ctx.stroke();
+        ctx.textAlign='center';ctx.fillStyle=color;
+        ctx.fillText(item>=0?String(item+1):o.group==='hazard'?'!':o.group==='supply'?'$':o.group==='own'?'•':o===places[0]?'Г':'+',x,y);
+        const name=o.title,tw=ctx.measureText(name).width+8;
+        if((prefs.labels&&w>440&&scale>2.65)||isGoal||o===chosen){
+          const tx=clamp(x,tw/2,w-tw/2);
+          ctx.fillStyle='#090d10de';ctx.fillRect(tx-tw/2,y+radius+2,tw,18);
+          ctx.fillStyle=color;ctx.fillText(name,tx,y+radius+11);
+        }
+        overlay.push({x,y,o,radius:Math.max(15,radius+4)});
+      }
+      const [x,y]=playerPoint;
+      ctx.save();ctx.translate(x,y);ctx.rotate(yaw);
+      path(ctx,[[0,-12],[9,9],[0,5],[-9,9]],'#fafbdf','#141617',2);ctx.restore();
+      const direction=q('[data-cmd=north] svg');
+      direction.style.transform='rotate('+state.yaw+'deg)';
+      const scaleMeters=[1,2,5,10,20,50,100].filter(n=>n*scale<84).pop()||1;
+      q('.vp-scale i').style.width=scaleMeters*scale+'px';
+      q('.vp-scale span').textContent=meters(scaleMeters);
+      q('.vp-count').textContent=number.format(count)+' точек';
+      readout.hidden=!target&&!state.slice&&!state.focus;
+      readout.textContent=target?(trip?'В пути · ':'GPS · ')+target.title+' · '+meters(dist(player,target)):
+        state.slice?'Z '+state.z+' ± '+state.radius+' м':'Фокус · 35 м';
+      if(moving)queue();
+    }
+
+    const labels={settings:'Точки',view:'Вид карты',pins:'Значки',places:'Места',route:'Остановки маршрута',layers:'Слои карты'};
+    const range=(key,title,min,max,step=1,units='')=>{
+      const value=state[key]??prefs[key];
+      return '<label class="vp-range">'+title+' <output>'+number.format(value)+units+'</output><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'" data-key="'+key+'" data-units="'+units+'" aria-label="'+title+'"></label>';
+    };
+    function sync(){
+      q('[data-cmd=target]').disabled=!target;
+      for(const button of all('[data-cmd]')){
+        const key=button.dataset.cmd;
+        if(labels[key]||key==='travel')button.setAttribute('aria-pressed',String(key==='travel'?trip:active===key));
+      }
+      const legend=q('.vp-legend');
+      legend.innerHTML='<span>Z, м</span>'+palettes[prefs.color].map((c,i)=>{
+        const z=state.slice?state.z-state.radius+i*state.radius/2:Math.round(23*i/4);
+        return '<span><i style="background:'+c+'"></i>'+z+'</span>';
+      }).reverse().join('');
+      queue();
+    }
+    let placeFilter='all';
+    const placeTabs={all:'Все',own:'Свои',star:'Избр.',hazard:'Зоны'};
+    function filterRows(){
+      const input=content.querySelector('.vp-search');
+      if(!input)return;
+      const text=input.value.trim().toLowerCase().replace(/ё/g,'е');
+      let found=0;
+      for(const row of content.querySelectorAll('.vp-results .vp-row')){
+        const button=row.firstElementChild;
+        const place=active==='places'?places[Number(button.dataset.cmd.split(':')[1])]:null;
+        const match=!place||placeFilter==='all'||(placeFilter==='star'?favorites.has(place):place.group===placeFilter);
+        row.hidden=!match||!button.textContent.toLowerCase().replace(/ё/g,'е').includes(text);
+        if(!row.hidden)found++;
+      }
+      for(const group of content.querySelectorAll('.vp-results'))group.hidden=!group.querySelector('.vp-row:not([hidden])');
+      const empty=content.querySelector('.vp-empty');
+      empty.hidden=!!found;
+      empty.textContent=text?'Совпадений нет':placeFilter==='star'?'Добавь место в избранное через его карточку.':'Своих меток пока нет.';
+    }
+    function open(key){
+      const scroll=active===key?content.scrollTop:0;
+      const query=active===key?content.querySelector('.vp-search')?.value:'';
+      if(key==='places'&&active!==key)placeFilter='all';
+      active=key;
+      panel.hidden=!key;
+      if(key!=='card')chosen=null;
+      if(!key){sync();return}
+      q('.vp-heading h4').textContent=key==='card'?chosen.title:labels[key];
+      let html='';
+      if(key==='view'){
+        html=row(btn('tilt',state.tilt?'3D '+state.tilt+'°':'Сверху',!!state.tilt),btn('focus','Фокус',state.focus))+
+          row(btn('left','−30°'),btn('right','+30°'),btn('rotate','Вращать',manualRotate))+
+          range('tilt','Наклон',0,70,1,'°')+row(btn('slice','Срез Z',state.slice),btn('here','Высота игрока'))+
+          range('z','Высота Z',-1,30,.1,' м')+range('radius','Толщина ±',1,12,1,' м')+row(btn('profile','Разрез гаража →'));
+      }else if(key==='settings'){
+        html=range('limit','Лимит точек',5000,100000)+
+          '<label class="vp-limit">Точно <input type="number" inputmode="numeric" min="5000" max="100000" required value="'+prefs.limit+'" aria-label="Точное число точек"></label>'+
+          row(...[10,50,100].map(v=>btn('limit:'+v,v+' тыс.')))+
+          range('size','Размер',.5,2,.1,'×')+range('light','Яркость',.3,1.5,.1,'×')+
+          '<h5>Цвет по высоте</h5><div class="vp-tiles">'+Object.keys(palettes).map(k=>btn('color:'+k,k,k===prefs.color)).join('')+'</div>';
+      }else if(key==='pins'){
+        html=range('pins','Размер значков',.65,1.4,.05,'×')+row(btn('labels','Названия мест',prefs.labels))+row(btn('layers','Выбрать слои'));
+      }else if(key==='layers'){
+        const group=(title,items)=>'<div class="vp-results"><h5>'+title+'</h5>'+Object.entries(items)
+          .map(([id,label])=>row(btn('layer:'+id,label,!hidden.has(id)))).join('')+'</div>';
+        html='<input type="search" class="vp-search" placeholder="Поиск слоя" aria-label="Поиск слоя">'+
+          row(btn('byZ','Метки по Z',state.byZ),btn('all','Показать всё'))+
+          group('Метки',categories)+group('Облака',sources)+'<p class="vp-empty"></p>';
+      }else if(key==='places'){
+        html='<input type="search" class="vp-search" placeholder="Поиск места" aria-label="Поиск места">'+
+          '<div class="vp-filters">'+Object.entries(placeTabs).map(([key,title])=>btn('filter:'+key,title,key===placeFilter)).join('')+'</div><div class="vp-results">'+
+          places.map((o,i)=>({o,i})).sort((a,b)=>Number(favorites.has(b.o))-Number(favorites.has(a.o))||dist(player,a.o)-dist(player,b.o))
+          .map(({o,i})=>row(btn('place:'+i,(favorites.has(o)?'★ ':'')+o.title+' · '+meters(dist(player,o))),btn('gps:'+i,'Вести'))).join('')+
+          '</div><p class="vp-empty"></p><p>Нажми на пустое место карты, чтобы создать свою метку.</p>';
+      }else if(key==='card'){
+        const idx=route.indexOf(chosen);
+        html='<p>'+categories[chosen.group]+' · '+meters(dist(player,chosen))+'</p>'+
+          row(btn('go',chosen===target?'Снять GPS':'Вести'),btn('zoom','К точке'))+
+          row(btn('add',idx<0?'В маршрут':'Из маршрута',idx>=0),btn('star','Избранное',favorites.has(chosen)))+
+          (chosen===places[0]?row(btn('profile','Разрез гаража →')):'')+
+          (chosen.group==='own'?row(btn('save',places.includes(chosen)?'Удалить метку':'Сохранить метку')):'')+
+          row(btn('places','Все места'),btn('route','Маршрут'));
+      }else if(key==='route'){
+        const total=route.reduce((sum,o,i)=>sum+dist(i?route[i-1]:player,o),0);
+        html=route.length?'<p>'+route.length+' ост. · '+meters(total)+' по прямой</p>'+
+          route.map((o,i)=>row(btn('stop:'+i,(i+1)+' · '+o.title),i?btn('up:'+i,'↑'):'',btn('remove:'+i,'×'))).join('')+
+          row(btn('start','Вести маршрут'),btn('clear','Очистить')):
+          '<p>Выбери метку на карте и нажми «В маршрут». Можно добавить несколько остановок.</p>';
+        html+=row(btn('places','Выбрать места'));
+      }
+      content.innerHTML=html;
+      if(query)content.querySelector('.vp-search').value=query;
+      filterRows();
+      content.scrollTop=scroll;sync();
+    }
+    function travel(o){
+      target=o;
+      trip=follow=Boolean(o);
+      last=0;
+      open('');
+    }
+    function select(o){
+      chosen=o;
+      open('card');
+    }
+    function reset(){
+      Object.assign(state,defaultView(),{focus:false,slice:false});
+      manualRotate=follow=false;canvas.classList.remove('vp-rotate');open('');
+    }
+    function act(command){
+      const [key,arg]=command.split(':'),i=Number(arg);
+      if(!section.hidden&&key!=='profile'){section.hidden=true;map.hidden=false}
+      if(labels[key]){open(active===key?'':key);return}
+      switch(key){
+        case 'profile':
+          open('');
+          trip=follow=false;last=0;map.hidden=true;section.hidden=false;
+          if(!disposeSection)disposeSection=mountSection(q('.vp-section>div'));
+          return;
+        case 'map':sync();return;
+        case 'close':open('');return;
+        case 'back':if(active)open('');else reset();return;
+        case 'hide':case 'show':app.classList.toggle('vp-hidden',key==='hide');open('');return;
+        case 'screen':app.classList.toggle('vp-portrait');queue();return;
+        case 'north':state.yaw=0;break;
+        case 'travel':if(!target){open('places');return}
+          trip=!trip;follow=trip;last=0;break;
+        case 'locate':center(player);follow=true;break;
+        case 'target':if(target)center(target);break;
+        case 'minus':zoom(.8);break;
+        case 'plus':zoom(1.25);break;
+        case 'left':state.yaw-=30;break;
+        case 'right':state.yaw+=30;break;
+        case 'rotate':manualRotate=!manualRotate;canvas.classList.toggle('vp-rotate',manualRotate);open('');return;
+        case 'tilt':state.tilt=state.tilt?0:44;break;
+        case 'focus':state.focus=!state.focus;break;
+        case 'slice':state.slice=!state.slice;break;
+        case 'here':state.z=player.z;state.slice=true;break;
+        case 'layer':if(hidden.has(arg))hidden.delete(arg);else hidden.add(arg);break;
+        case 'all':hidden.clear();break;
+        case 'byZ':state.byZ=!state.byZ;break;
+        case 'color':prefs.color=arg;save();break;
+        case 'limit':prefs.limit=i*1000;save();break;
+        case 'labels':prefs.labels=!prefs.labels;save();break;
+        case 'filter':
+          placeFilter=arg;
+          for(const tab of content.querySelectorAll('.vp-filters button'))tab.setAttribute('aria-pressed',tab.dataset.cmd===command);
+          filterRows();return;
+        case 'gps':travel(places[i]);return;
+        case 'place':center(places[i]);select(places[i]);return;
+        case 'stop':center(route[i]);select(route[i]);return;
+        case 'go':travel(target===chosen?null:chosen);return;
+        case 'zoom':center(chosen);state.zoom=2.4;open('');return;
+        case 'save':
+          if(places.includes(chosen)){
+            places.splice(places.indexOf(chosen),1);favorites.delete(chosen);
+            if(route.includes(chosen))route.splice(route.indexOf(chosen),1);
+            if(target===chosen){trip=false;target=null}
+          }else places.push(chosen);
+          open('');return;
+        case 'star':
+          if(favorites.has(chosen))favorites.delete(chosen);else favorites.add(chosen);
+          if(!places.includes(chosen))places.push(chosen);
+          break;
+        case 'add':
+          if(route.includes(chosen))route.splice(route.indexOf(chosen),1);else route.push(chosen);
+          open('route');return;
+        case 'up':[route[i],route[i-1]]=[route[i-1],route[i]];break;
+        case 'remove':route.splice(i,1);break;
+        case 'start':travel(route[0]);return;
+        case 'clear':route.length=0;trip=follow=false;target=null;break;
+      }
+      open(active);
+    }
+    app.addEventListener('click',e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      sound(b.closest('.vp-under'));
+      if(b.dataset.cmd)act(b.dataset.cmd);
+    });
+    q('.vp-under select').onchange=e=>{prefs.theme=Number(e.target.value);applyTheme();sound(true);sync()};
+    content.onchange=e=>{
+      if(e.target.matches('.vp-limit input')&&!e.target.validity.valid)e.target.value=prefs.limit;
+    };
+    content.oninput=e=>{
+      const input=e.target,key=input.dataset.key;
+      if(input.matches('.vp-search'))return filterRows();
+      if(input.matches('.vp-limit input')){
+        if(!input.validity.valid)return;
+        prefs.limit=input.valueAsNumber;
+        const slider=content.querySelector('[data-key=limit]');
+        slider.value=prefs.limit;
+        slider.previousElementSibling.textContent=number.format(prefs.limit);
+        save();sync();
+        return;
+      }
+      if(!key)return;
+      const val=input.valueAsNumber;
+      if(key==='limit')content.querySelector('.vp-limit input').value=val;
+      if(Object.hasOwn(state,key)){
+        state[key]=val;
+        if(key==='tilt'){
+          const b=q('[data-cmd=tilt]');b.textContent=val?'3D '+val+'°':'Сверху';b.setAttribute('aria-pressed',!!val);
+        }else{
+          state.slice=true;q('[data-cmd=slice]').setAttribute('aria-pressed','true');
+        }
+      }else{prefs[key]=val;save()}
+      input.previousElementSibling.textContent=number.format(val)+input.dataset.units;
+      sync();
+    };
+    let serial=0;
+    const local=e=>{
+      const r=canvas.getBoundingClientRect();
+      return [e.clientX-r.left,e.clientY-r.top];
+    };
+    canvas.onpointerdown=e=>{
+      if(!toMap||!e.isPrimary||e.button!==0)return;
+      canvas.setPointerCapture(e.pointerId);
+      const [x,y]=local(e);
+      drag={x,y,initial:toMap(x,y),yaw:state.yaw,tilt:state.tilt,rotate:e.shiftKey||manualRotate,moved:false};
+    };
+    canvas.onpointermove=e=>{
+      if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
+      const [x,y]=local(e),dx=x-drag.x,dy=y-drag.y;
+      if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+      drag.moved=true;
+      if(drag.rotate){
+        state.yaw=drag.yaw+dx*.6;state.tilt=clamp(Math.round(drag.tilt+dy*.3),0,70);
+      }else{
+        follow=false;
+        const p=toMap(x,y);
+        state.x=clamp(state.x+drag.initial.x-p.x,-135,135);
+        state.y=clamp(state.y+drag.initial.y-p.y,-100,100);
+      }
+      queue();
+    };
+    canvas.onpointerup=e=>{
+      if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
+      if(!drag.moved){
+        const [x,y]=local(e);
+        const hit=overlay.find(o=>Math.hypot(x-o.x,y-o.y)<=o.radius);
+        if(app.classList.contains('vp-hidden'))act('show');
+        else if(active&&!hit)open('');
+        else{select(hit?.o||{...toMap(x,y),title:'Метка '+(++serial),group:'own'});sound()}
+      }
+      drag=null;queue();
+    };
+    canvas.onlostpointercapture=()=>{drag=null;queue()};
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault();
+      zoom(Math.exp(clamp(-e.deltaY*.0015,-.35,.35)));queue();
+    },{passive:false});
+    canvas.onkeydown=e=>{
+      if(!['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','-','+','=','Enter','Home'].includes(e.key))return;
+      e.stopPropagation();e.preventDefault();
+      const dx=Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'),dy=Number(e.key==='ArrowUp')-Number(e.key==='ArrowDown');
+      if(e.key==='Enter'){open('places');return}
+      if(e.key==='Home'){reset();return}
+      if(e.shiftKey){state.yaw+=dx*30;state.tilt=clamp(state.tilt+dy*5,0,70)}
+      else if(dx||dy){center({x:clamp(state.x+dx*10,-135,135),y:clamp(state.y+dy*10,-100,100)})}
+      else zoom(e.key==='-'?.8:1.25);
+      queue();
+    };
+    const observer=new ResizeObserver(queue);
+    observer.observe(canvas);sync();
+    return ()=>{
+      gone=true;clearInterval(timer);observer.disconnect();cancelAnimationFrame(frame);
+      disposeSection?.();
+      if(mediaTail)mediaTail.leave(null,[touchSound,buttonSound]);
+      else{touchSound.pause();buttonSound.pause()}
+      app.remove();
     };
   };
 })();

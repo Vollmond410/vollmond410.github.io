@@ -96,7 +96,10 @@ window.createCommandTools=({T,root,metal,group,mesh,box,cyl,bolt},lathe)=>{
       end.scale.setScalar(r/17);
       end.visible=r>0;
     }
-    // Сменная пластина, подкладка, державка и прижим.
+    // Передняя державка. X станка растёт к оператору (+Z сцены).
+    // Лицевая сторона пластины и винт обращены вверх, как в «ЧПУ».
+    tool.rotation.x=Math.PI/2;
+    tool.scale.z=-1;
     function prism(points,z,depth,mat,bevel=.13){
       const shape=new T.Shape(points.map(p=>new T.Vector2(...p)));
       const geo=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,
@@ -114,6 +117,18 @@ window.createCommandTools=({T,root,metal,group,mesh,box,cyl,bolt},lathe)=>{
     box(tool,body,19,30,17,7,37,-5,.9);
     box(tool,iron,15,16,5.5,7,32,5,.55);
     for(const x of [3.4,10.6])bolt(tool,x,29,7.74,2.45,'z');
+    const slide=group(root);
+    box(slide,body,32,12,34,7,-19,39,.8);
+    box(slide,iron,52,10,43,9,-30,42,.8);
+    box(slide,dark,55,5,45,9,-37,42,.6);
+    // Пиноль задней бабки. При полном выдвижении вершина доходит до X сцены = 28.
+    const tail=group(root),quill=group(tail);
+    const cone=turned(quill,silver,[[0,0],[5.6,9.7],[5.6,12],[6.3,12],[6.3,16],[8,16],[8,45]]);
+    cone.rotation.z=-Math.PI/2;
+    cyl(tail,iron,11,26,69,0,0,'x');
+    cyl(tail,satin,11.3,2,56,0,0,'x');
+    box(tail,body,22,44,25,76,-10,0,1.3);
+    box(tail,iron,31,9,38,77,-36,0,1);
     box(root,black,340,150,9,0,0,-55);
     for(let i=0;i<7;i++)box(root,dark,340,12.2,3,0,-31+i*13,-49,.5);
     box(root,body,320,10,140,0,-48,0);
@@ -122,10 +137,13 @@ window.createCommandTools=({T,root,metal,group,mesh,box,cyl,bolt},lathe)=>{
       box(root,iron,320,2,17,0,-37.5,z,.4);
     }
     return {
-      camera:{target:[-4,11.4,0],width:137,yaw:.46,pitch:.2},
-      pose(x,y,z,angle,on,drill,cut,t){
+      camera:{target:[-3,0,10],width:143,yaw:.4,pitch:.57},
+      pose(x,y,z,angle,on,drill,cut,t,extension){
         rotor.rotation.x=angle;
-        tool.position.set(x,y,z);
+        tool.position.set(x,0,y);
+        slide.position.copy(tool.position);
+        tail.visible=extension!=null;
+        if(tail.visible)quill.position.x=46-18*extension;
         head.position.copy(tool.position);
         stock(cut);
         coolant(on,t??angle/tau);

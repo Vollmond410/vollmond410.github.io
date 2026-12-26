@@ -2323,7 +2323,7 @@
     function point(e) {
       const canvas=e.target;
       if(e.pointerType!=='mouse' || !fine.matches ||
-        !canvas.matches('.vm-stage canvas,canvas.sp-canvas,.ct-view canvas,.af-stage canvas,[data-example="shelter"] canvas'))return clear();
+        !canvas.matches('.vm-stage canvas,canvas.sp-canvas,.ct-view canvas,.af-stage canvas'))return clear();
       if(target!==canvas) {
         clear();
         target=canvas;
@@ -2481,7 +2481,8 @@
     register('simulation','kt-workspace.css kt-sim.css kt-sim.js','mountKtSim');
     register('feed','kt-workspace.css demos.css engineering.css rpm.css rpm.js engineering.js','mountEngineeringDemo');
     register('cnc','cnc.css rpm.css rpm.js three.min.js cnc-stage.js cnc-lathe.js cnc-mill.js cnc-wire.js cnc.js','mountCnc');
-    register('world ui','demos.css demos.js','mountWorkDemo');
+    register('camp brush ui hideouts shelter','world-editor.css three.min.js world-kit.js world-stage.js world-editor.js','mountWorldEditor');
+    register('world','world-editor.css three.min.js world-kit.js world-bridge.js world-stage.js world-editor.js','mountWorldEditor');
     register('auger labelroll pitch','auger.css rpm.css rpm.js three.min.js auger.js','mountAuger');
     register('rollcad','auger.css auger.js','mountAuger');
     register('docs guide','kt-workspace.css exhibits.css exhibits.js rpm.css rpm.js three.min.js cnc-stage.js command-book.js command-path.js command-tools.js command-view.js command-lab.css command-lab.js','mountCommandLab');
@@ -2491,11 +2492,6 @@
     register('mech','mech.css three.min.js dread.js mech.js','mountMech');
     register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js','mountCassette');
     register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js','mountAirfield');
-    register('shelter','demos.css shelter.js','mountShelterDemo');
-    register('restoration','demos.css restoration.css restoration.js','mountRestorationDemo');
-    // После находки в амбаре можно перейти к восстановлению, не меняя вкладку.
-    register('barn','demos.css restoration.css ash.css restoration.js ash.js','mountAsh');
-    register('race gather camp brush hideouts','ash.css ash.js','mountAsh');
 
     // Отделяем уже звучащие записи от демо только на время затухания.
     const mediaTail=(()=>{
@@ -2687,6 +2683,7 @@
       ['guide','M12 6Q8 3 2 4v15q7-1 10 2 3-3 10-2V4q-6-1-10 2v15']
     ].map(([keys,icon,title])=>({keys:keys.split(' '),icon,title}));
     const ktState={check:{},sim:{},work:{},calc:{}};
+    let worldState={};
     function modeButton(key,label,icon){
       const b=make('button');
       b.type='button';
@@ -2739,7 +2736,7 @@
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
-      const model=['cnc','docs','guide','cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
+      const model=current.group==='world'||['cnc','docs','guide','cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
       const label=make('span','',model?'Загрузка 3D-сцены…':'Загрузка примера…');
       const progress=make('progress','vm-progress');
       progress.setAttribute('aria-label','Загружено ресурсов');
@@ -2774,6 +2771,7 @@
         }
         else if(mount==='mountKtCheck')cleanup=window[mount](demo,ktState.check);
         else if(mount==='mountKtSim')cleanup=window[mount](demo,ktState.sim);
+        else if(mount==='mountWorldEditor')cleanup=window[mount](demo,id,worldState);
         else if(id==='feed'||id==='compare')cleanup=window[mount](demo,id==='feed'?'kontur':id,ktState.calc);
         else cleanup=window[mount](demo,id,mediaTail,inspectModel,template?load:null,loadingSketch);
         lastView=demo.getBoundingClientRect();
@@ -2900,6 +2898,7 @@
       teardown();
       // Текст введённых для проверки программ и отметки хранятся только в открытом портфолио.
       ktState.check={};ktState.sim={};ktState.work={};ktState.calc={};
+      worldState={};
       if(!location.hash.startsWith('#demo-'))return;
       if(history.state?.gallery) history.back();
       else location.hash='portfolio';
