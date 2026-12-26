@@ -1,0 +1,251 @@
+// Учебная выборка закрытого паза. X вдоль плиты, Y вверх, Z к зрителю.
+window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt}) => {
+  const steel=metal(0x889299,.32), iron=metal(0x303b48,.47,.54);
+  const dark=metal(0x191f24,.4,.58), black=metal(0x070b10,.75,.22);
+  const shine=metal(0xe4e7e9,.22,.85), alloy=metal(0xb8c1c6,.35,.72);
+  const nitride=metal(0xd8a650,.26,.76), bronze=metal(0x866133,.36);
+  const body=metal(0x334a60,.61,.32);
+  const sides=[-1,1], tau=2*Math.PI;
+
+  // Стол с Т-пазами, основание тисков, две стальные губки и параллельки.
+  box(root,black,540,14,353,0,-59,0);
+  for(let i=-5;i<=5;i++) box(root,iron,540,9,26,0,-49,32*i,.65);
+  box(root,body,185,10,124,0,-39.5,0,2);
+  box(root,iron,160,9,112,0,-30,0,1.3);
+  for(const s of sides){
+    box(root,steel,125,6.6,10,0,-22.3,s*22,.25);
+    box(root,body,150,19,19,0,-16,s*46,1.4);
+    box(root,steel,150,21,6,0,-15,s*33,.35);
+    box(root,alloy,150,1,6,0,-4.75,s*33,.2);
+    box(root,dark,149,1.2,1.6,0,-7,s*37.4,.15);
+    for(const k of sides){
+      cyl(root,dark,5.4,1,s*85,-34,k*32);
+      bolt(root,s*85,-33.5,k*32,3.8);
+      cyl(root,black,4.4,.35,s*46,-16,k*55.5,'z');
+    }
+    bolt(root,s*46,-16,55.55,3.2,'z');
+    box(root,steel,14,1.2,104,s*70,-25,0,.2);
+  }
+  cyl(root,steel,9,6,0,-20,57,'z');
+  cyl(root,dark,7.6,1,0,-20,60.2,'z');
+  cyl(root,steel,5.8,11,0,-20,65,'z',6);
+
+  // Риска после торцевого фрезерования. Координаты привязаны к заготовке,
+  // поэтому текстура не растягивается при изменении длины паза.
+  function finish(cut){
+    const w=768,h=384,data=new Uint8Array(w*h*4);
+    let seed=812;
+    for(let j=0;j<h;j++){
+      const z=60*(j/h-.5);
+      const sweep=Math.sqrt(Math.max(0,(cut?64:1960)-z*z))*w/130;
+      for(let i=0;i<w;i++){
+        seed=Math.imul(seed,1664525)+1013904223|0;
+        const x=i+sweep;
+        const shade=219+9*Math.sin(x*2.35)+6*Math.sin(x*.17)+6*Math.sin(j*2.8)+14*(seed/2147483648);
+        const offset=(j*w+i)*4;
+        data[offset]=data[offset+1]=data[offset+2]=shade;
+        data[offset+3]=255;
+      }
+    }
+    const tex=new T.DataTexture(data,w,h);
+    tex.generateMipmaps=true;
+    tex.magFilter=T.LinearFilter;
+    tex.minFilter=T.LinearMipmapLinearFilter;
+    tex.anisotropy=4;
+    tex.needsUpdate=true;
+    const mat=(cut?steel:alloy).clone();
+    mat.map=tex;
+    mat.roughnessMap=tex;
+    mat.roughness=cut ? .53 : .43;
+    if(cut)mat.color.setHex(0x82919c);
+    return mat;
+  }
+  const skin=finish(false), floor=finish(true);
+  const flank=metal(0x667684,.39,.68);
+  const xMax=65, zMax=30, radius=8, limit=39;
+  // Боковая поверхность без крышки. Фаска на наружных рёбрах.
+  const outline=[[61,-30],[65,-26],[65,26],[61,30],[-61,30],[-65,26],[-65,-26],[-61,-30]];
+  const profile=new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z)));
+  const wall=new T.ExtrudeGeometry(profile,{depth:9,bevelEnabled:false});
+  wall.rotateX(-Math.PI/2);
+  mesh(root,wall,alloy,0,-19,0);
+  const edgePoints=[];
+  for(let i=0;i<outline.length;i++){
+    const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
+    edgePoints.push(x,0,z,u,0,v,u,-10,v,x,0,z,u,-10,v,x,-10,z);
+  }
+  const edgeGeo=new T.BufferGeometry();
+  edgeGeo.setAttribute('position',new T.Float32BufferAttribute(edgePoints,3));
+  edgeGeo.computeVertexNormals();
+  mesh(root,edgeGeo,alloy);
+
+  // Поля по сторонам от паза с четырьмя предварительно обработанными отверстиями.
+  const uvX=x=>x/(2*xMax)+.5,uvZ=z=>z/(2*zMax)+.5;
+  for(const side of sides){
+    const rim=[[-65,8],[65,8],[65,26],[61,30],[-61,30],[-65,26]];
+    const shape=new T.Shape(rim.map(([x,z])=>new T.Vector2(x,-side*z)));
+    for(const end of sides){
+      const x=52*end,z=19*side;
+      const hole=new T.Path();
+      hole.absarc(x,-z,4.8,0,tau);
+      shape.holes.push(hole);
+      const bore=new T.LatheGeometry([[4.8,0],[4.4,-.4],[4.4,-2.4],[2.65,-2.4],[2.65,-9.99]]
+        .map(p=>new T.Vector2(...p)),48);
+      mesh(root,bore,steel,x,0,z);
+      cyl(root,black,2.7,.1,x,-9.7,z);
+    }
+    const cap=new T.ShapeGeometry(shape,24);
+    cap.rotateX(-Math.PI/2);
+    const {position,uv}=cap.attributes;
+    for(let i=0;i<position.count;i++) uv.setXY(i,uvX(position.getX(i)),uvZ(position.getZ(i)));
+    mesh(root,cap,skin);
+  }
+
+  // В каждом продольном сечении ширины паза положение круглой кромки
+  // задаёт хорда. Независимые участки дна сохраняют ступень между проходами.
+  const N=48;
+  const stations=Array.from({length:N+1},(_,i)=>{
+    const a=Math.PI*(i/N-.5);
+    return {z:radius*Math.sin(a),w:radius*Math.cos(a)};
+  });
+  function strip(mat,dir=1){
+    const geo=new T.BufferGeometry(), size=2*(N+1);
+    const pos=new T.BufferAttribute(new Float32Array(size*3),3).setUsage(T.DynamicDrawUsage);
+    const normal=new T.BufferAttribute(new Float32Array(size*3),3);
+    const uv=new T.BufferAttribute(new Float32Array(size*2),2).setUsage(T.DynamicDrawUsage);
+    const indices=[];
+    for(let i=0;i<N;i++){
+      const j=2*i;
+      indices.push(j,j+2,j+3,j,j+3,j+1);
+    }
+    geo.setIndex(indices);
+    geo.setAttribute('position',pos);
+    geo.setAttribute('normal',normal);
+    geo.setAttribute('uv',uv);
+    const panel=mesh(root,geo,mat);
+    panel.frustumCulled=false;
+    return (left,right,y0,y1,curve=0)=>{
+      for(let i=0;i<=N;i++){
+        const {z,w}=stations[i];
+        const a=left(w),b=right(w),j=2*i;
+        pos.setXYZ(j,a,y0,z);
+        pos.setXYZ(j+1,b,y1,z);
+        uv.setXY(j,uvX(dir*a),uvZ(z));
+        uv.setXY(j+1,uvX(dir*b),uvZ(z));
+        for(let k=j;k<=j+1;k++)normal.setXYZ(k,curve*w/radius,curve?0:1,curve?-z/radius:0);
+      }
+      pos.needsUpdate=uv.needsUpdate=normal.needsUpdate=true;
+    };
+  }
+  const before=strip(skin),after=strip(skin),first=strip(floor),second=strip(floor,-1);
+  const startArc=strip(flank),endArc=strip(flank),stepArc=strip(flank);
+  const flats=sides.map(side=>[0,1].map(()=>{
+    const plane=mesh(root,new T.PlaneGeometry(1,1),flank,0,0,side*radius);
+    if(side>0)plane.rotation.y=Math.PI;
+    return plane;
+  }));
+  const left=w=>-limit-w;
+  const outerLeft=()=>-xMax,outerRight=()=>xMax;
+  before(outerLeft,left,0,0);
+  function stock(x1,x2,d1,d2){
+    const right=w=>x1+w;
+    const split=d2>0?w=>x2-w:right;
+    // До контакта нет даже отпечатка фрезы на исходной поверхности.
+    after(d1>0?right:left,outerRight,0,0);
+    first(d1>0?left:split,split,-d1,-d1);
+    second(split,right,-d1-d2,-d1-d2);
+    startArc(left,left,0,-d1,1);
+    endArc(right,right,-d1-d2,0,-1);
+    stepArc(split,split,-d1,-d1-d2,1);
+    for(const [a,b] of flats){
+      a.position.x=(x1-limit)/2;a.position.y=-d1/2;
+      a.scale.set(x1+limit,d1,1);
+      b.position.x=(x1+x2)/2;b.position.y=-d1-d2/2;
+      b.scale.set(x1-x2,d2,1);
+      a.visible=d1>0&&x1>-limit;
+      b.visible=d2>0&&x1>x2;
+    }
+  }
+
+  // Шпиндель, оправка, прорезная гайка цанги и цельная концевая фреза.
+  const spindle=group(root);
+  const turned=(mat,profile)=>mesh(spindle,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),64),mat);
+  cyl(spindle,alloy,8,11.52,0,26.24,0);
+  cyl(spindle,steel,10,4,0,30,0);
+  turned(dark,[[9.8,30],[14.5,30],[16,31.8],[16,43],[15,44],[0,44]]);
+  cyl(spindle,steel,16.2,.65,0,42,0);
+  for(let k=0;k<8;k++){
+    const notch=group(spindle);
+    notch.rotation.y=k*tau/8;
+    box(notch,black,3.8,7.8,.5,0,36,15.92,.17);
+    box(notch,steel,.45,7.7,.3,1.95,36,16,.08);
+  }
+  turned(steel,[[12,43],[12,47],[16,59],[16,62],[23,62],[24,63],[24,67],[22,68],[22,70],[24,71],[24,75],[23,76],[19,76],[19,82]]);
+  cyl(spindle,shine,16.25,.84,0,60,0);
+  cyl(spindle,iron,31,48,0,106,0);
+  cyl(spindle,alloy,30,2,0,82,0);
+  cyl(spindle,dark,27,3,0,80,0);
+
+  // Переменный радиус вдоль дуги зуба даёт винтовую канавку и узкую ленточку.
+  const tooth=[[0,8],[.08,8],[.28,7.25],[.52,5.35],[.7,4.9],[.85,5.4],[1,8]];
+  for(const [lo,hi,mat] of [[0,1,shine],[1,3,nitride],[3,5,bronze],[5,6,nitride]]){
+    const vertices=[],faces=[];
+    for(let j=0;j<4;j++){
+      for(let h=0;h<=32;h++){
+        for(let i=lo;i<=hi;i++){
+          const [fraction,r]=tooth[i], a=(j+fraction)*tau/4+h*.045;
+          const radius=r+(8-r)*Math.max(0,(h-27)/5),p=vertices.length/3;
+          vertices.push(radius*Math.cos(a),h*.64,radius*Math.sin(a));
+          if(h===32||i===hi)continue;
+          const q=p+hi-lo+1;
+          faces.push(p,q,q+1,p,q+1,p+1);
+        }
+      }
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geo.setIndex(faces);geo.computeVertexNormals();
+    mesh(spindle,geo,mat);
+  }
+  cyl(spindle,bronze,5,.3,0,.16,0);
+  for(let i=0;i<4;i++){
+    const toothEnd=group(spindle);
+    toothEnd.rotation.y=i*tau/4;
+    box(toothEnd,nitride,7.7,.32,.82,4,.16,.29,.12);
+  }
+
+  // Короткие завитки. Фазы зависят от позиции на шкале, а не от порядка кадров.
+  const curl=new T.CatmullRomCurve3(Array.from({length:13},(_,i)=>new T.Vector3(
+    Math.sin(i*.65)*.63,i*.15,Math.cos(i*.65)*.63)));
+  const curls=new T.TubeGeometry(curl,14,.18,4);
+  const chips=Array.from({length:18},(_,i)=>mesh(root,curls,i%3?shine:steel));
+  let prev=-1;
+  const ramp=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
+  const phases=[
+    {at:0,name:'Подвод'},
+    {at:.08,name:'Первый проход'},
+    {at:.49,name:'Второй проход'},
+    {at:.90,name:'Отвод'}
+  ];
+  return {
+    camera:{target:[0,4,0],width:202,yaw:.29,pitch:.76},
+    duration:22, phases,
+    update(t,angle,playing){
+      const x1=limit*(2*ramp(t,.14,.49)-1), x2=limit*(1-2*ramp(t,.55,.90));
+      const d1=3*ramp(t,.08,.14),d2=3*ramp(t,.49,.55);
+      const x=t<.49?x1:x2,y=15*(1-ramp(t,0,.08))-d1-d2+23*ramp(t,.90,.98);
+      if(t!==prev){stock(x1,x2,d1,d2);prev=t;}
+      spindle.position.set(x,y,0);
+      spindle.rotation.y=angle;
+      const cut=t>=.08&&t<.90;
+      chips.forEach((c,i)=>{
+        c.visible=playing&&cut;
+        if(!c.visible)return;
+        const f=(t*73+i*.618)%1,dir=i*2.4+t*5,r=8.5+f*(7+i%9);
+        c.position.set(x+r*Math.cos(dir),.65+f*(1-f)*(10+i%6*4),r*Math.sin(dir));
+        c.rotation.set(i*2+f*7,dir+f*8,i-f*4);
+      });
+      return {point:[x,0,0],cut,readout:'Глубина '+(d1+d2).toFixed(1).replace('.',',')+' мм'};
+    }
+  };
+};

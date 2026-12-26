@@ -1,0 +1,64 @@
+/* Интерактивный просмотр обработки. */
+#work[data-example=cnc]:not(.expanded) {width:min(1360px,96vw)}
+#work[data-example=cnc]:not(.expanded):not(.mobile-work) .work-body{grid-template-columns:minmax(0,.52fr) minmax(0,1.3fr);gap:clamp(16px,2.1vw,32px);padding:clamp(16px,2vw,30px)}
+.cn-lab{
+  --cn-line:#363c43;--cn-tone:var(--accent-light);--cn-back:#171a1d;
+  container-type:inline-size;background:#101316;color:#e8e9e9;
+  border:1px solid var(--cn-line);font:400 16px/1.2 Terminus,monospace;text-align:left;
+  min-width:0;letter-spacing:normal;text-transform:none;
+}
+.cn-lab *{box-sizing:border-box}
+.cn-lab [hidden]{display:none!important}
+.cn-lab :is(button,select){
+  display:flex;justify-content:center;align-items:center;gap:7px;min-height:36px;
+  min-width:0;line-height:1.13;font:inherit;color:#dcdee1;
+  background:var(--cn-back);border:1px solid var(--cn-line);cursor:pointer;padding:6px;
+}
+.cn-lab svg{display:block;flex:none}
+.cn-lab button:hover,.cn-lab button[aria-pressed=true]:not([data-play]){color:var(--cn-tone);border-color:var(--cn-tone)}
+.cn-lab :focus-visible{outline:2px solid #fff;outline-offset:-3px}
+.cn-tabs,.cn-phases{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.cn-tabs button,.cn-phases button{border:0;border-bottom:2px solid transparent;min-height:43px;background:#141719}
+.cn-tabs button{font-size:clamp(16px,2.65cqw,20px)}
+.cn-tabs button+button,.cn-phases button+button{border-left:1px solid var(--cn-line)}
+.cn-lab :is(.cn-tabs,.cn-phases) button[aria-pressed=true]{background:color-mix(in srgb,var(--cn-tone) 10%,#121518);border-bottom-color:currentColor}
+.cn-view{position:relative;isolation:isolate;height:clamp(244px,min(48cqw,46dvh),510px);background:radial-gradient(ellipse at 42% 34%,#39424a,#0c1015)}
+#work.expanded .cn-view{height:clamp(250px,min(58cqw,60dvh),810px)}
+.cn-view canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%;touch-action:none;cursor:grab}
+.cn-view canvas:active{cursor:grabbing}
+.cn-view canvas+canvas{object-fit:contain;touch-action:auto;cursor:default}
+.cn-tools,.cn-follow{position:absolute;bottom:10px;display:flex;gap:4px;}
+.cn-tools{right:10px}
+.cn-view .cn-follow{left:10px;padding-inline:11px}
+.cn-view button{background:#0b0f13e8;border-color:#9098a457;min-width:36px}
+.cn-info,.cn-rpm,.cn-drive{padding:9px 16px;border-block-start:1px solid var(--cn-line)}
+.cn-info{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;color:#b6bfc7;font-size:16px}
+.cn-info b{margin-left:auto;color:var(--cn-tone);font-weight:400}
+.cn-info output{color:white}
+.cn-phases{border-block-start:1px solid var(--cn-line)}
+.cn-phases button{font-size:16px;min-height:37px}
+.cn-drive{display:grid;align-items:center;grid-template-columns:104px 38px 38px minmax(0,1fr) 4ch 68px;gap:9px}
+.cn-drive button[data-play]{background:var(--cn-tone);color:#100e0b;border-color:transparent;font-size:18px}
+.cn-drive select{height:100%;color-scheme:dark;font-family:inherit}
+.cn-drive output{text-align:right}
+.cn-drive input,.cn-rpm input[type=range]{width:100%;min-width:0;height:32px;cursor:pointer;margin:0;accent-color:var(--cn-tone)}
+.cn-tip{padding:8px 16px;border-top:1px solid var(--cn-line);font-size:14px;color:#acb5bf;line-height:1.25}
+@container(max-width:565px){
+  .cn-lab .cn-view{height:clamp(210px,60cqw,310px)}
+  .cn-tabs{grid-template-columns:1fr 1.05fr 1.37fr}
+  .cn-tabs button,.cn-phases button{font-size:clamp(13px,4cqw,16px);padding-inline:1px}
+  .cn-phases:has(button:nth-child(4)){grid-auto-flow:row;grid-template-columns:1fr 1fr}
+  .cn-info,.cn-drive,.cn-rpm,.cn-tip{padding:6px 9px}
+  .cn-info{gap:4px 10px;font-size:15px}
+  .cn-info span{width:100%}
+  .cn-info b{margin:0 auto 0 0}
+  .cn-drive{grid-template-columns:1fr 38px 38px auto 64px;gap:4px 6px}
+  .cn-drive input{grid-row:1;grid-column:1/-1}
+  .cn-drive output{margin-inline:4px}
+  .cn-lab .cn-rpm input[type=range]{flex-basis:100%;order:1}
+  .cn-view .cn-follow{left:5px;font-size:14px;padding-inline:6px}
+  .cn-tools,.cn-follow{bottom:5px;gap:2px}
+  .cn-tools{right:5px}
+}
+@container(max-width:335px){.cn-follow svg,.cn-drive [data-play] svg{display:none}.cn-tabs button{font-size:13px}.cn-view .cn-follow{font-size:13px}.cn-drive{gap:4px}.cn-drive button[data-play]{font-size:16px;gap:2px}}
+@media(pointer:coarse){.cn-lab .cn-view button{min-width:42px}.cn-lab :is(button,select){min-height:44px}}

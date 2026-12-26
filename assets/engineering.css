@@ -45,33 +45,6 @@
   font-size: .88em;
   white-space: nowrap;
 }
-.work-demo .wd-board .eng-caption {
-  font-size: clamp(14px, 3cqw, 18px);
-  color: #d3ced1;
-  padding: 0 12px 12px;
-  min-height: calc(2.4em + 12px);
-  display: grid;
-  align-content: center;
-  text-align: center;
-  text-wrap: balance;
-  background: #101011;
-}
-.work-demo .wd-controls.eng-modes {
-  grid-template-columns: 1fr 1.1fr 1.4fr;
-  gap: 1cqw;
-  padding: 2cqw;
-  font-size: clamp(13px, 4.65cqw, 18px);
-}
-.work-demo .wd-controls.eng-modes button {
-  padding: 3px 1px;
-  min-width: 0;
-  min-height: 44px;
-}
-.work-demo .wd-controls.eng-modes button[aria-pressed=true] {
-  border-color: var(--accent-light);
-  color: var(--accent-light);
-  background: var(--accent-dark);
-}
 @container (max-width: 425px) {
   .eng-rpm input[type=range]{order:1;flex-basis:100%}
   .work-demo .eng-result b[data-substitution] {white-space:normal;overflow-wrap:anywhere}

@@ -2480,7 +2480,7 @@
     register('diagnostics','kt-workspace.css kt-check.css kt-check.js','mountKtCheck');
     register('simulation','kt-workspace.css kt-sim.css kt-sim.js','mountKtSim');
     register('feed','kt-workspace.css demos.css engineering.css rpm.css rpm.js engineering.js','mountEngineeringDemo');
-    register('cnc','demos.css engineering.css engineering.js','mountEngineeringDemo');
+    register('cnc','cnc.css rpm.css rpm.js three.min.js cnc-stage.js cnc-lathe.js cnc-mill.js cnc-wire.js cnc.js','mountCnc');
     register('world ui','demos.css demos.js','mountWorkDemo');
     register('auger labelroll pitch','auger.css rpm.css rpm.js three.min.js auger.js','mountAuger');
     register('rollcad','auger.css auger.js','mountAuger');
@@ -2739,7 +2739,7 @@
       const ticket=++generation;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
-      const model=['cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
+      const model=['cnc','cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
       const label=make('span','',model?'Загрузка 3D-сцены…':'Загрузка примера…');
       const progress=make('progress','vm-progress');
       progress.setAttribute('aria-label','Загружено ресурсов');
