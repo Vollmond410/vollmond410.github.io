@@ -21,12 +21,15 @@ window.createWorldStage=(host,id)=>{
   canvas.setAttribute('aria-label','3D-сцена. Поворот стрелками, приближение клавишами плюс и минус');
   host.append(canvas);
   renderer.shadowMap.enabled=true;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.09;
   scene.background=new T.Color(0x9ca9ab);
   scene.fog=new T.FogExp2(scene.background,river?.016:workshop?.019:.014);
-  scene.add(new T.HemisphereLight(0xdbf1ff,0x89796f,1.43));
+  const hemi=new T.HemisphereLight(0xdbf1ff,0x89796f,1.43);
+  scene.add(hemi);
   const sun=new T.DirectionalLight(0xffddb5,2.85);
   sun.position.set(-23,32,14);sun.castShadow=true;
   sun.shadow.mapSize.set(1536,1536);
@@ -98,7 +101,19 @@ window.createWorldStage=(host,id)=>{
   const pos=terrain.attributes.position;
   for(let i=0;i<pos.count;i++)pos.setY(i,terrainHeight(pos.getX(i),pos.getZ(i)));
   terrain.computeVertexNormals();
-  mesh(terrain,new T.MeshStandardMaterial({map:ground,bumpMap:ground,bumpScale:.21,roughness:.92}));
+  const soil=mesh(terrain,new T.MeshStandardMaterial({map:ground,bumpMap:ground,bumpScale:.21,roughness:.92}));
+  // Снег задерживается на неровностях. Колеи и разметка просвечивают сквозь наст.
+  const snowCover={value:0},wetness={value:0};
+  soil.material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{snowCover,wetness});
+    shader.fragmentShader='uniform float snowCover, wetness;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float grain = smoothstep(.032, .21, diffuseColor.r);
+      float cover = smoothstep(.1, 1.15, snowCover * (.75 + .55 * grain));
+      diffuseColor.rgb *= 1. - wetness * (.58 - grain * .23);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.71,.81,.9) * (.77 + .23 * grain), cover);
+    `);
+  };
   if(river){
     const ripple=paint(512,(c,n)=>{
       c.fillStyle='#395962';c.fillRect(0,0,n,n);
@@ -145,13 +160,165 @@ window.createWorldStage=(host,id)=>{
   track(outline.geometry);track(outline.material);
   const ring=mesh(new T.RingGeometry(.978,1,80),new T.MeshBasicMaterial({color:tint,side:T.DoubleSide,depthTest:false,transparent:true,opacity:.95}));
   ring.rotation.x=-Math.PI/2;ring.renderOrder=11;ring.visible=false;
-  const objects=new Map();
-  let raf,disposed=false;
+  const objects=new Map(),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const badge=document.createElement('span'),measure=document.createElement('output');
+  badge.className='we-step';measure.className='we-gap';
+  badge.hidden=measure.hidden=true;host.append(badge,measure);
+  const segment=track(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]));
+  const ruler=new T.Line(segment,track(new T.LineDashedMaterial({color:0xffe6aa,dashSize:.28,gapSize:.14,
+    transparent:true,depthTest:false,depthWrite:false})));
+  ruler.frustumCulled=false;ruler.renderOrder=12;ruler.visible=false;scene.add(ruler);
+  const mid=new T.Vector3();
+  function nearest(point,key){
+    let best=Infinity,other;
+    if(point)for(const obj of objects.values()){
+      if(obj.userData.key===key)continue;
+      const d=point.distanceTo(obj.position);
+      if(d<best){best=d;other=obj}
+    }
+    ruler.visible=!!other;measure.hidden=!other;
+    if(other){
+      segment.setFromPoints([point,other.position]);ruler.computeLineDistances();
+      mid.copy(point).lerp(other.position,.5);
+      measure.textContent='До №'+other.userData.key+' · '+best.toFixed(2)+' м';
+    }
+    refresh();
+  }
+  const ghostMat=track(new T.MeshBasicMaterial({color:0x8bf6dd,transparent:true,opacity:.38,depthWrite:false}));
+  let ghost;
+  function preview(type,point){
+    if(ghost&&ghost.name!==type){scene.remove(ghost);ghost=null}
+    if(type){
+      if(!ghost){
+        ghost=kit.make(type);
+        ghost.traverse(node=>{if(node.isMesh){node.material=ghostMat;node.castShadow=false}});
+        scene.add(ghost);
+      }
+      ghost.position.copy(point);
+    }
+    nearest(point);
+  }
+  // Оси редактора соответствуют подписи координат в панели. Z направлена вверх.
+  const gizmo=new T.Group();scene.add(gizmo);
+  const axes=['X','Y','Z'].map((name,i)=>{
+    const color=['#ff796c','#8de987','#78c5ff'][i];
+    const direction=[new T.Vector3(1,0,0),new T.Vector3(0,0,-1),new T.Vector3(0,1,0)][i];
+    const mat=new T.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+    const rod=mesh(new T.CylinderGeometry(.019,.019,.78,8),mat,gizmo);
+    const tip=mesh(new T.ConeGeometry(.076,.19,12),mat,gizmo);
+    for(const shape of [rod,tip]){
+      shape.renderOrder=13;shape.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction);
+      shape.position.copy(direction).multiplyScalar(shape===rod?.39:.87);
+    }
+    const button=document.createElement('button');
+    button.type='button';button.className='we-axis';button.textContent=name;button.hidden=true;
+    button.title='Перетащи по '+name+' или нажми стрелку';
+    button.setAttribute('aria-label',button.title);
+    button.style.setProperty('--axis',color);host.append(button);
+    return {button,direction,field:['x','z','y'][i],sign:i===1?-1:1};
+  });
+  let selected,handles=false;
+  function screen(point,w,h){
+    const p=point.clone().project(camera);
+    return {x:w*(1+p.x)*.5,y:h*(1-p.y)*.5,visible:p.z<=1&&p.z>=-1};
+  }
+  function drawHelpers(w,h){
+    const move=(el,p)=>{el.style.left=p.x+'px';el.style.top=p.y+'px'};
+    if(ruler.visible){
+      const p=screen(mid,w,h);
+      p.x=clamp(p.x,73,w-73);p.y=clamp(p.y,28,h-18);move(measure,p);
+    }
+    gizmo.visible=!!(handles&&outline.visible&&!ghost);
+    if(!gizmo.visible){for(const axis of axes)axis.button.hidden=true;return}
+    const origin=outline.box.getCenter(gizmo.position),a=screen(origin,w,h);
+    const unit=camera.position.distanceTo(origin)*2*Math.tan(camera.fov*deg/2)/h;
+    const length=(w<520?67:82)*unit;
+    gizmo.scale.setScalar(length);
+    for(const axis of axes){
+      const {button,direction}=axis;
+      const p=screen(origin.clone().addScaledVector(direction,length),w,h);
+      let dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy);
+      // В торец ось не проецируется. Оставляем захват рядом с центром.
+      if(d<19){dx=0;dy=-19;d=19}
+      const step=Math.min(unit*2,length/d)/d;
+      axis.sx=dx*step;axis.sy=dy*step;
+      const end={x:clamp(a.x+dx*(1+16/d),20,w-20),y:clamp(a.y+dy*(1+16/d),20,h-20)};
+      button.hidden=!a.visible||!p.visible||a.x<0||a.x>w||a.y<0||a.y>h;move(button,end);
+    }
+  }
+  const lamps=Array.from({length:2},()=>{
+    const bulb=new T.PointLight(0xffbf72,0,16,2);scene.add(bulb);return bulb;
+  });
+  const day=host.querySelector('[data-do=night]');
+  let darkness=0,raf,disposed=false,last=0,build=null;
+  const stages=['Рельеф','Постройки','Ограждения','Техника','Растительность','Свет'];
+  const phases={fence:2,truck:3,crates:3,drum:3,tree:4,bush:4,rock:4,lamp:5};
+  function lighting(state){
+    const {night,wet,snow}=state;
+    darkness=night;
+    day.setAttribute('aria-pressed',String(night>.5));
+    day.textContent=night>.5?'День':'Ночь';
+    hemi.intensity=1.43-night*1.12-wet*.11;
+    sun.color.setHex(0xffddb5).lerp(new T.Color(0x89aeff),night);
+    sun.intensity=(2.85-2.28*night)*(1-.55*wet);
+    skyLight.intensity=.5-night*.31;
+    scene.background.setHex(0x9ca9ab).lerp(new T.Color(0x10192a),night);
+    snowCover.value=snow;wetness.value=wet;
+    soil.material.roughness=.92-.74*wet;
+    kit.lighting(night,wet);bridge?.surface(state);refresh();
+  }
+  const weather=window.mountSceneWeather?.({T,scene,camera,renderer,ground:0,scale:1,redraw:refresh,onChange:lighting});
+  day.onclick=()=>{
+    if(window.setSiteNight&&weather)window.setSiteNight(darkness<=.5);
+    else lighting({night:darkness<=.5?1:0,snow:0,wet:0});
+  };
+  function lightLamps(){
+    let i=0;
+    for(const bulb of lamps)bulb.intensity=0;
+    for(const obj of objects.values())if(obj.name==='lamp'&&obj.visible&&i<lamps.length){
+      const bulb=lamps[i++];
+      bulb.position.set(0,5.48,1.246);obj.localToWorld(bulb.position);
+      bulb.intensity=darkness*148*obj.scale.y;
+    }
+  }
+  function assemble(spans=0){
+    build={spans,start:null};
+    refresh();
+  }
+  function advance(now,finish=false){
+    if(!build)return;
+    renderer.shadowMap.needsUpdate=true;
+    build.start??=now;
+    const {spans,start}=build;
+    const duration=spans?215:355,total=spans||stages.length;
+    const t=finish||reduce.matches?total:Math.min((now-start)/duration,total);
+    const phase=Math.min(Math.floor(t),total-1);
+    badge.hidden=t>=total;
+    badge.textContent=(phase+1)+' / '+total+' · '+(spans?'Пролёт':stages[phase]);
+    if(spans)bridge.show(phase+1);
+    else{
+      const rise=i=>{const f=clamp(t-i,0,1);return f*f*(3-2*f)};
+      soil.position.y=(rise(0)-1)*1.5;
+      forest.scale.y=Math.max(.001,rise(4));forest.visible=t>4;
+      for(const obj of objects.values()){
+        const f=rise(phases[obj.name]||1);
+        obj.visible=f>0;
+        obj.scale.y=obj.scale.x*Math.max(.001,f);
+      }
+      outline.visible=!!selected&&t>=total;
+    }
+    if(t>=total)build=null;
+    else refresh();
+  }
   function refresh(){
     if(!raf&&!disposed)raf=requestAnimationFrame(()=>{raf=null;draw()});
   }
+  function shadows(){
+    renderer.shadowMap.needsUpdate=true;refresh();
+  }
   function mark(key){
     const obj=objects.get(key);
+    selected=obj;
     outline.visible=!!obj;
     if(obj){
       obj.updateWorldMatrix(true,true);
@@ -160,6 +327,8 @@ window.createWorldStage=(host,id)=>{
     refresh();
   }
   function sync(items,key,doors=1,roof=true){
+    advance(performance.now(),true);
+    shadows();
     const active=new Set();
     for(const item of items){
       const {id:key,type,x,z,y=0,angle=0,scale=1}=item;
@@ -206,10 +375,15 @@ window.createWorldStage=(host,id)=>{
     for(const obj of forest.children){
       const dx=obj.position.x-target.x,dz=obj.position.z-target.z;
       const along=dx*s+dz*c,side=Math.abs(dx*c-dz*s);
-      obj.visible=!(obj.name==='tree'&&along>0&&along<distance*Math.cos(view.pitch)+3&&
+      const visible=!(obj.name==='tree'&&along>0&&along<distance*Math.cos(view.pitch)+3&&
         side<span*.5&&obj.position.y+obj.scale.y*10>target.y+along*Math.tan(view.pitch)-6);
+      if(obj.visible!==visible){obj.visible=visible;renderer.shadowMap.needsUpdate=true}
     }
-    camera.lookAt(target);camera.updateProjectionMatrix();renderer.render(scene,camera);
+    const now=performance.now(),dt=Math.min(.1,(now-(last||now))/1000);last=now;
+    camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    advance(now);drawHelpers(w,h);lightLamps();
+    if(weather?.update(dt,distance))refresh();
+    renderer.render(scene,camera);
   }
   function turn(dx,dy){view.yaw+=dx;view.pitch=clamp(view.pitch+dy,.11,1.563);refresh()}
   function zoom(factor){view.zoom=clamp(view.zoom*factor,.62,3.8);refresh()}
@@ -244,14 +418,15 @@ window.createWorldStage=(host,id)=>{
   }
   function gate(amount){
     for(const group of objects.values())group.children[0].userData.open?.(amount);
-    refresh();
+    shadows();
   }
   const observer=new ResizeObserver(refresh);
   observer.observe(host);reset();
   function dispose(){
-    disposed=true;cancelAnimationFrame(raf);observer.disconnect();
+    disposed=true;cancelAnimationFrame(raf);observer.disconnect();weather?.dispose();
     for(const item of owned)item.dispose();
     bridge?.dispose();kit.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
   }
-  return {canvas,view,bridge,draw,refresh,reset,sync,mark,pick,groundAt,cursor,gate,turn,zoom,pan,focus,dispose};
+  return {canvas,view,bridge,draw,refresh,reset,sync,mark,pick,groundAt,cursor,gate,turn,zoom,pan,focus,dispose,
+    axes,preview,nearest,assemble,shadows,finish:()=>advance(performance.now(),true),handles(value){handles=value;refresh()}};
 };

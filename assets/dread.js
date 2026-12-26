@@ -161,14 +161,16 @@
     const steel=0x7f888b, hull=0x959c99, edge=0xc6cbcf, shadow=0x48515a;
     const alloy=0x626e76, dark=0x30383f, seal=0x181b1e, accent=0xda7922;
     const lamp=0xffac45, optic=0xa8efff,tail=0xff4623,boot=0x736d65;
-    const metal=coatings(T), glow=new T.MeshBasicMaterial({vertexColors:true});
+    const metal=coatings(T);
+    const lights=new Map([[lamp,'marker'],[tail,'marker'],[optic,'optic']].map(([color,name])=>
+      [color,new T.MeshBasicMaterial({vertexColors:true,name})]));
     const up=new T.Vector3(0,1,0), right=new T.Vector3(1,0,0), front=new T.Vector3(0,0,1);
     const BL=[0,0],TL=[0,1],BR=[1,0],TR=[1,1];
     // Поверхности объединены по шарнирам. Клоны ног используют одну геометрию.
     function part(root,draw){
       const bins=new Map(), rotated=new T.Vector3(), color=new T.Color();
       function face(a,b,c,shade,light=1,mark=null,ua=BL,ub=TL,uc=TR){
-        const mat=(shade===lamp||shade===optic||shade===tail)?glow:metal;
+        const mat=lights.get(shade)||metal;
         if(!bins.has(mat))bins.set(mat,{p:[],rgb:[],uv:[]});
         const data=bins.get(mat);
         const t=mark??(shade===edge?tile.chrome:shade===seal?tile.rubber:

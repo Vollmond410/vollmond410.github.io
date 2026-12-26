@@ -15,6 +15,7 @@
 
     // Мелкая геометрия комбинируется по форме, цвет хранится в инстансе.
     const groups = {box:[], tube:[], glow:[], ball:[], cone:[]};
+    let lights;
     function part(type,x,y,z,w,h,d,c,rotation) {
       const q = rotation?.isQuaternion ? rotation : new T.Quaternion()
         .setFromEuler(new T.Euler(...(rotation || [0,0,0])));
@@ -37,6 +38,7 @@
       for(const [type,items] of Object.entries(groups)) {
         const mesh=new T.InstancedMesh(geometries[type], type==='glow'?bright:metal, items.length);
         items.forEach(([m,color],n)=>{mesh.setMatrixAt(n,m);mesh.setColorAt(n,new T.Color(color));});
+        if(type==='glow')lights=mesh;
         mesh.computeBoundingSphere();
         root.add(mesh);
       }
@@ -77,7 +79,7 @@
       ctx.putImageData(image,0,0);
     }
     const surfaces = new Map();
-    function plane(w,h,x,y,z,ry,ctx,rx=0) {
+    function plane(w,h,x,y,z,ry,ctx,rx=0,crop) {
       if (!surfaces.has(ctx)) {
         patina(ctx);
         const map=new T.CanvasTexture(ctx.canvas);
@@ -87,9 +89,14 @@
           bumpMap:map,bumpScale:rx ? .007:.014}));
       }
       const panel=new T.Mesh(new T.PlaneGeometry(w,h),surfaces.get(ctx));
+      if(crop){
+        const [u,v,width,height]=crop,uv=panel.geometry.attributes.uv;
+        for(let i=0;i<uv.count;i++)uv.setXY(i,u+width*uv.getX(i),v+height*uv.getY(i));
+      }
       panel.receiveShadow=!!rx;
       panel.position.set(x,y,z); panel.rotation.set(rx,ry,0);
       root.add(panel);
+      return panel;
     }
 
     // Мягкие контактные тени, пятна света и разметка запечены в бетон.
@@ -158,8 +165,16 @@
       }
       weather(c,12000);return c;
     }
-    const siding=wall(false);
-    plane(20,8,0,4,-11,0,wall(true));
+    const siding=wall(false),gate=wall(true);
+    // Раздвижные ворота. Каждая створка сохраняет свою половину надписи «04».
+    plane(20,2.1,0,6.95,-11,0,gate,0,[0,5.9/8,1,2.1/8]);
+    for(const k of [-1,1]){
+      plane(4.16,5.9,k*7.92,2.95,-11,0,gate,0,[k<0?0:.792,0,.208,5.9/8]);
+      plane(5.84,5.9,k*6.92,2.95,-11.08,0,gate,0,[k<0 ? .208 : .5,0,.292,5.9/8]);
+      box(k*4.02,2.95,-11,.11,5.9,.19,dark);
+      box(k*4.02,.52,-10.9,.12,.87,.024,yellow);
+    }
+    box(0,.009,-11,11.8,.018,.22,edge);
     plane(20,8,0,4,11,pi,siding);
     for(const k of [-1,1])plane(22,8,k*10,4,0,-k*pi/2,siding);
     box(0,8.05,0,20,.1,22,dark);
@@ -355,7 +370,136 @@
     }
     weather(floor,46000);
     plane(20,22,0,0,0,0,floor,-pi/2);
+
+    // Перрон начинается у наружной кромки порога. Разметка продолжает
+    // полосы на полу ангара, колея остаётся видимой в рыхлом снегу.
+    const apron=paint(1024,768,'#75797a'),mask=paint(1024,768,'#c7c7c7');
+    for(let i=0;i<192;i++){
+      const x=random()*1024,y=random()*768,w=12+random()*85,h=9+random()*35;
+      pool(apron,x,y,w,h,i%2?'#40484977':'#a6a09449');
+      pool(mask,x,y,w,h,i%2?'#666666d5':'#ffffffae');
+    }
+    for(let i=0;i<1024;i+=96){
+      apron.fillStyle='#1b272d8c';apron.fillRect(i,0,1.5,768);apron.fillRect(0,i,1024,1.5);
+      apron.fillStyle='#d2cabc70';apron.fillRect(i+2,0,1,768);apron.fillRect(0,i+2,1024,1);
+    }
+    for(const k of [-1,1]){
+      apron.fillStyle='#eebb54';apron.fillRect(510+k*98,0,4,768);
+      apron.fillStyle='#e1ddc2';apron.fillRect(512+k*103,0,1.5,768);
+      for(let j=0;j<90;j++){
+        const x=512+k*35+random()*6;
+        mask.fillStyle='#0a0a0a80';mask.fillRect(x,random()*780-40,2,58+random()*120);
+        apron.fillStyle='#0c161b25';apron.fillRect(x,random()*780-40,1.5,115);
+      }
+    }
+    for(let i=0;i<8;i++){
+      apron.fillStyle='#eee6cd';apron.fillRect(509,12+i*89,6,43);
+    }
+    weather(apron,14000);patina(mask);
+    const slab=plane(32,24,0,0,-23,0,apron,-pi/2).material;
+    slab.roughnessMap=new T.CanvasTexture(mask.canvas);
+    slab.roughnessMap.anisotropy=4;
+    const cover={value:0},water={value:0},twilight={value:0};
+    slab.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{cover,water,twilight});
+      shader.fragmentShader='uniform float cover, water, twilight;\n'+shader.fragmentShader
+        .replace('#include <map_fragment>',`#include <map_fragment>
+          float drift = texture2D(roughnessMap,vRoughnessMapUv).g;
+          float coat = smoothstep(.02,.78,cover*(.18+drift));
+          float puddle = water*(1.-coat)*(1.-smoothstep(.42,.93,drift));
+          diffuseColor.rgb = mix(diffuseColor.rgb*(1.-.7*puddle),
+            vec3(.64,.74,.81)*(.5+.65*drift)+diffuseColor.rgb*.28,coat);`)
+        .replace('#include <opaque_fragment>',`
+          float grazing = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+          outgoingLight += vec3(.33,.51,.63)*grazing*puddle*(1.-.8*twilight);
+          #include <opaque_fragment>`);
+    };
+    // Боковые огни дорожки и длинные блики на мокрой полосе бетона.
+    const sheen=paint(512,384,'transparent');
+    const halos=[];
+    for(const k of [-1,1]){
+      for(let i=0;i<5;i++){
+        const z=-13-i*4;
+        box(k*3.54,.12,z,.13,.24,.13,dark);
+        glow(k*3.54,.29,z,.15,.11,.15,0x68cfff);
+        halos.push([k*3.54,.29,z+.08,.82,0x51c4ff]);
+        pool(sheen,256+k*56.6,(35+z)*16+11,4,22,'#76c9ffde');
+      }
+      const x=k*5.2;
+      beam([x,0,-21],[x,5.55,-21],.13,steel);
+      box(x-k*.48,5.55,-21,1.13,.14,.32,dark);
+      glow(x-k*.75,5.45,-21,.51,.09,.3,lamp);
+      halos.push([x-k*.75,5.42,-20.82,2.1,0xffd393]);
+      pool(sheen,256+(x-k*.75)*16,274,10,87,'#ffb566eb');
+    }
+    const reflection=new T.MeshBasicMaterial({map:new T.CanvasTexture(sheen.canvas),transparent:true,
+      blending:T.AdditiveBlending,depthWrite:false,opacity:0});
+    const patches=new T.Mesh(new T.PlaneGeometry(32,24),reflection);
+    patches.rotation.x=-pi/2;patches.position.set(0,.005,-23);root.add(patches);
+    // Дальний край поля. В просвете ворот остаётся силуэт диспетчерской.
+    const skyMap=paint(512,128,'#96b6c8');
+    const skyTint=skyMap.createLinearGradient(0,0,0,128);
+    skyTint.addColorStop(0,'#487797');skyTint.addColorStop(.52,'#94bed4');skyTint.addColorStop(1,'#ffefcc');
+    skyMap.fillStyle=skyTint;skyMap.fillRect(0,0,512,128);
+    for(let i=0;i<60;i++)pool(skyMap,random()*512,random()*112,20+random()*77,1+random()*4,'#f2ffff45');
+    const skyTexture=new T.CanvasTexture(skyMap.canvas);
+    skyTexture.colorSpace=T.SRGBColorSpace;
+    const horizon=new T.Mesh(new T.PlaneGeometry(70,18),new T.MeshBasicMaterial({
+      map:skyTexture,transparent:true,depthWrite:false,toneMapped:false,fog:false
+    }));
+    horizon.position.set(0,9,-34);root.add(horizon);
+    for(let i=0;i<18;i++){
+      const h=1.5+random()*2;
+      box(i*2-17,h/2,-33,2.1,h,2,0x303f46);
+    }
+    box(-4,2.8,-28,3.8,5.6,3.8,steel);
+    box(-4,1.14,-26.08,1.4,2.28,.05,dark);
+    box(-4,1.67,-26.03,1,.57,.05,0x345563);
+    for(let i=0;i<3;i++)box(-4,3.1+i*.7,-26.09,3.84,.12,.08,edge);
+    for(const k of [-1,1])box(-2.87+k*.25,2.85,-25.94,.07,5.7,.11,dark);
+    for(let i=0;i<15;i++)box(-2.87,.35*i+.3,-25.94,.56,.05,.08,dark);
+    box(-4,5.68,-28,4.7,.26,4.5,dark);
+    box(-4,6.34,-28,4.3,1.25,4,0x233440);
+    for(let i=0;i<5;i++)glow(-5.65+i*.83,6.34,-25.99,.74,.91,.05,i%2?lamp:sky);
+    box(-4,7.04,-28,4.8,.18,4.5,dark);
+    beam([-4,7.1,-28],[-4,8.85,-28],.09,steel);
+    glow(-4,8.93,-28,.14,.16,.14,0xff4025);
+    halos.push([-4,8.93,-27.9,1.73,0xff4a32]);
+    box(6,1.87,-28,10,3.74,5,0x45535b);
+    box(6,3.8,-28,10.5,.18,5.5,dark);
+    for(let i=0;i<3;i++){
+      const x=2.8+i*3.16;
+      box(x,1.08,-25.46,2.76,2.16,.11,dark);
+      for(let j=0;j<7;j++)box(x,j*.29+.16,-25.37,2.61,.26,.06,steel);
+    }
+    for(let i=0;i<6;i++)glow(2+i*1.6,2.72,-25.47,1.15,.59,.08,sky);
+    const flare=paint(64,64,'transparent');
+    pool(flare,32,32,32,32,'#ffffff6b');pool(flare,32,32,11,11,'#ffffffad');pool(flare,32,32,5,5,'#fff');
+    const haloMaterial=new T.MeshBasicMaterial({map:new T.CanvasTexture(flare.canvas),transparent:true,
+      blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false});
+    const glowSpots=new T.InstancedMesh(new T.PlaneGeometry(),haloMaterial,halos.length);
+    halos.forEach(([x,y,z,size,color],i)=>{
+      glowSpots.setMatrixAt(i,new T.Matrix4().makeScale(size,size,1).setPosition(x,y,z));
+      glowSpots.setColorAt(i,new T.Color(color));
+    });
+    root.add(glowSpots);
     batch();
+    const glass=new T.Color(),lit=new T.Color(),nightSky=new T.Color(0x192937);
+    root.setWeather=({night=0,snow=0,wet=0,weather='clear'})=>{
+      const dim=night+(1-night)*(weather==='storm'||weather==='blizzard' ? .61 : weather==='clear'?0:.24);
+      cover.value=snow;water.value=wet;twilight.value=dim;
+      slab.roughness=.84-.58*wet+.11*snow;
+      slab.metalness=.08+.15*wet;
+      reflection.opacity=wet*(1-snow)*(.52+.48*dim);
+      horizon.material.opacity=(1-dim)*(weather==='clear' ? 1 : weather==='fog'?0:.22);
+      haloMaterial.opacity=(weather==='fog' ? .38 : .08)+.86*dim;
+      glass.setHex(0x8db5cb).lerp(nightSky,dim);
+      groups.glow.forEach(([,color],i)=>{
+        const glazing=color===0x617f91||color===0x6a899a;
+        lights.setColorAt(i,glazing?glass:lit.setHex(color).multiplyScalar(.82+1.6*dim));
+      });
+      lights.instanceColor.needsUpdate=true;
+    };
     return root;
   };
 })();

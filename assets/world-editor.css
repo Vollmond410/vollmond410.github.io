@@ -31,6 +31,17 @@
 .we-status{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:16px;
   padding:9px 13px;background:#1b2226;border-bottom:1px solid #374046}
 .we-status output{color:var(--accent-light)}
+.we-lab .we-night{position:absolute;top:12px;right:12px;z-index:2;background:#0a1014df}
+.we-step,.we-gap{position:absolute;pointer-events:none;background:#0a1014e8;padding:5px 8px;z-index:1;font-size:15px}
+.we-step{left:10px;bottom:10px;color:var(--accent-light)}
+.we-gap{transform:translate(-50%,-125%);white-space:nowrap;color:#ffe6aa}
+.we-lab .we-axis{
+  position:absolute;z-index:1;border:2px solid var(--axis);border-radius:50%;
+  background:#0a1014ec;color:var(--axis);min-height:30px;width:30px;height:30px;padding:0;
+  cursor:move;touch-action:none;transform:translate(-50%,-50%);font-weight:bold
+}
+.we-axis::after{content:'';position:absolute;inset:-8px}
+.we-lab .we-axis:is(:focus,:active,:hover){background:var(--axis);color:#101416;border-color:white}
 .we-controls{display:grid;grid-template-columns:100%;gap:7px;padding:11px}
 .we-row{display:flex;flex-wrap:wrap;gap:6px}
 .we-row>*{flex:1 1 auto}
@@ -42,7 +53,10 @@
 @container world (max-width:620px){
  .we-scene{height:clamp(275px,75cqw,390px)}
  .we-tools{bottom:8px;right:7px}
- .we-top{top:8px;left:7px;font-size:15px}
+ .we-top{top:8px;left:7px;font-size:15px;max-width:calc(100% - 78px)}
+ .we-lab .we-night{right:7px;top:8px}
+ .we-lab button.we-axis{min-height:36px;width:36px;height:36px;padding:0}
+ .we-axis::after{inset:-5px}
  .we-top span,.we-top output{padding:6px 8px}
  .we-lab :is(button,select){min-height:44px;font-size:16px;padding:6px}
  .we-tools button{width:44px;font-size:20px}
@@ -54,6 +68,7 @@
 @container world (max-width:375px){
  .we-row button{flex-basis:40%}
  .we-top{font-size:14px}
+ .we-top span{display:none}
  .we-row label{flex-basis:117px;font-size:15px}
  .we-row label+label{margin-left:5px}
  .we-status{font-size:14px}

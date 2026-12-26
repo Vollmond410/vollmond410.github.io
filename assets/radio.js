@@ -32,15 +32,96 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   const wait=$('.vr-wait'),abort=new AbortController(),{signal}=abort;
   const openLinks={cassette:'К кассетам'};
   let live=true,ready=false,timeout,holding=false;
+  let view,cleanupB,clearLighting;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function handset(){return live&&iframe.contentWindow?.vmHandset}
   function send(key,value){if(ready)handset()?.command(key,value)}
   function setText(el,text){if(el.textContent!==text)el.textContent=text}
+  // Встроенная РС-07С работает со своим Three r128. Берём узлы непосредственно
+  // из её документа, без второй копии модели и без изменения пакета с рацией.
+  function lightKeys({T,root,renderer,scene,keys,sideKeys,redraw,down}){
+    const keyLight=scene.children.find(o=>o.isDirectionalLight);
+    const previous=scene.onBeforeRender;
+    const glow=new T.PointLight(0xff9a55,0,44);
+    root.add(glow);
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate=false;
+    keyLight.position.setLength(425);
+    keyLight.castShadow=true;
+    keyLight.shadow.normalBias=.12;
+    keyLight.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches?512:1024);
+    Object.assign(keyLight.shadow.camera,{left:-175,right:175,top:175,bottom:-175,near:140,far:720});
+    keyLight.shadow.camera.updateProjectionMatrix();
+    for(const part of root.children){
+      if(part.isMesh&&!part.material.transparent&&part.position.z>20)part.receiveShadow=true;
+    }
+    for(const part of keys.values())part.castShadow=true;
+    for(const group of sideKeys)for(const [part] of group)part.castShadow=true;
+    const pose=new T.Quaternion(),depths=new Map();
+    function moved(part,value){
+      if(depths.get(part)===value)return false;
+      depths.set(part,value);return true;
+    }
+    scene.onBeforeRender=function(...args){
+      previous?.apply(this,args);
+      let dirty=!pose.equals(root.quaternion);
+      pose.copy(root.quaternion);
+      glow.intensity=0;
+      const instant=reduced.matches||document.documentElement.classList.contains('paused');
+      for(const [name,part] of keys){
+        if(instant){
+          part.position.z=down(name)?24.63:26.5;
+          part.rotation.x=part.rotation.y=0;
+          part.updateMatrixWorld();
+        }
+        dirty=moved(part,part.position.z)||dirty;
+        const depth=(26.5-part.position.z)/1.87;
+        if(depth>.01){
+          glow.position.copy(part.position);glow.position.z+=11;
+          glow.intensity=.92*depth;
+        }
+      }
+      for(const [[part,x]] of sideKeys){
+        dirty=moved(part,part.position.x)||dirty;
+        const depth=Math.abs(part.position.x-x)*.42;
+        if(depth>.01){
+          glow.position.copy(part.position);glow.position.x+=Math.sign(x)*9;
+          glow.position.z+=15;glow.intensity=.82*depth;
+        }
+      }
+      if(glow.intensity)glow.updateMatrixWorld();
+      if(dirty)renderer.shadowMap.needsUpdate=true;
+    };
+    redraw();
+    return ()=>{
+      scene.onBeforeRender=previous;
+      keyLight.shadow.map?.dispose();
+      root.remove(glow);
+    };
+  }
+  function leaveModel(){
+    cleanupB?.();cleanupB=null;clearLighting?.();clearLighting=null;view=null;
+  }
+  function inspection(panel){
+    // В автономной копии первое состояние может прийти до выполнения
+    // последнего скрипта srcdoc, который отдаёт объекты Three.js.
+    if(!view&&ready&&!node.classList.contains('vr-flat')){
+      view=handset()?.model;
+      if(view)clearLighting=lightKeys(view);
+    }
+    if(panel){cleanupB?.();cleanupB=null;return}
+    if(!view||cleanupB||!window.vollmondInspect)return;
+    const {T,root,renderer,camera,redraw}=view;
+    cleanupB=window.vollmondInspect({T,root,renderer,camera,redraw,host:$('.vr-stage'),kind:'device'})||(()=>{});
+  }
   function paint(s){
     if(!ready){
       clearTimeout(timeout);wait.hidden=true;ready=true;
       node.classList.toggle('vr-flat',s.flat);
       $('.vr-mark').textContent=s.flat?'2D · WebGL недоступен':'РС–07С';
     }
+    inspection(s.panel);
     node.classList.toggle('vr-writing',s.panel);
     const tx=s.tx||holding;
     node.classList.toggle('vr-active',tx||s.rx);
@@ -95,6 +176,21 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
     $('.vr-memory').append(b);
     return b;
   });
+  function depress(e){
+    const button=e.target.closest('button');
+    if(!view||!button||button.disabled)return;
+    const key=button.matches('.vr-memory button')?'ПАМ':button.matches('.vr-freq button')?'ВВОД':button.dataset.cmd;
+    if(view.keys.has(key)){
+      view.keyboardKeys.set('panel',key);
+      view.pressKey(key);
+    }
+  }
+  function releasePanel(){
+    if(view?.keyboardKeys.delete('panel'))view.redraw();
+  }
+  node.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.button===0)depress(e)});
+  node.addEventListener('keydown',e=>{if(!e.repeat&&[' ','Enter'].includes(e.key))depress(e)});
+  for(const name of ['pointerup','pointercancel','keyup','blur'])window.addEventListener(name,releasePanel,{signal});
   for(const b of node.querySelectorAll('[data-cmd]')){
     b.onclick=()=>{
       send(b.dataset.cmd);
@@ -134,6 +230,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   document.addEventListener('visibilitychange',()=>{if(document.hidden)end()},{signal});
   function fault(){
     if(!live)return;
+    leaveModel();
     ready=false;wait.hidden=false;
     const retry=document.createElement('button');retry.type='button';
     retry.textContent='Повторить';retry.onclick=load;
@@ -148,17 +245,27 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   };
   function load(){
     clearTimeout(timeout);ready=false;
+    leaveModel();
     const meter=document.createElement('progress');
     meter.className='vm-progress';
     meter.setAttribute('aria-label','Загрузка рации');
     wait.hidden=false;
     wait.replaceChildren(loadingSketch('devices'),'Подготовка рации…',meter);
-    iframe.srcdoc=window.vmSpectrPage;
+    const bridge=document.createElement('script');
+    bridge.textContent=`if(!station.flat)window.vmHandset.model={
+      T,root,renderer,scene,camera,redraw:request,keys:pressed,sideKeys,keyboardKeys,pressKey,
+      down:key=>pointer?.key===key&&!pointer.moved||(keyTimes.get(key)||0)>performance.now()||
+        Array.from(keyboardKeys.values()).includes(key)
+    }`;
+    iframe.srcdoc=window.vmSpectrPage+bridge.outerHTML;
     timeout=setTimeout(fault,22000);
   }
+  iframe.addEventListener('load',()=>{
+    if(ready)inspection(node.classList.contains('vr-writing'));
+  },{signal});
   load();
   return ()=>{
-    clearTimeout(timeout);abort.abort();end();
+    clearTimeout(timeout);abort.abort();end();leaveModel();
     const radio=handset();
     live=false;iframe.vmEvent=null;
     radio?.stop();iframe.remove();

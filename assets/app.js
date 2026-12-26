@@ -464,8 +464,9 @@
     if (!ctx) return () => {};
     const image = $('.scene');
     const random = Math.random;
-    const lamps = [[465,68],[262,253],[654,233],[699,223],[843,286],[1019,223],[645,444],[1536,345],[1443,579]];
-    const towers = [[706,225],[842,289]];
+    const lamps = [[465,68],[262,239],[657,233],[699,224],[843,286],[1019,223],[645,444],[1536,345],[1443,579],
+      [128,125],[408,266],[267,377],[939,325],[992,266],[748,489],[770,490],[1508,386],[1616,175]];
+    const towers = [[706,229,1],[842,289,.7]];
     let fogMix=0, stormMix=0, rainMix=1, snowMix=0, sleetMix=0, blizzardMix=0;
     let blendFrom, blendTo, transition=1;
     let width, height, scale, left, top, drops, flakes, showGlass, watching;
@@ -487,6 +488,30 @@
     }
     const fog = spot('191,210,220'), light = spot('255,73,36'), sky = spot('194,218,255');
     const warm = spot('255,193,111');
+    // У пара и приземного тумана разные масштабы вихрей. Две текстуры
+    // строятся один раз, с плавным спадом плотности у краёв.
+    function vapour(seed){
+      const tile=document.createElement('canvas'),n=192;
+      tile.width=n;tile.height=n;
+      const p=tile.getContext('2d'),img=p.createImageData(n,n);
+      const noise=Float32Array.from({length:4096},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296));
+      const cell=(x,y)=>noise[(x&63)+64*(y&63)];
+      const mix=(a,b,u)=>a+(b-a)*u*u*(3-2*u);
+      function sample(x,y){
+        const i=Math.floor(x),j=Math.floor(y);
+        return mix(mix(cell(i,j),cell(i+1,j),x-i),mix(cell(i,j+1),cell(i+1,j+1),x-i),y-j);
+      }
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        const k=(x+n*y)*4;
+        const f=.48*sample(x/37,y/37)+.27*sample(x/17,y/18)+.16*sample(x/9,y/8)+.09*sample(x/4,y/5);
+        const edge=Math.max(0,1-(x/96-1)**2-(y/96-1)**2);
+        img.data[k]=168+f*46;img.data[k+1]=189+f*45;img.data[k+2]=206+f*38;
+        img.data[k+3]=255*edge**1.8*Math.max(0,(f-.2)*2);
+      }
+      p.putImageData(img,0,0);
+      return tile;
+    }
+    const clouds=[vapour(417),vapour(821)];
     // У прожектора мягкие края и более плотная сердцевина. Градиент строим один раз.
     const beam = document.createElement('canvas');
     beam.width=448;
@@ -527,12 +552,77 @@
       return line;
     }
 
+    // Вспышка выявляет уже освещённые кромки, капли и фактуру ткани.
+    // Снимок считывается один раз только для грозы, вне анимации разряда.
+    let reflection;
+    function prepareReflection(){
+      if(reflection!==undefined||!image.naturalWidth)return;
+      const tile=document.createElement('canvas');
+      tile.width=image.naturalWidth;tile.height=image.naturalHeight;
+      const c=tile.getContext('2d',{willReadFrequently:true});
+      if(!c)return;
+      c.drawImage(image,0,0);
+      let pixels;
+      try{pixels=c.getImageData(0,0,tile.width,tile.height)}
+      catch{reflection=null;return}
+      const data=pixels.data,w=tile.width,h=tile.height;
+      // Зелёный канал близок к яркости холодного исходника. Сравнение
+      // с соседними участками сохраняет тонкие швы и гребни капель.
+      const tone=new Uint8Array(w*h);
+      for(let i=0;i<tone.length;i++)tone[i]=data[i*4+1];
+      for(let y=0;y<h;y++){
+        const above=Math.max(0,y-6)*w,below=Math.min(h-1,y+6)*w;
+        for(let x=0;x<w;x++){
+          const i=y*w+x,k=i*4,v=tone[i];
+          const side=tone[y*w+Math.max(0,x-5)]+tone[y*w+Math.min(w-1,x+5)];
+          const ridge=Math.max(0,v-(side+tone[above+x]+tone[below+x])*.25);
+          const distant=x<970&&y<606;
+          data[k]=184;data[k+1]=217;data[k+2]=255;
+          data[k+3]=ridge*(distant?.9:1.35)+Math.max(0,v-31)*(distant?.11:.39);
+        }
+      }
+      c.putImageData(pixels,0,0);
+      c.globalCompositeOperation='destination-in';
+      c.filter='blur(7px)';
+      c.fillStyle='#fff';
+      c.fill(new Path2D(
+        // Перила и мокрый настил.
+        'M107 942L958 623 941 661 897 680 897 942 848 942 853 817 686 942 648 942 853 777 855 697 649 789 649 942 581 942 585 813 292 942Z '+
+        'M1463 494L1615 460 1669 467 1669 942 1502 942Z '+
+        // Капюшон, плечи и складки куртки.
+        'M917 942Q911 896 929 862L928 792 944 704 965 615Q974 490 1068 439L1127 386 1079 214 '+
+        'Q1208 29 1312 135Q1355 160 1405 425L1454 482Q1511 553 1523 724L1531 942Z '+
+        // Верхняя ферма, антенна и две эстакады.
+        'M1316 0H1670V452L1563 462 1558 252 1441 132Z '+
+        'M405 85L566 142 563 216 498 191 510 343 391 331Z '+
+        'M371 446L666 471 666 543 971 556 962 584 646 570 612 600 610 486 371 479Z'
+      ));
+      reflection=tile;
+    }
+
+    function illuminate(power){
+      if(!reflection||!image.classList.contains('is-current'))return;
+      ctx.save();
+      ctx.translate(left,top);ctx.scale(scale,scale);
+      if(!projected){
+        ctx.globalAlpha=.77*power;
+        ctx.drawImage(reflection,0,0);
+      }
+      // Мягкий рассеянный свет на ткани и влажном воздухе вокруг поручня.
+      stamp(sky,1083,498,435,373,.085*power);
+      stamp(sky,1143,186,320,295,.083*power);
+      stamp(sky,820,679,278,147,.085*power);
+      stamp(sky,1595,692,127,470,.076*power);
+      ctx.restore();
+    }
+
     // Капли на нижней кромке поручня: собираются, вытягиваются и срываются.
     function runoff(t) {
       ctx.fillStyle='#bad9ec';
       for(let i=0;i<16;i++) {
-        const x=298+((i*137)%595);
-        const y=1066-.435*x;
+        const anchor=298+((i*137)%595),near=(.82-.24*anchor/960)/scale;
+        const x=anchor-(depthView?.x||0)*near;
+        const y=1066-.435*anchor-(depthView?.y||0)*near;
         const period=2.3+(i%5)*.49;
         const age=(t+i*.86)%period;
         const fall=Math.max(0,age-period+.53);
@@ -634,26 +724,49 @@
       [913,469,1,5,7],[578,411,2,4,6],[82,320,5,8,7]];
     const clamp01=v=>Math.max(0,Math.min(1,v));
     let outageAt=-20;
-    function workshops(t,depth,night,loss) {
+    const ramp=x=>{const f=clamp01(x);return f*f*(3-2*f)};
+    const circuits=shops.map(()=>({on:false,since:-10}));
+    function powerDrop(t,row,section=0){
+      const age=t-outageAt;
+      if(age<0||age>7)return 0;
+      // Контакторы размыкаются один за другим. После пуска сначала
+      // возвращаются дальние цеха, затем отдельные секции ближних.
+      return ramp((age-.19*row-.028*section)/.13)*
+        (1-ramp((age-2.7-.41*(5-row)-.11*section)/.48));
+    }
+    function workshops(t,depth,night) {
       const dusk=night+.15*fogMix+.25*stormMix+.12*blizzardMix;
       for(const [x,y,row,count,pitch] of shops) {
+        const circuit=circuits[row],on=dusk>row*.11;
+        if(on!==circuit.on){
+          circuit.on=on;circuit.since=running?t:-10;
+        }
         if(!inFrame(x-20,y-12,x+72,y+36))continue;
-        const lit=clamp01((dusk-row*.11)*6);
+        const start=running?t-circuit.since-row*.34:10;
+        const lit=clamp01((dusk-row*.11)*6)*ramp(start*1.6);
+        const loss=powerDrop(t,row),reserve=loss*ramp((t-outageAt-1.15)*2);
+        if(reserve>.01){
+          const sx=x+pitch*(row%2?1:count-1),sy=y+10;
+          stamp(warm,sx,sy,45,24,.33*reserve*depth);
+          stamp(warm,sx,sy,7,5,.95*reserve*depth);
+          stamp(light,sx,sy+7,16,19,.33*reserve*depth*(rainMix+sleetMix));
+        }
         if(!lit && row>0)continue;
-        const power=1-loss*(row%3===0 ? .37 : 1);
         const lamp=row===2 || row===4 ? sky : warm;
-        stamp(lamp,x+count*pitch*.5,y+4,count*pitch+42,54,.085*lit*power*depth);
+        stamp(lamp,x+count*pitch*.5,y+4,count*pitch+42,54,.085*lit*(1-loss)*depth);
         for(let i=0;i<count;i++) {
           if((row*3+i)%7===2) continue;
-          const ignition=clamp01((dusk-row*.11-i*.012)*12);
+          const ignition=clamp01((dusk-row*.11-i*.012)*12)*ramp((start-.085*i)*3);
           const glow=depth*(row===0 ? .17+.56*ignition : .7*ignition)*
             (.72+.09*((3*i+row)%4))*
-            (1-(1-power)*clamp01(1+i*.16+row*.12-(t-outageAt-1.6)*2));
+            (1-powerDrop(t,row,i));
           if(glow<.01)continue;
           const wx=x+pitch*i, wy=y+.36*i;
           ctx.fillStyle=lamp===warm?'#ffe1a0':'#c3d6e2';
           ctx.globalAlpha=.75*glow;
           ctx.fillRect(wx,wy,pitch-3,row%2?3:2);
+          ctx.globalAlpha=.22*glow;
+          ctx.fillRect(wx,wy+4,pitch-3,1.3);
           stamp(lamp,wx+2,wy+2,23,16,.47*glow);
           stamp(lamp,wx+2,wy+8,11,15,.2*glow*(rainMix+sleetMix));
         }
@@ -831,19 +944,61 @@
       ctx.fillRect(709,y-1,2,2);
     }
 
+    // У верхнего края облака остаётся след предыдущего порыва.
+    // Положительный gust у осадков соответствует движению влево.
+    const gustAt=t=>.6*Math.sin(.47*t)+.26*Math.sin(1.17*t)+
+      1.25*Math.max(0,Math.sin(.21*t-.65))**8-1.42*Math.max(0,Math.cos(.34*t+1.6))**12;
+    function driftAt(t){
+      return .32+.72*Math.sin(t*.19+1.4)-.58*gustAt(t)-.42*stormMix-.9*blizzardMix;
+    }
+    function towerSteam(t){
+      const current=driftAt(t);
+      for(const [x,y,s] of towers){
+        if(!inFrame(x-260,y-294,x+300,y+55))continue;
+        for(let i=0;i<10;i++){
+          const age=(i/10+steam+(1-s)*.9)%1;
+          const gust=.2*current+.48*driftAt(t-age*3)+.32*driftAt(t-age*6);
+          const side=Math.sin(i*2.7+t*.74);
+          const dx=age*(37+130*gust)+side*(13+11*age);
+          const dy=age*(189-25*Math.abs(gust))+8*Math.sin(age*8+i*1.35);
+          const size=(83+182*age)*s;
+          const density=(.108+.043*snowMix)*ramp(age*9)*ramp((1-age)*1.8);
+          stamp(clouds[i%2],x+dx*s,y-dy*s,size*1.23,size*.83,density);
+        }
+      }
+    }
+    // Низкие полосы проходят за ближней стеной, вдоль эстакады и под ней.
+    // Кромки соответствуют исходному кадру 1670 × 942.
+    const mistBanks=[
+      [260,1080,356,112,8,new Path2D('M265 210H1072V408L978 460 867 442 717 422 544 378V346L265 303Z')],
+      [366,1000,482,98,14,new Path2D('M369 355H1032L973 552 665 548V481L369 452Z')],
+      [325,976,599,129,21,new Path2D('M369 505H983L961 620 540 780 518 636 375 628Z')]
+    ];
+    function lowFog(t,layer){
+      const [x0,x1,y,h,speed,mask]=mistBanks[layer];
+      if(!inFrame(x0,y-h,x1,y+h))return;
+      const amount=(.035+.19*fogMix+.052*rainMix+.109*blizzardMix+.05*snowMix)*(1-.13*layer);
+      const width=(x1-x0)*.62;
+      ctx.save();ctx.clip(mask);
+      for(let j=0;j<5;j++){
+        const phase=(1+j*.2+layer*.13+t*speed/(x1-x0+width)+.042*Math.sin(t*.19+layer))%1;
+        const x=x0-width*.5+(x1-x0+width)*phase;
+        stamp(clouds[j%2],x,y+19*Math.sin(t*.32+3*j),width,h*(1+.29*(j%2)),amount);
+      }
+      ctx.restore();
+    }
     // Струя пара быстро выходит из клапана, расширяется и поднимается.
-    function vent(t,gust,x0,y0,period,delay) {
-      const age=(t+delay)%period;
-      if(age>4.7 || !inFrame(x0-32,y0-158,x0+135,y0+30))return;
+    function vent(age,gust,x0,y0,pressure=1) {
+      if(age<0 || age>4.7 || !inFrame(x0-120,y0-195,x0+189,y0+30))return;
       const cold=snowMix+sleetMix;
       for(let i=0;i<24;i++) {
         const s=age-i*.067;
         if(s<0 || s>3.1) continue;
         const drift=1-Math.exp(-s*2.7);
-        const size=10+(34+9*cold)*s;
-        const x=x0+32*drift+s*(10-14*gust-21*blizzardMix)+6*Math.sin(i*2.2)*s;
-        const y=y0-12*drift-14*s*s+5*Math.cos(i*1.7)*s;
-        stamp(fog,x,y,size*1.25,size,(.21+.08*cold)*(1-s/3.1)**1.4*Math.min(1,s*14));
+        const size=(10+(34+9*cold)*s)*pressure;
+        const x=x0+32*drift/pressure+s*(10-14*gust-21*blizzardMix)+6*Math.sin(i*2.2)*s;
+        const y=y0-12*drift*pressure-14*s*s*pressure+5*Math.cos(i*1.7)*s;
+        stamp(clouds[i%2],x,y,size*1.25,size,(.17+.08*cold)*(1-s/3.1)**1.4*Math.min(1,s*14));
       }
     }
 
@@ -893,7 +1048,7 @@
       stamp(sky,targetX,targetY+5,57,4,.72*intensity*(rainMix+sleetMix));
     }
 
-    let nextOutage=42+random()*33;
+    let nextOutage=61+random()*63,nextRelease=118+random()*72,releaseAt=-20;
     function bridge(t,gust) {
       ctx.save();
       ctx.translate(left,top);
@@ -902,25 +1057,43 @@
       // Контраст дальнего плана снижается в дымке. Днём свет фар слабее.
       const warmth=Number(hero.style.getPropertyValue('--sun-warm')) || 0;
       const depth=(1-.22*warmth)*(1-.52*fogMix-.22*snowMix-.28*blizzardMix-.15*sleetMix-.08*rainMix);
-      if(t>=nextOutage) {
-        if(night>.17 || stormMix>.3) outageAt=t;
-        nextOutage=t+48+random()*58;
+      if(running && t>=nextOutage) {
+        if(night>.17||stormMix>.3)outageAt=t;
+        nextOutage=t+143+random()*66;
       }
-      const ageCut=t-outageAt;
-      const loss=.91*clamp01(ageCut*5)*clamp01((3.3-ageCut)/1.65);
+      if(running && t>=nextRelease){
+        releaseAt=t;nextRelease=t+137+random()*92;
+      }
+      const loss=powerDrop(t,3);
       const lights=(.31+.57*night)*depth;
       const pass=(t+1.3)%31;
-      crane(950,209,.85,t*Math.PI/12+.19,depth,lights);
-      crane(579,273,-.52,t*Math.PI/9+2.6,depth,lights);
+      towerSteam(t);
+      lowFog(t,0);
+      crane(950,209,.85,t*Math.PI/12+.19,depth,lights*(1-.65*powerDrop(t,1)));
+      crane(579,273,-.52,t*Math.PI/9+2.6,depth,lights*(1-.65*powerDrop(t,2)));
       if(running && rainMix+sleetMix>.05) runoff(t);
-      workshops(t,depth,night,loss);
+      workshops(t,depth,night);
+      lowFog(t,1);
       signal(pass,depth,lights);
       serviceRoad(t,depth,lights);
       if(running) {
         railway(pass,depth,lights);
-        vent(t,gust,931,390,23,19);
-        vent(t,gust,588,471,37,20);
+        vent((t+19)%23,gust,931,390);
+        vent((t+20)%37,gust,588,471);
+        // Редкий сброс из пары соседних клапанов, с короткой второй струёй.
+        vent(t-releaseAt,gust,861,432,1.56);
+        vent(t-releaseAt-1.6,gust,823,408,1.24);
         birds(t);
+      }
+      lowFog(t,2);
+      if(loss>.01){
+        const backup=loss*ramp((t-outageAt-1.2)*2)*depth;
+        for(const x of [677,763,876,969]){
+          const y=546+.034*(x-655);
+          stamp(warm,x,y,19,14,.32*backup);
+          stamp(light,x,y,6,5,.88*backup);
+          stamp(warm,x,y+7,9,10,.33*backup*(rainMix+sleetMix));
+        }
       }
       searchlight(t,night,lights*(1-loss),1-loss);
 
@@ -961,7 +1134,7 @@
       [1005,493],[1034,467],[1066,448],[1092,423],[1119,404]];
     function splashes(t) {
       ctx.save();
-      ctx.translate(left,top);
+      ctx.translate(left-(depthView?.x||0),top-(depthView?.y||0));
       ctx.scale(scale,scale);
       ctx.strokeStyle='#e2f5ff';
       ctx.lineWidth=1.4;
@@ -1158,10 +1331,15 @@
     // Лёгкое движение камеры в порыв ветра. Фото, дождь и чертёж смещаем
     // синхронно, а граница сравнения и элементы управления остаются на месте.
     const hero=canvas.closest('.hero'), planes=[$('.landscape'),canvas,$('.engraving')];
-    let shifted=false;
-    function camera(t,gust) {
+    const depthView=window.mountHeroDepth?.(hero);
+    let shifted=false,projected=false;
+    function camera(t,gust,flash) {
+      const active=running&&hero.dataset.view!=='draft'&&!hero.classList.contains('dragging');
+      if(!active)depthView?.stop();
+      projected=active&&depthView?.draw({t,gust,width,height,left,top,scale,reflection,flash,
+        force:stormMix+blizzardMix+.35*rainMix+.3*sleetMix});
       const power=(stormMix+blizzardMix*.7)*Math.max(0,Math.abs(gust)-.39);
-      const moving=running && power>0 && hero.dataset.view!=='draft' && !hero.classList.contains('dragging');
+      const moving=active&&power>0;
       if(!moving && !shifted) return;
       const x=1.55*power*Math.sin(t*2.6), y=.95*power*Math.cos(t*3.9);
       const move=moving ? 'translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px)' : '';
@@ -1257,31 +1435,26 @@
       steam=(steam+dt*(.089+.055*stormMix))%1;
       // Общий фронт ветра для осадков, пара, искр и тумана. Два неравных порыва за цикл.
       const t=elapsed;
-      const gust=.6*Math.sin(.47*t)+.26*Math.sin(1.17*t)+
-        1.25*Math.max(0,Math.sin(.21*t-.65))**8-1.42*Math.max(0,Math.cos(.34*t+1.6))**12;
+      const gust=gustAt(t);
       ctx.clearRect(0,0,width,height);
-      camera(t,gust);
+      const flash=running&&storm?Math.sin(Math.PI*clamp01((t-glowAt-.37)/.76))**4:0;
+      camera(t,gust,flash>.001?flash:0);
       bridge(t,gust);
 
-      // Пар от градирен поднимается и сносится ветром в верхних слоях.
-      for (const [x,y] of towers) {
-        for (let i=0;i<6;i++) {
-          const age = (i/6+steam)%1;
-          const size = scale*(106+age*195);
-          stamp(fog,left+(x+age*(127-21*gust))*scale,top+(y-173*age)*scale,
-            size,size*.73,(.065+.043*snowMix)*Math.sin(Math.PI*age));
-        }
-      }
       // Два плана дымки. Даже в портретной ориентации они остаются в кадре.
       for (let i=0;i<8;i++) {
         const pos = (i*.38197+t*(i%2 ? .014 : .023))%1;
         stamp(fog,(pos*1.9-.45-.025*gust)*width,height*(.46+.075*(i%4)+.036*Math.sin(i+t*.3)),
-          width*.88,height*(i%2 ? .35 : .23),.064+.226*fogMix+.112*blizzardMix-.019*stormMix);
+          width*.88,height*(i%2 ? .35 : .23),.052+.185*fogMix+.106*blizzardMix-.019*stormMix);
       }
       for (const [i,[x,y]] of lamps.entries()) {
-        const pulse = Math.max(0,Math.cos(t*2.15+i*1.7))**5;
-        const size = (22+16*pulse)*scale;
-        stamp(light,left+x*scale,top+y*scale,size,size,.09+.49*pulse);
+        const pulse = Math.max(0,Math.cos(t*(1.72+(i%3)*.25)+i*1.7))**5;
+        const size = (20+15*pulse)*scale;
+        const intensity=(.07+.45*pulse)*(1-.27*fogMix)*(i<9?1:.7);
+        const distance=x===1443?.98:x>1550?.36:y>375?.2:.06;
+        const u=left+x*scale-distance*(depthView?.x||0),v=top+y*scale-distance*(depthView?.y||0);
+        stamp(light,u,v,size,size,intensity);
+        stamp(warm,u,v,4*scale,4*scale,intensity);
       }
 
       // Одна плавная зарница в облаках, затем запаздывающий раскат.
@@ -1290,8 +1463,9 @@
         if (age>=0 && age<1.6) {
           const x=left+glowX*scale;
           stamp(sky,x,top+90*scale,width*.96,height*.94,.28*Math.sin(Math.PI*age/1.6)**2);
-          const power=Math.sin(Math.PI*Math.min(1,Math.max(0,age-.37)/.76))**4;
-          if(power>0) {
+          const power=flash;
+          if(power>.001) {
+            illuminate(power);
             ctx.save();
             ctx.translate(x,top);
             ctx.scale(scale,scale);
@@ -1306,7 +1480,9 @@
           }
         }
         if (t>=rumbleAt) {
-          outageAt=t;
+          if(outageAt<0||t-outageAt>120){
+            outageAt=t;nextOutage=t+143+random()*66;
+          }
           thunder();
           scheduleGlow(15+random()*21);
         }
@@ -1342,6 +1518,8 @@
       glowAt = elapsed+delay;
       rumbleAt = glowAt+2.6+random()*1.7;
       if(mode==='storm' && running) {
+        if(image.complete)prepareReflection();
+        else image.addEventListener('load',prepareReflection,{once:true});
         glowX=(width>height*1.35 && random()<.5 ? 616 : 938)+random()*30;
         bolt=lightning();
       }
@@ -1383,7 +1561,10 @@
       transition=mode && weather!==mode && animate ? 0 : 1;
       mode = weather;
       running = animate;
-      if(!running) window.vmChannel?.advanceDay(null);
+      if(!running){
+        depthView?.stop();
+        window.vmChannel?.advanceDay(null);
+      }
       scheduleGlow(2+random()*3);
       // При паузе оставляем последний кадр, включая состав, искры и струи пара.
       if(!freeze)draw(0);
@@ -2137,6 +2318,7 @@
     const picture=document.createElementNS('http://www.w3.org/2000/svg','g');
     picture.classList.add('draft-lines');
     cover.querySelector('.sketch use').replaceWith(picture);
+    const loops=window.mountPortfolioLoops?.({cover,picture,dialog:$('#work'),reduced,motionAllowed});
     cover.append($('#draft-controls').content.cloneNode(true));
     const counter=cover.querySelector('.sketch-count');
     const launch=make('button','sketch-open');
@@ -2169,7 +2351,8 @@
       playEffect(counter,[{transform:'translateY('+sign*9+'px)',opacity:.25},{transform:'none',opacity:1}],220);
       const card=cards[index-1];
       if (card) {
-        drawProject(picture,card.dataset.work);
+        if(loops)loops.show(card.dataset.work);
+        else drawProject(picture,card.dataset.work);
         playEffect(sweep,[
           {transform:'translateX('+(-sign*155)+'%)',opacity:0},
           {opacity:.85,offset:.21},{opacity:.6,offset:.74},
@@ -2183,6 +2366,7 @@
           {strokeDasharray:'1400 0'}
         ],680,cover.classList.contains('show-sketch')?0:80,'linear');
       } else {
+        loops?.clear();
         effects.get(picture)?.cancel();
         for(const node of picture.querySelectorAll('*')) effects.get(node)?.cancel();
         delete picture.dataset.project;
@@ -2480,18 +2664,18 @@
     register('diagnostics','kt-workspace.css kt-check.css kt-check.js','mountKtCheck');
     register('simulation','kt-workspace.css kt-sim.css kt-sim.js','mountKtSim');
     register('feed','kt-workspace.css demos.css engineering.css rpm.css rpm.js engineering.js','mountEngineeringDemo');
-    register('cnc','cnc.css rpm.css rpm.js three.min.js cnc-stage.js cnc-lathe.js cnc-mill.js cnc-wire.js cnc.js','mountCnc');
-    register('camp brush ui hideouts shelter','world-editor.css three.min.js world-kit.js world-stage.js world-editor.js','mountWorldEditor');
-    register('world','world-editor.css three.min.js world-kit.js world-bridge.js world-stage.js world-editor.js','mountWorldEditor');
-    register('auger labelroll pitch','auger.css rpm.css rpm.js three.min.js auger.js','mountAuger');
+    register('cnc','cnc.css rpm.css rpm.js three.min.js cnc-stage.js cnc-lathe.js cnc-mill.js cnc-wire.js cnc.js inspection.js inspection.css','mountCnc');
+    register('camp brush ui hideouts shelter','world-editor.css three.min.js world-kit.js world-stage.js world-editor.js scene-effects.js','mountWorldEditor');
+    register('world','world-editor.css three.min.js world-kit.js world-bridge.js world-stage.js world-editor.js scene-effects.js','mountWorldEditor');
+    register('auger labelroll pitch','auger.css rpm.css rpm.js three.min.js auger.js inspection.js inspection.css','mountAuger');
     register('rollcad','auger.css auger.js','mountAuger');
     register('docs guide','kt-workspace.css exhibits.css exhibits.js rpm.css rpm.js three.min.js cnc-stage.js command-book.js command-path.js command-tools.js command-view.js command-lab.css command-lab.js','mountCommandLab');
-    register('pda shells','devices.css three.min.js devices.js','mountDevice');
-    register('radio','radio.css spectr.js radio.js','mountRadio');
+    register('pda shells','devices.css three.min.js devices.js inspection.js inspection.css','mountDevice');
+    register('radio','radio.css spectr.js radio.js inspection.js inspection.css','mountRadio');
     register('veles','veles.css veles.js','mountVeles');
-    register('mech','mech.css three.min.js dread.js mech.js','mountMech');
-    register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js','mountCassette');
-    register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js','mountAirfield');
+    register('mech','mech.css three.min.js dread.js mech.js scene-effects.js','mountMech');
+    register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js inspection.js inspection.css','mountCassette');
+    register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js scene-effects.js','mountAirfield');
 
     // Отделяем уже звучащие записи от демо только на время затухания.
     const mediaTail=(()=>{
@@ -2734,6 +2918,8 @@
     let current, cleanup, generation=0;
     async function showDemo(id,entering=false,direction=0) {
       const ticket=++generation;
+      if(direction&&current.group==='devices'&&motionAllowed())demo.dataset.swap=direction;
+      else delete demo.dataset.swap;
       const active=()=>ticket===generation && dialog.open;
       const state=make('div','demo-state');
       const model=current.group==='world'||['cnc','docs','guide','cassette','radio','mech','pda','shells','veles','auger','labelroll','pitch','depth'].includes(id);
@@ -2829,12 +3015,22 @@
       cleanup=null;
       demo.replaceChildren();
     }
-    function open(id, focusTab=false) {
+    let requestId=0;
+    function open(id, focusTab=false,arriving=false) {
       const item=byId.get(id);
       if(!item)return;
+      const request=++requestId;
       if(dialog.open && current===item){
         modes.querySelector('.kt-menu')?.setAttribute('aria-expanded','false');
         return;
+      }
+      if(!arriving&&motionAllowed()&&dialog.open&&current?.group==='devices'&&item.group==='devices'){
+        const group=sections.get(item.section);
+        const flight=window.leaveDevice?.(demo,group.indexOf(item)<group.indexOf(current)?-1:1);
+        if(flight){
+          flight.then(()=>{if(request===requestId&&dialog.open)open(id,focusTab,true)});
+          return;
+        }
       }
       stopFlight();
       mobileWork?.enter(id);
@@ -3240,6 +3436,7 @@
       if(button.getAttribute('aria-pressed')!=='true') update(button,true);
     });
     update(units[0],false);
+    window.mountMetalChart?.({values,target,scale,units,number,percent,make,choose,motionAllowed,reduced});
   }
 
   // Карта строится по числу файлов. Режем вдоль длинной стороны,
@@ -3386,23 +3583,55 @@
     if(!ctx || !ink) return;
     base.width=base.height=size;
 
-    // Формируем новый отпечаток только при смене режима. В кадре двигаем готовые строки.
-    function compose(mode) {
+    const fine=make('canvas');
+    fine.width=fine.height=size;
+    const pointCloud=[];
+    function assemble(c,progress){
+      c.fillStyle='#141519';c.fillRect(0,0,size,size);
+      c.fillStyle='#fff';
+      for(const p of pointCloud){
+        const u=Math.min(1,Math.max(0,progress*1.35-p.delay));
+        const t=u*u*(3-2*u),f=1-t;
+        const a=p.angle+f*1.65;
+        const scale=1/(1+p.z*f/size),r=p.r*scale;
+        const x=(t*p.x+f*Math.cos(a)*p.orbit)*scale;
+        const y=(t*p.y+f*Math.sin(a)*p.orbit)*scale;
+        c.globalAlpha=p.alpha*(.42+.58*t);
+        c.fillRect(size/2+x-r/2,size/2+y-r/2,r,r);
+      }
+      c.globalAlpha=1;
+    }
+
+    // Два отпечатка ASCII используют разные сетки яркости исходной фотографии.
+    // При движении указателя перерисовываются только символы внутри пятна.
+    function compose(mode,ink=base.getContext('2d'),dense=false) {
       if(mode==='original') {
         ink.drawImage(image,0,0,size,size);
         return;
       }
-      const cols=mode==='edges'?120:48, rows=mode==='ascii'?30:cols;
+      const cols=dense?96:mode==='cloud'?84:mode==='edges'?120:48, rows=mode==='ascii'?(dense?60:30):cols;
       const w=size/cols, h=size/rows;
       ink.imageSmoothingQuality='high';
       ink.drawImage(image,0,0,cols,rows);
       const data=ink.getImageData(0,0,cols,rows).data;
       const light=Float32Array.from({length:cols*rows},(_,i)=>
         (data[i*4]*.21+data[i*4+1]*.72+data[i*4+2]*.07)/255);
+      if(mode==='cloud'){
+        if(!pointCloud.length)for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+          const v=light[y*cols+x];
+          if(v<.05)continue;
+          pointCloud.push({x:(x+.5)*w-size/2,y:(y+.5)*h-size/2,r:w*(.32+.67*Math.sqrt(v)),
+            alpha:Math.min(1,.19+v*1.43),angle:Math.random()*Math.PI*2,
+            orbit:Math.sqrt(Math.random())*size*.48,z:(Math.random()-.45)*size*.62,
+            delay:.2*y/rows+.15*Math.random()});
+        }
+        assemble(ink,1);
+        return;
+      }
       ink.fillStyle='#141519';
       ink.fillRect(0,0,size,size);
       ink.fillStyle='#fff';
-      ink.font='20px Terminus, monospace';
+      ink.font=(dense?'10':'20')+'px Terminus, monospace';
       for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) {
         const i=y*cols+x, v=light[i];
         if(mode==='ascii') {
@@ -3410,8 +3639,8 @@
           ink.fillRect(x*w,y*h,w,h);
           ink.globalAlpha=Math.min(1,.25+v*1.7);
           const glyph=glyphs[Math.round(Math.pow(v,.65)*(glyphs.length-1))];
-          ink.fillText(glyph,x*w,(y+1)*h-2,w);
-          ink.fillText(glyph,x*w+1,(y+1)*h-2,w);
+          ink.fillText(glyph,x*w,(y+1)*h-(dense?1:2),w);
+          ink.fillText(glyph,x*w+(dense?.5:1),(y+1)*h-(dense?1:2),w);
         } else if(mode==='dots') {
           ink.beginPath();
           ink.arc((x+.5)*w,(y+.5)*h,w*.5*Math.sqrt(v),0,2*Math.PI);
@@ -3424,6 +3653,22 @@
       }
       ink.globalAlpha=1;
     }
+    let spotX=0,spotY=0,detail=0,inside=false,cloudStart=-Infinity;
+    function focusLetters(){
+      const w=size/96,h=size/60,radius=size*.27,animate=motionAllowed();
+      const top=Math.max(0,Math.floor((spotY-radius)/h)),bottom=Math.min(60,Math.ceil((spotY+radius)/h));
+      const left=Math.max(0,Math.floor((spotX-radius)/w)),right=Math.min(96,Math.ceil((spotX+radius)/w));
+      for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
+        const x=i*w,y=j*h,dx=x+w/2-spotX,dy=y+h/2-spotY;
+        const d=Math.hypot(dx,dy)/radius;
+        if(d>1)continue;
+        const f=detail*Math.min(1,(1-d)*2.8);
+        const spread=animate?.21*(1-d)*f:0;
+        ctx.globalAlpha=f;
+        ctx.drawImage(fine,x,y,w,h,x+dx*spread,y+dy*spread,w,h);
+      }
+      ctx.globalAlpha=1;
+    }
 
     let visible=!window.IntersectionObserver, frame, timer, origin=0, last=0, sweep=-Infinity, ripple=-Infinity;
     const active=()=>visible && !document.hidden && motionAllowed();
@@ -3433,6 +3678,19 @@
       if(!active()) return sync();
       if(now-last<32) return wake();
       last=now;
+      if(portrait.dataset.mode==='cloud'){
+        const progress=Math.min(1,(now-cloudStart)/1900);
+        assemble(ctx,progress);
+        if(progress<1)wake();
+        return;
+      }
+      if(portrait.dataset.mode==='ascii'&&(inside||detail)){
+        detail=inside?Math.min(1,detail+.32):Math.max(0,detail-.18);
+        ctx.drawImage(base,0,0);
+        if(detail)focusLetters();
+        if(detail!==Number(inside))wake();
+        return;
+      }
       const t=(now-sweep)/1250, age=(now-ripple)/780;
       ctx.drawImage(base,0,0);
       if(t>=1 && age>=1) return;
@@ -3463,32 +3721,44 @@
       clearTimeout(timer);
       frame=0;
       sweep=ripple=-Infinity;
-      leave();
+      inside=false;detail=0;leave();
       ctx.drawImage(base,0,0);
       if(!active()) return;
       if(portrait.dataset.mode==='ascii') {
         sweep=performance.now();
         wake();
-        timer=setTimeout(sync,13000);
+        timer=setTimeout(()=>{if(!inside)sync()},13000);
+      }else if(portrait.dataset.mode==='cloud'){
+        cloudStart=performance.now();
+        wake();
       }
     }
     function leave() {
       portrait.style.removeProperty('--spot-x');
       portrait.style.removeProperty('--spot-y');
+      inside=false;
+      if(!detail)return;
+      if(active())wake();
+      else{detail=0;ctx.drawImage(base,0,0)}
     }
     function select(key) {
       const mode=key.dataset.portraitMode;
-      if(mode===portrait.dataset.mode) return;
+      if(mode===portrait.dataset.mode){
+        if(mode==='cloud')sync();
+        return;
+      }
       compose(mode);
       portrait.dataset.mode=mode;
       for(const button of keys) button.setAttribute('aria-pressed',String(key===button));
       portrait.setAttribute('aria-label','Портрет Vollmond · '+key.textContent+'. Следующий вид');
+      portrait.title=mode==='ascii'?'Наведи или удерживай палец для детализации. Нажми для смены вида.':'Следующий вид портрета';
       sync();
     }
     whenNear(portrait,200,async()=>{
       image.src=canvas.dataset.src;
       try {
         await Promise.all([image.decode(),document.fonts.ready]);
+        compose('ascii',fine.getContext('2d',{willReadFrequently:true}),true);
         select(keys[0]);
       } catch {
         // При отсутствии картинки или запрете чтения canvas остаётся встроенный SVG.
@@ -3498,19 +3768,39 @@
       portrait.disabled=false;
       canvas.hidden=modes.hidden=false;
       keys.forEach(key=>key.addEventListener('click',()=>select(key)));
-      portrait.addEventListener('click',()=>{
+      let touchStart=0,ignoreTap=false;
+      portrait.addEventListener('click',e=>{
+        if(e.detail&&ignoreTap){ignoreTap=false;return}
         const index=keys.findIndex(key=>key.dataset.portraitMode===portrait.dataset.mode);
         select(keys[(index+1)%keys.length]);
       });
-      portrait.addEventListener('pointermove',e=>{
-        if(!active() || e.pointerType==='touch') return;
+      function touchPortrait(e){
+        if(!e.isPrimary||!visible||document.hidden)return;
         const box=portrait.getBoundingClientRect();
-        origin=(e.clientY-box.top)/box.height*size;
-        portrait.style.setProperty('--spot-x',(e.clientX-box.left)/box.width*100+'%');
+        spotX=(e.clientX-box.left)/box.width*size;
+        origin=spotY=(e.clientY-box.top)/box.height*size;
+        portrait.style.setProperty('--spot-x',spotX/size*100+'%');
         portrait.style.setProperty('--spot-y',origin/size*100+'%');
+        if(portrait.dataset.mode==='ascii'){
+          inside=true;sweep=-Infinity;
+          if(active())wake();
+          else{detail=1;ctx.drawImage(base,0,0);focusLetters()}
+          return;
+        }
+        if(!active())return;
         if(performance.now()-ripple<350) return;
         ripple=performance.now();
         wake();
+      }
+      portrait.addEventListener('pointerdown',e=>{
+        ignoreTap=false;
+        if(e.pointerType==='touch'){touchStart=performance.now();touchPortrait(e)}
+      });
+      portrait.addEventListener('pointermove',touchPortrait);
+      portrait.addEventListener('pointerup',e=>{
+        if(e.pointerType!=='touch')return;
+        ignoreTap=inside&&performance.now()-touchStart>180;
+        leave();
       });
       portrait.addEventListener('pointerleave',leave);
       portrait.addEventListener('pointercancel',leave);

@@ -1014,6 +1014,18 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         voldownButton: ['voldown', 'Тише'],
         buttons: ['flip', 'Перевернуть кассету']
     };
+    // Внешняя панель и клавиши модели работают с одной планкой фиксации.
+    // Короткое касание должно попасть в кадр даже между двумя отрисовками.
+    let panelKey=null,shownKey=null;
+    function press(action){
+        if(!Object.values(deckKeys).some(([key])=>key===action))return;
+        panelKey={action,held:true,until:performance.now()+98};
+    }
+    function releaseKey(){if(panelKey)panelKey.held=false}
+    function clearKeys(){
+        panelKey=shownKey=null;
+        api.onPressure?.(null);
+    }
 
     function keyGlyph(c, action, knob, rocker, flip) {
         c.lineJoin = c.lineCap = 'round';
@@ -1173,6 +1185,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         for (const [name, [action, title]] of Object.entries(deckKeys)) {
             const key = model.getObjectByName(name);
             paintKey(key, action);
+            const finish=key.material;
             const scale = key.parent.getWorldScale(new THREE.Vector3()).z;
             const home = key.position.clone();
             const zScale = key.scale.z;
@@ -1194,7 +1207,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
                     key.position.copy(pivot).applyQuaternion(key.quaternion).negate().add(pivot).add(home);
                     key.position.z -= 0.023 * depth / scale;
                 }
-                key.material.color.setScalar(1 - 0.49 * depth);
+                finish.color.setScalar(1 - 0.49 * depth);
             }
             keys.set(key, {action, title, rocker, depress, depth: 0, speed: 0});
         }
@@ -1219,12 +1232,21 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
     }
 
     function animateKeys(keys, state, pressed, dt, now) {
+        if(panelKey&&!panelKey.held&&now>panelKey.until)panelKey=null;
+        pressed=pressed||panelKey?.action||null;
+        if(shownKey!==pressed){shownKey=pressed;api.onPressure?.(pressed)}
+        const instant=paused();
+        let changed=false;
         // The transport shares one locking bar. The volume rocker is independent.
         const latched = lockedKey(state, now);
         const active = pressed && !pressed.startsWith('vol') ? pressed : latched;
         for (const key of keys.values()) {
             const target = key.action === pressed ? 1 : !key.rocker && key.action === active ? 0.78 : 0;
             if (key.depth === target && !key.speed) continue;
+            changed=true;
+            if(instant){
+                key.depth=target;key.speed=0;key.depress(target);continue;
+            }
             // Damped key spring, integrated analytically even on a slow client.
             const offset = key.depth - target;
             const a = 38, w = 39;
@@ -1238,6 +1260,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             }
             key.depress(key.depth);
         }
+        return changed;
     }
 
     // reels
@@ -2505,7 +2528,19 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         scene.add(tubeLight, dialLight);
 
         for(const light of [keyLight,rim,...scene.children.filter(n=>n.isHemisphereLight)])light.intensity*=Math.PI;
-        let jack;
+        // От клавиш падает тень на корпус и соседние колпачки. Пересчитываем
+        // карту только во время хода пружин, чтобы не нагружать проигрывание.
+        renderer.shadowMap.enabled=true;
+        renderer.shadowMap.autoUpdate=false;
+        renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+        keyLight.castShadow=true;
+        keyLight.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches?512:1024);
+        keyLight.shadow.normalBias=.001;
+        Object.assign(keyLight.shadow.camera,{left:-1.9,right:1.9,bottom:-1.9,top:1.9,near:2,far:8});
+        keyLight.shadow.camera.updateProjectionMatrix();
+        const keyGlow=new THREE.PointLight(0xffbb78,0,.33);
+        scene.add(keyGlow);
+        let jack,cleanupB;
         function load() {
             loading = true;
             Promise.all([unpackDeck(),lettering]).then(([model])=>{
@@ -2524,6 +2559,12 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
                 closed = door.quaternion.clone();
                 glass = makeLidGlass(door);
                 keys = makeKeys(model);
+                for(const part of parts)part.receiveShadow=true;
+                for(const [part,key] of keys){
+                    part.castShadow=true;
+                    key.center=part.geometry.boundingBox.getCenter(new THREE.Vector3());
+                }
+                renderer.shadowMap.needsUpdate=true;
                 cassette = makeTape(body, model, state);
                 parts.push(glass, cassette.back, cassette.ports, cassette.mechanism.key, cassette.mechanism.bed);
                 meters = makeMeters(body);
@@ -2557,6 +2598,10 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             lastFrame = performance.now();
             if (ignition == null || (!state.playing && lastFrame - hiddenAt > 2000)) ignition = lastFrame;
             hiddenAt = Infinity;
+            if(!cleanupB&&window.vollmondInspect){
+                const redraw=()=>{if(!disposed&&state.visible)window.vmRenderModel(renderer,scene,camera)};
+                cleanupB=window.vollmondInspect({T:THREE,root:body,renderer,camera,redraw,host:canvas.parentNode,kind:'device'})||(()=>{});
+            }
             renderer.setAnimationLoop(frame);
         }
         function finish() {
@@ -2566,6 +2611,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             refresh();
         }
         function hide() {
+            cleanupB?.();cleanupB=null;
             endWinding();
             if (shutdown != null) ignition = null;
             shutdown = null;
@@ -2615,7 +2661,16 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             body.position.x = 0.003 * kick * Math.sin(age * 0.08);
             body.rotation.z = 0.002 * kick * Math.sin(age * 0.067);
             if (pulse && now > pulse.until) pulse = null;
-            animateKeys(keys, state, down?.key || pulse?.action, dt, now);
+            if(animateKeys(keys, state, down?.key || pulse?.action, dt, now)){
+                renderer.shadowMap.needsUpdate=true;
+                keyGlow.intensity=0;
+                for(const [part,key] of keys)if(key.depth>0&&key.action===shownKey){
+                    part.localToWorld(keyGlow.position.copy(key.center));
+                    keyGlow.position.y+=.115;
+                    keyGlow.intensity=key.depth*.022;
+                }
+            }
+            if(!shownKey)keyGlow.intensity=0;
             const {tape, wind, mechanism} = cassette;
             tape.visible = !!state.tape;
             let speed = 0;
@@ -2889,10 +2944,12 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             label:()=>cassette?.label(),
             dispose(){
                 if(disposed)return;
+                cleanupB?.();cleanupB=null;
                 disposed=true;
                 observer.disconnect();
                 renderer.setAnimationLoop(null);
                 endWinding();
+                keyLight.shadow.dispose();
                 release(scene);
                 renderer.dispose();
                 renderer.forceContextLoss();
@@ -3307,10 +3364,10 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         }catch(error){useFlat(error)}
     }
     return {
-        show, fadeOut:()=>view?.fadeOut?.()||0, hide:()=>view?.hide(), endWinding:()=>view?.endWinding(),
+        show,press,releaseKey,fadeOut:()=>view?.fadeOut?.()||0,hide(){clearKeys();view?.hide()},endWinding:()=>view?.endWinding(),
         label:()=>view?.label(), center:()=>view?.center(),
         focus(t,k){zoom=[t,k];view?.focus(t,k)},
         move(kind,ms,done){view.move(kind,paused()?1:ms,done);},
-        dispose(){dead=true;view?.dispose();view=null;finishCache.clear();}
+        dispose(){dead=true;clearKeys();view?.dispose();view=null;finishCache.clear();}
     };
 };

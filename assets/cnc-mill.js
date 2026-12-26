@@ -1,5 +1,5 @@
 // Учебная выборка закрытого паза. X вдоль плиты, Y вверх, Z к зрителю.
-window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt}) => {
+window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,rand}) => {
   const steel=metal(0x889299,.32), iron=metal(0x303b48,.47,.54);
   const dark=metal(0x191f24,.4,.58), black=metal(0x070b10,.75,.22);
   const shine=metal(0xe4e7e9,.22,.85), alloy=metal(0xb8c1c6,.35,.72);
@@ -33,15 +33,15 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt}) => {
   // Риска после торцевого фрезерования. Координаты привязаны к заготовке,
   // поэтому текстура не растягивается при изменении длины паза.
   function finish(cut){
-    const w=768,h=384,data=new Uint8Array(w*h*4);
+    const w=1024,h=512,data=new Uint8Array(w*h*4);
     let seed=812;
     for(let j=0;j<h;j++){
       const z=60*(j/h-.5);
       const sweep=Math.sqrt(Math.max(0,(cut?64:1960)-z*z))*w/130;
       for(let i=0;i<w;i++){
         seed=Math.imul(seed,1664525)+1013904223|0;
-        const x=i+sweep;
-        const shade=219+9*Math.sin(x*2.35)+6*Math.sin(x*.17)+6*Math.sin(j*2.8)+14*(seed/2147483648);
+        const x=i-sweep;
+        const shade=211+(cut?19:10)*Math.sin(x*(cut?1.32:1.75))+7*Math.sin(x*.17)+5*Math.sin(j*2.8)+11*(seed/2147483648);
         const offset=(j*w+i)*4;
         data[offset]=data[offset+1]=data[offset+2]=shade;
         data[offset+3]=255;
@@ -54,10 +54,10 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt}) => {
     tex.anisotropy=4;
     tex.needsUpdate=true;
     const mat=(cut?steel:alloy).clone();
-    mat.map=tex;
-    mat.roughnessMap=tex;
-    mat.roughness=cut ? .53 : .43;
-    if(cut)mat.color.setHex(0x82919c);
+    mat.map=mat.bumpMap=mat.roughnessMap=tex;
+    mat.bumpScale=cut ? .041 : .018;
+    mat.roughness=cut ? .32 : .48;
+    if(cut){mat.color.setHex(0x9caeba);mat.envMapIntensity=1.42}
     return mat;
   }
   const skin=finish(false), floor=finish(true);
@@ -219,6 +219,21 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt}) => {
     Math.sin(i*.65)*.63,i*.15,Math.cos(i*.65)*.63)));
   const curls=new T.TubeGeometry(curl,14,.18,4);
   const chips=Array.from({length:18},(_,i)=>mesh(root,curls,i%3?shine:steel));
+  // На обратном проходе порядок осаждения завитков меняется вместе с подачей.
+  const heap=instances(root,curls,shine,154,(o,i,n)=>{
+    const x=limit*(1-2*Math.abs(i*2/n-1)),side=i%2?1:-1;
+    o.position.set(x+rand()*11-5.5,.75+rand()*.32,side*(11+rand()*15));
+    o.rotation.set(Math.PI/2,rand()*tau,rand()*tau,'YXZ');
+    o.scale.setScalar(.78+rand()*.43);
+  }).items;
+  const spray=coolant(root,[[-20,18,6],[-34,41,9],[-36,73,3],[-27,113,-7]],(o,i,f)=>{
+    // Поток растекается по плите и уходит через кромку на губку тисков.
+    const edge=.72,a=Math.min(1,f/edge),drop=Math.max(0,(f-edge)/(1-edge));
+    const spread=6+i%4*2.15;
+    o.position.set(-a*spread,.09-4.1*drop**2,21.8*a);
+    o.rotation.set(f<edge ? Math.PI/2 : 0,-Math.atan(spread/21.8),0,'YXZ');
+    o.scale.set(.46,1.96,f<edge ? .21 : .33);
+  });
   let prev=-1;
   const ramp=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
   const phases=[
@@ -228,16 +243,23 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt}) => {
     {at:.90,name:'Отвод'}
   ];
   return {
-    camera:{target:[0,4,0],width:202,yaw:.29,pitch:.76},
+    camera:{target:[0,4,0],width:202,yaw:.29,pitch:.76,
+      operator:{yaw:-.12,pitch:.36,zoom:1.14},
+      cut:{yaw:.47,pitch:.66,zoom:3.26,track:true,offset:new T.Vector3(2,2,3)},
+      tool:{yaw:0,pitch:.9,zoom:2.08,track:true,offset:new T.Vector3(0,6,0)},
+      sequence:['operator','tool','cut','wide']},
     duration:22, phases,
     update(t,angle,playing){
       const x1=limit*(2*ramp(t,.14,.49)-1), x2=limit*(1-2*ramp(t,.55,.90));
       const d1=3*ramp(t,.08,.14),d2=3*ramp(t,.49,.55);
       const x=t<.49?x1:x2,y=15*(1-ramp(t,0,.08))-d1-d2+23*ramp(t,.90,.98);
       if(t!==prev){stock(x1,x2,d1,d2);prev=t;}
-      spindle.position.set(x,y,0);
-      spindle.rotation.y=angle;
       const cut=t>=.08&&t<.90;
+      const vibration=playing&&cut ? .056*Math.sin(2012*t) : 0;
+      spindle.position.set(x+vibration,y,vibration*.45);
+      spindle.rotation.y=angle;
+      heap.count=Math.round(heap.instanceMatrix.count*(ramp(t,.14,.49)+ramp(t,.55,.9))/2);
+      spray(t,cut,x,.18,8.45);
       chips.forEach((c,i)=>{
         c.visible=playing&&cut;
         if(!c.visible)return;
@@ -245,7 +267,9 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt}) => {
         c.position.set(x+r*Math.cos(dir),.65+f*(1-f)*(10+i%6*4),r*Math.sin(dir));
         c.rotation.set(i*2+f*7,dir+f*8,i-f*4);
       });
-      return {point:[x,0,0],cut,readout:'Глубина '+(d1+d2).toFixed(1).replace('.',',')+' мм'};
+      const turn=ramp(t,.49,.55);
+      return {point:[x,Math.max(0,y),0],cut,heading:-.98+1.96*turn*turn*(3-2*turn),
+        readout:'Глубина '+(d1+d2).toFixed(1).replace('.',',')+' мм'};
     }
   };
 };

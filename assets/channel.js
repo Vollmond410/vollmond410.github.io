@@ -13,6 +13,9 @@
   const clock=$('#sun-time'), auto=$('#local-time'), state=$('#sun-state');
   const presets=hero.querySelectorAll('[data-time]'), clockKey='vollmond.lightMinute';
   const tour=$('#day-tour'), watch=$('#day-clock'), dial=watch.querySelector('span');
+  let climate;
+  window.getSiteWeather=()=>climate;
+  window.setSiteNight=on=>setLight(on?1380:720);
   let cycle=null;
   try {
     const stored=localStorage.getItem(clockKey);
@@ -50,6 +53,13 @@
       hero.style.setProperty('--'+key,typeof v==='number'?v.toFixed(4):v);
     }
     hero.classList.toggle('after-hours',dark>.6);
+    const weather=hero.dataset.weather;
+    if(climate?.weather!==weather||climate.night!==dark){
+      const snow=weather==='sleet'?.4:Number(weather==='snow'||weather==='blizzard');
+      const wet=weather==='rain'?.8:Number(weather==='storm'||weather==='sleet');
+      climate=Object.freeze({weather,night:dark,snow,wet});
+      window.dispatchEvent(new CustomEvent('site-weather',{detail:climate}));
+    }
     if(root.classList.contains('paused')) hero.dispatchEvent(new Event('lightchange'));
     for(const button of presets) {
       const selected=!cycle && !auto.checked && mins===+button.dataset.time &&

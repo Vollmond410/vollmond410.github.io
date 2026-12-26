@@ -34,6 +34,7 @@ window.createWorldBridge=T=>{
     const position=attr('position',3),normal=attr('normal',3),color=attr('color',3),uv=attr('uv',2);
     const bounds=new T.Box3(),N=V(0,0,0),D=V(0,0,0),c=new T.Color();
     let count=0;
+    const ends=[];
     function put(p){
       bounds.expandByPoint(p);
       p.toArray(position,count*3);N.toArray(normal,count*3);c.toArray(color,count*3);
@@ -59,7 +60,11 @@ window.createWorldBridge=T=>{
         a.needsUpdate=true;
       }
     }
-    return {quad,flush,reset(){count=0;bounds.makeEmpty()},dispose(){geo.dispose();mat.dispose()}};
+    return {
+      quad,flush,mat,finishSpan(){ends.push(count)},
+      show(spans){geo.setDrawRange(0,ends[spans-1]??(spans?count:0))},
+      reset(){count=0;ends.length=0;bounds.makeEmpty()},dispose(){geo.dispose();mat.dispose()}
+    };
   }
   const base=batch(960,{map:grit,roughness:.91});
   const frame=batch(2500,{map:grit,metalness:.39,roughness:.61});
@@ -105,9 +110,9 @@ window.createWorldBridge=T=>{
     const sides=[-1,1];
     // Подферменники, поперечные балки и парные бетонные опоры.
     const spacing=n>=8?2:1;
-    for(let i=1;i<n;i++){
+    function support(i){
       beam(node(i,-3.23,-.52),node(i,3.23,-.52),.26,.41,iron);
-      if(i%spacing)continue;
+      if(i%spacing)return;
       beam(node(i,-3.12,-1.62),node(i,3.12,-1.62),1.01,.48,cement,base);
       for(const side of sides){
         const z=2.28*side,p=node(i,z,-1.72);
@@ -121,6 +126,7 @@ window.createWorldBridge=T=>{
       }
     }
     for(let i=0;i<n;i++){
+      if(i+1<n)support(i+1);
       const at=(t,z,y=0)=>node(i,z,y).lerp(node(i+1,z,y),t);
       function slab(a,b,l,r,top,under,col,target=base){
         prism(target,at(a,l,top),at(a,r,top),at(b,r,top),at(b,l,top),
@@ -184,10 +190,16 @@ window.createWorldBridge=T=>{
       for(const a of [0,1-seam])base.quad(at(a,-3),at(a,3),at(a+seam,3),at(a+seam,-3),tar);
       beam(at(0,-2.59,-.76),at(1,2.59,-.76),.112,.105,iron);
       beam(at(1,-2.59,-.76),at(0,2.59,-.76),.112,.105,iron);
+      for(const buffer of buffers)buffer.finishSpan();
     }
     for(const buffer of buffers)buffer.flush();
     return length;
   }
   function dispose(){for(const buffer of buffers)buffer.dispose();grit.dispose();root.clear()}
-  return {root,update,dispose};
+  function surface({night,wet,snow}){
+    base.mat.roughness=.91-.64*wet;
+    signal.mat.emissiveIntensity=.32+night*3;
+    base.mat.color.setScalar(1-.35*wet+snow*2.9);
+  }
+  return {root,update,dispose,surface,show:n=>buffers.forEach(buffer=>buffer.show(n))};
 };

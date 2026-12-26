@@ -16,6 +16,8 @@
     ['Фокус','#ede9ee','#121112']
   ];
   const tau=Math.PI*2;
+  const keyActions={first:'map',second:'log',third:'previousTheme',home:'home',fourth:'nextTheme',fifth:'home',sixth:'power'};
+  const panelKeys={power:'sixth',home:'home',map:'first',log:'second'};
   // Конфигурация звуков и загрузки из s_pda. Управление камерой беззвучно.
   const bootMs=5000;
   const sounds={
@@ -227,6 +229,8 @@
     if(!T)return null;
     const renderer=context ? new T.WebGLRenderer({canvas,context,alpha:true,antialias:true}) : softwareRenderer(canvas,T);
     const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,8);
+    const root=new T.Group();
+    scene.add(root);
     camera.position.z=3;
     const ray=new T.Raycaster(),pointer=new T.Vector2();
     const screen=new T.CanvasTexture(panel);
@@ -246,21 +250,84 @@
     env.colorSpace=T.SRGBColorSpace;
     scene.environment=env;
     const lamp=(color,power,x,y,z)=>{
-      const l=new T.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l);
+      const l=new T.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l);return l;
     };
     scene.add(new T.HemisphereLight(0xe3edff,0xd7b89c,.74));
-    lamp(0xffeed9,2.4,-3,4,4);
+    const keyLight=lamp(0xffeed9,2.4,-3,4,4);
     lamp(0xc3deff,1.3,4,1,2);
     lamp(0xdce9ff,3.8,1,3,-4);
     lamp(0xffdcb4,1.1,-3,0,-2);
-    let current=null,dead=false,generation=0;
+    const glow=new T.PointLight(0xffad5e,0,.112);
+    if(context){
+      scene.add(glow);
+      renderer.shadowMap.enabled=true;
+      renderer.shadowMap.type=T.PCFSoftShadowMap;
+      keyLight.castShadow=true;
+      keyLight.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches?512:1024);
+      keyLight.shadow.normalBias=.00045;
+      Object.assign(keyLight.shadow.camera,{left:-.82,right:.82,top:.82,bottom:-.82,near:4,far:9});
+      keyLight.shadow.camera.updateProjectionMatrix();
+    }
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+    const keys=new Map();
+    let current=null,dead=false,generation=0,cleanupB;
+    function setupKeys(){
+      // У сменных корпусов под колпачком home есть вторая деталь — неподвижный обод.
+      for(const [index,part] of current.body.children.entries()){
+        if(!keyActions[part.name])continue;
+        const bounds=part.geometry.boundingBox;
+        const old=keys.get(part.name);
+        if(old&&old.center.z>bounds.max.z)continue;
+        const center=bounds.getCenter(new T.Vector3());
+        center.z=bounds.max.z;
+        keys.set(part.name,{part,back:current.back.children[index],center,z:part.position.z,
+          material:part.material,color:part.material.color.clone(),
+          travel:Math.min(.62,(bounds.max.z-bounds.min.z)*.65),depth:0,held:false,until:0,time:0});
+      }
+      for(const {part,back} of keys.values())part.castShadow=back.castShadow=true;
+      for(const copy of [current.body,current.back]){
+        for(const part of copy.children)part.receiveShadow=!part.castShadow&&part.name!=='display';
+      }
+    }
+    function press(name){
+      const key=keys.get(name);
+      if(!key)return;
+      const now=performance.now();
+      key.time=now;key.held=true;key.until=now+95;schedule();
+    }
+    function release(){
+      for(const key of keys.values())if(key.held){key.held=false;schedule()}
+    }
+    function updateKeys(){
+      const now=performance.now();
+      const instant=reduce.matches||!context||document.documentElement.classList.contains('paused');
+      glow.intensity=0;
+      for(const k of keys.values()){
+        const target=k.held||now<k.until?1:0;
+        if(!target&&!k.depth)continue;
+        const dt=Math.max(.001,(now-k.time)*.001);k.time=now;
+        k.depth=instant?target:target+(k.depth-target)*Math.exp(-dt*(target?46:27));
+        if(Math.abs(target-k.depth)<.003)k.depth=target;
+        k.back.position.z=k.part.position.z=k.z-k.depth*k.travel;
+        k.material.color.copy(k.color).multiplyScalar(1-.38*k.depth);
+        if(k.depth>0){
+          glow.position.copy(k.center);glow.position.z+=4;
+          const cap=current.back.visible&&Math.cos(current.body.rotation.y)<0?k.back:k.part;
+          cap.localToWorld(glow.position);
+          glow.intensity=k.depth*.00022;
+        }
+        if(k.depth!==target||(!k.held&&target))schedule();
+      }
+    }
     function clear(){
       if(!current)return;
-      scene.remove(current.body,current.back);
+      cleanupB?.();cleanupB=null;keys.clear();
+      root.remove(current.body,current.back);
       current.dispose();current=null;
     }
     return {
-        async select(i,progress){
+      press,release,
+      async select(i,progress){
         const seq=++generation;
         clear();
         renderer.clear();
@@ -273,18 +340,20 @@
           });
           if(dead||generation!==seq){item.dispose();return false;}
           current=item;
-          scene.add(item.body,item.back);
+          root.add(item.body,item.back);
+          setupKeys();
           return true;
         }catch(e){if(!dead&&generation===seq)throw e;return false;}
       },
-      hit(x,y){
+      hit(x,y,down=false){
         if(!current)return;
         ray.setFromCamera(pointer.set(2*x-1,1-2*y),camera);
         const hit=ray.intersectObjects([current.body,...(current.back.visible?[current.back]:[])],true)[0];
         if(!hit)return;
         const key=hit.object.name;
         if(key==='display')return touch(hit.uv.x,1-hit.uv.y);
-        return {first:'map',second:'log',third:'previousTheme',home:'home',fourth:'nextTheme',fifth:'home',sixth:'power'}[key];
+        if(down)press(key);
+        return keyActions[key];
       },
       draw(st,changed){
         if(!current)return;
@@ -322,12 +391,18 @@
         }
         camera.updateProjectionMatrix();
         if(changed)screen.needsUpdate=true;
-        if(context)window.vmRenderModel(renderer,scene,camera,schedule,current);
+        updateKeys();
+        if(context){
+          window.vmRenderModel(renderer,scene,camera,schedule,current);
+          if(!cleanupB&&window.vollmondInspect){
+            cleanupB=window.vollmondInspect({T,root,renderer,camera,redraw:schedule,host:canvas.parentNode,kind:'device'})||(()=>{});
+          }
+        }
         else renderer.render(scene,camera);
       },
       dispose(){
         dead=true;generation++;clear();
-        screen.dispose();env.dispose();renderer.dispose();renderer.forceContextLoss();
+        keyLight.shadow.dispose();screen.dispose();env.dispose();renderer.dispose();renderer.forceContextLoss();
       }
     };
   }
@@ -449,7 +524,7 @@
       fx.play().catch(()=>{});
     }
     function silence(){for(const fx of voices.values())fx.pause();}
-    function onVisibility(){if(document.hidden)silence();else update();}
+    function onVisibility(){if(document.hidden){world?.release();silence()}else update();}
     document.addEventListener('visibilitychange',onVisibility);
     window.addEventListener('pagehide',silence);
     if(shells){
@@ -549,6 +624,16 @@
       if(k!=='reset'&&k!=='dual')signal();
       update();
     }
+    const panelKey=e=>panelKeys[e.target.closest('[data-do]')?.dataset.do];
+    const releaseKeys=()=>world?.release();
+    const events=new AbortController();
+    node.addEventListener('pointerdown',e=>{
+      if(e.button===0&&e.isPrimary&&!e.target.closest(':disabled'))world?.press(panelKey(e));
+    });
+    node.addEventListener('keydown',e=>{
+      if(!e.repeat&&[' ','Enter'].includes(e.key))world?.press(panelKey(e));
+    });
+    for(const ev of ['pointerup','pointercancel','keyup','blur'])window.addEventListener(ev,releaseKeys,{signal:events.signal});
     node.addEventListener('click',e=>action(e.target.closest('[data-do]')?.dataset.do));
     angle.addEventListener('input',()=>{inspection?.reset();st.angle=+angle.value;update();});
     theme?.addEventListener('change',()=>{
@@ -557,21 +642,21 @@
     });
     const wrapped=v=>((v+180)%360+360)%360-180;
     const hints={home:'Домой',map:'Карта',log:'Журнал',previousTheme:'Предыдущая тема',nextTheme:'Следующая тема'};
-    function hitAt(x,y){
+    function hitAt(x,y,down=false){
       const r=(world?canvas:panel).getBoundingClientRect();
       const u=(x-r.left)/r.width,v=(y-r.top)/r.height;
-      return world?world.hit(u,v):touch(u,v);
+      return world?world.hit(u,v,down):touch(u,v);
     }
     canvas.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0)return;
-      drag={x:e.clientX,y:e.clientY,a:st.angle,p:st.pitch,moved:false};
+      drag={x:e.clientX,y:e.clientY,a:st.angle,p:st.pitch,moved:false,key:hitAt(e.clientX,e.clientY,true)};
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove',e=>{
       if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(!drag.moved&&Math.hypot(dx,dy)<5)return;
-      if(!drag.moved)inspection?.reset();
+      if(!drag.moved){releaseKeys();inspection?.reset()}
       drag.moved=true;
       st.angle=wrapped(drag.a+dx*260/canvas.clientWidth);
       st.pitch=limit(drag.p-dy*140/canvas.clientWidth,-65,65);
@@ -579,10 +664,10 @@
     });
     canvas.addEventListener('pointerup',e=>{
       if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
-      if(!drag.moved)action(hitAt(e.clientX,e.clientY));
+      if(!drag.moved)action(drag.key);
       drag=null;
     });
-    canvas.addEventListener('lostpointercapture',()=>{drag=null;});
+    canvas.addEventListener('lostpointercapture',()=>{drag=null;releaseKeys()});
     canvas.addEventListener('keydown',e=>{
       if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key))return;
       e.preventDefault();
@@ -633,7 +718,7 @@
     return ()=>{
       const {page,shell,theme,angle,pitch,dual}=st;
       views.set(id,{page,shell,theme,angle,pitch,dual});
-      inspection?.dispose();
+      events.abort();inspection?.dispose();
       killed=true;
       delete view.hitHint;
       cancelAnimationFrame(frame);clearTimeout(timer);clearTimeout(signalTimer);clearInterval(clock);size.disconnect();

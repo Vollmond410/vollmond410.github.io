@@ -1,6 +1,6 @@
 'use strict';
 // Три продольных прохода. Ось шпинделя X, резец подаётся со стороны +Z.
-window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt})=>{
+window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,rand})=>{
   const tau=Math.PI*2;
   const steel=metal(0xb9c4cb,.32), edge=metal(0xe4edf0,.23), iron=metal(0x67717b,.37);
   const graphite=metal(0x323d46,.42,.55), dark=metal(0x10161c,.51,.4), bed=metal(0x253139,.52,.34);
@@ -47,8 +47,9 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt})=>{
             normal.setXYZ(k,nx,ny*y,ny*z);
             colors.setXYZ(k,tone,tone,tone);
           }
-          uv.setXY(n,(x0+r0)/64,i/segments);
-          uv.setXY(n+1,(x1+r1)/64,i/segments);
+          const v=mat.vertexColors ? (tone<.7&&dx ? .04 : .54)+.42*i/segments : i/segments;
+          uv.setXY(n,(x0+r0)/64,v);
+          uv.setXY(n+1,(x1+r1)/64,v);
           n+=2;
         }
       }
@@ -89,13 +90,16 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt})=>{
 
   // Мелкая фактура точения идёт по окружности. Текстура привязана к
   // координате металла, а не к текущей длине обработанного участка.
-  const pixels=new Uint8Array(1024*32*4);
-  for(let i=0;i<1024*32;i++){
-    const u=i%1024;
-    const shade=226+13*Math.cos(u*2.7)+7*Math.sin(u*19.3)+6*Math.cos(i*2.1);
+  const pixels=new Uint8Array(1024*128*4);
+  for(let i=0;i<1024*128;i++){
+    const u=i%1024,row=Math.floor(i/1024);
+    // У проката продольные риски, у шейки один виток за оборот.
+    const phase=tau*(u/8+(row-69)/54);
+    const shade=row<64?184+35*rand()+19*Math.cos(row*3):
+      218+18*Math.cos(phase)+8*Math.cos(phase*2)+11*rand();
     pixels.set([shade,shade,shade,255],i*4);
   }
-  const grain=new T.DataTexture(pixels,1024,32,T.RGBAFormat);
+  const grain=new T.DataTexture(pixels,1024,128,T.RGBAFormat);
   grain.wrapS=grain.wrapT=T.RepeatWrapping;
   grain.generateMipmaps=true;
   grain.minFilter=T.LinearMipmapLinearFilter;
@@ -103,8 +107,8 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt})=>{
   grain.needsUpdate=true;
   const finish=edge.clone();
   finish.vertexColors=true;
-  finish.map=grain;
-  finish.roughness=.29;
+  finish.map=finish.bumpMap=finish.roughnessMap=grain;
+  finish.bumpScale=.035;finish.roughness=.32;finish.envMapIntensity=1.6;
   const passes=[
     {start:.05,end:.44,x:-24,r:16},
     {start:.55,end:.74,x:8,r:12},
@@ -147,8 +151,9 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt})=>{
   box(carriage,graphite,70,6.7,136,10,-46.35,21,.7);
   for(const x of [-12,32])box(carriage,iron,12,2,134,x,-42,21,.35);
   // Станина, направляющие и защитное ограждение.
-  box(root,bed,520,170,7,0,5,-77,1);
-  for(let i=0;i<5;i++)box(root,graphite,520,1,1,0,-13+i*11,-73.2);
+  const guard=group(root);
+  box(guard,bed,520,170,7,0,5,-77,1);
+  for(let i=0;i<5;i++)box(guard,graphite,520,1,1,0,-13+i*11,-73.2);
   box(root,bed,510,8,194,0,-62,0);
   for(const z of [-32,32]){
     box(root,graphite,490,7,21,0,-55,z,.4);
@@ -174,19 +179,43 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt})=>{
   const spiral=shaving(4.2,1.66,1.2,steel);
   spiral.position.set(.13,.25,.3);
   const chips=Array.from({length:6},(_,i)=>shaving(1+i%3*.42,.63+.13*(i%4),.84,i%2?edge:blue));
+  // Стружка остаётся на горизонтальных полках суппорта. Количество
+  // пропорционально объёму снятых колец и возвращается при перемотке.
+  const heap=instances(carriage,chips[2].geometry,chips[2].material,126,(o,i)=>{
+    const side=i%3?1:-1;
+    o.position.set(10+side*(4+rand()*12),-42.05+rand()*.65,rand()*21-2);
+    o.rotation.set(rand()*tau,rand()*tau,rand()*.34-.17);
+    o.scale.setScalar(.78+rand()*.45);
+  }).items;
+  const removed=pass=>(66-pass.x)*((pass.r+4)**2-pass.r**2);
+  const volume=passes.reduce((sum,p)=>sum+removed(p),0);
+  let radius;
+  const spray=coolant(tip,[[22,17,9],[33,24,20],[32,20,42],[23,5,46]],(o,i,f)=>{
+    // Струйки огибают шейку в направлении вращения и срываются вниз.
+    const a=f*1.38,r=radius+4.4;
+    o.position.set(-f*(3+i%5),-r*Math.sin(a)-12*f**4,r*Math.cos(a)-radius);
+    o.rotation.set(a,0,0);o.scale.set(.28,1.4-f*.6,.34);
+  });
   const clamp=x=>Math.max(0,Math.min(x,1));
   const lerp=(a,b,f)=>a+(b-a)*clamp(f);
   return {
-    camera:{target:[-9,0,0],width:201,yaw:.41,pitch:.38},duration:24,
+    guard,camera:{target:[-9,-3,0],width:201,yaw:.41,pitch:.38,
+      operator:{yaw:.06,pitch:.23,zoom:1.08},
+      cut:{yaw:.39,pitch:.58,zoom:3.15,track:true,offset:new T.Vector3(2,2,0)},
+      tool:{yaw:.09,pitch:.93,zoom:2,track:true,offset:new T.Vector3(5,0,5)},
+      sequence:['operator','tool','cut']},duration:24,
     phases:[{at:0,name:'Ø32 мм'},{at:.47,name:'Ø24 мм'},{at:.77,name:'Ø16 мм'}],
-    update(t,angle){
+    update(t,angle,moving){
       rotor.rotation.x=angle;
-      let dirty=false;
+      let dirty=false,amount=0;
       for(const p of passes){
-        const x=lerp(66,p.x,(t-p.start)/(p.end-p.start));
+        const progress=clamp((t-p.start)/(p.end-p.start));
+        amount+=removed(p)*progress;
+        const x=lerp(66,p.x,progress);
         if(p.wall[0]!==x){p.wall[0]=p.face[0]=x;dirty=true;}
       }
       if(dirty)shape();
+      heap.count=Math.round(heap.instanceMatrix.count*amount/volume);
       const index=t<.47?0:t<.77?1:2;
       const p=passes[index],before=passes[index-1],at=[0,.47,.77][index];
       const cut=t>=p.start&&t<=p.end;
@@ -201,14 +230,16 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt})=>{
         x=lerp(x,x+(index===2?11:2),f);
         z=lerp(p.r,25,f);
       }
-      tip.position.set(x,0,z);
+      const vibration=moving&&cut ? .048*Math.sin(t*1850) : 0;
+      tip.position.set(x,vibration,z+vibration*.45);
+      radius=p.r;spray(t,cut,0,0,0);
       carriage.position.x=x;
       spiral.visible=cut;
       spiral.rotation.z=.92+.18*Math.sin(t*331);
       spiral.rotation.x=-.26+.2*Math.cos(t*429);
       chips.forEach((chip,i)=>{
         const f=(t*12+i*.381)%1;
-        chip.visible=cut;
+        chip.visible=cut&&moving;
         chip.position.set(1+f*(2+i*1.7),2+f*20-f*f*28,2+f*(7+3*i));
         chip.rotation.set(i+f*8,f*13,i*.92+f*5);
         chip.scale.setScalar(Math.min(1,f*12,(1-f)*9));

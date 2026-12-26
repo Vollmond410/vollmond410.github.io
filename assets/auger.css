@@ -13,10 +13,18 @@
 .sp-pitch-items use {color:#b4c6ca}
 .sp-pitch-items .is-marked {color:var(--accent);filter:drop-shadow(0 0 1.25px var(--accent)); --sp-glow:.72}
 .sp-pitch .sp-drive {padding-top:10px}
-.sp-pair {position:absolute; inset:0; z-index:0;
+.sp-pitch.is-3d .sp-compare {display:grid;grid-template-columns:minmax(0,1fr)}
+.sp-pitch.is-3d .sp-pitch-track:first-child {grid-area:1/1}
+.sp-pitch.is-3d .sp-pitch-track:nth-child(2) {grid-area:2/1}
+.sp-pair {position:relative;grid-area:1/1/3/2;margin-top:27px;z-index:0;
  background:linear-gradient(#c0c6d508 1px, transparent 1px),linear-gradient(90deg,#c0c6d508 1px, transparent 1px), radial-gradient(ellipse at 42% 42%,#31353a,#141619 82%);
  background-size:28px 28px,28px 28px,100% 100%}
-.sp-pair canvas {display:block; width:100%; height:100%; touch-action:pan-x; cursor:ns-resize}
+.sp-pair canvas {position:absolute;inset:0;display:block; width:100%; height:100%; touch-action:none; cursor:grab}
+.sp-pair canvas:active {cursor:grabbing}
+.sp-camera {font:inherit;font-size:16px;min-height:36px;border:1px solid #494d51;color:#e0e1e2;background:#141518ed;color-scheme:dark;cursor:pointer;padding:5px 8px;max-width:100%}
+.sp-camera:hover {border-color:var(--accent)}
+.sp-view .sp-camera {position:absolute;top:10px;right:10px}
+.sp-pitch:not(.is-3d) .sp-camera {display:none}
 .sp-pitch.is-3d .sp-pitch-view {display:none}
 .sp-pitch.is-3d .sp-pitch-track {z-index:1;pointer-events:none}
 #work.expanded .sp-pitch-track {height:clamp(160px,min(37cqw,32svh),400px)}
@@ -24,6 +32,7 @@
 @container(max-width:455px) {
   .sp-pitch-toolbar,.sp-pitch-title {font-size:15px; padding:6px 8px}
   .sp-switch button {min-width:44px}
+  .sp-pitch.is-3d .sp-pitch-toolbar>span {display:none}
 }
 
 /* Модель шнека, управление и сборки КОМПАС-3D. */
@@ -38,7 +47,7 @@
 .sp-canvas {display:block; position:absolute; inset:0; height:100%; width:100%; touch-action:none; cursor:grab}
 .sp-canvas:active {cursor:grabbing}
 .sp-spec,.sp-key {position:absolute; left:15px; pointer-events:none; font-size:16px; color:#c8c9cc; text-shadow:0 1px 5px #000}
-.sp-spec {inset:0 0 auto; padding:13px 15px 19px; display:flex; justify-content:space-between; background:linear-gradient(#121417f5,#1214178a 62%,transparent)}
+.sp-spec {inset:0 0 auto; padding:18px 171px 19px 103px; display:flex;gap:6px 16px; justify-content:center; background:linear-gradient(#121417f5,#1214178a 62%,transparent)}
 .sp-spec b {color:var(--accent); font-weight:normal}
 .sp-key {bottom:15px}
 .sp-tools {display:flex; position:absolute; gap:4px; bottom:10px; right:10px}
@@ -64,6 +73,11 @@
 .sp-stills.is-zoomed img {height:auto}
 .sp-caption {margin:0; font-size:16px; line-height:1.3; color:#d5d4ce; padding:12px}
 .sp-cad .sp-choose {grid-template-columns:1fr 1fr}
+@container(max-width:555px){
+  .sp-spec {padding:52px 8px 16px;background:linear-gradient(#121417d9,#121417b0 75%,transparent);font-size:14px}
+  .sp-view .sp-camera {top:5px;right:5px}
+  .sp-camera {min-height:42px;font-size:15px}
+}
 @container(max-width:515px) {
   .sp-choose,.sp-cad .sp-choose {grid-template-columns:repeat(2,minmax(0,1fr)); padding:7px; gap:5px}
   .sp-box button {font-size:16px; min-height:44px}
@@ -75,7 +89,6 @@
   .sp-glass::before {display:none}
   .sp-tools {bottom:5px; right:5px}
   .sp-tools button {font-size:22px; min-width:44px}
-  .sp-spec {padding:10px 8px 16px; font-size:15px}
   .sp-key {left:8px; bottom:7px; max-width:48%; font-size:14px}
 }
 

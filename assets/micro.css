@@ -1,0 +1,139 @@
+/* Индикация остаётся поверх кнопок и не перекрывает их область нажатия. */
+:where(.micro-tabs:not(.mx-switch), .micro-wave, .mx-counts > div, .eng-result [role=status]) {
+  position:relative;
+}
+.micro-reels { display:none; }
+@media (any-pointer:fine) and (forced-colors:none) {
+  :is(.project-list, .tabs, .portrait-modes, .years, .metal-views, .file-views,
+      .work-head, .work-modes, .kt-submodes, .detail-strip, .cn-tabs, .sp-choose,
+      .vr-view, .mx-switch) button:enabled {
+    cursor:var(--micro-cursor, pointer);
+  }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not(.paused) .micro-tabs::before {
+    content:"";
+    position:absolute;
+    left:0;
+    top:0;
+    z-index:2;
+    width:var(--micro-w);
+    height:var(--micro-h);
+    transform:translate(var(--micro-x),var(--micro-y));
+    transition:transform .28s cubic-bezier(.2,.7,.25,1), width .25s, height .25s;
+    background:var(--accent);
+    box-shadow:0 0 7px color-mix(in srgb,var(--accent) 45%,transparent);
+    pointer-events:none;
+  }
+  :root:not(.paused) #work.is-kontur .work-modes.micro-tabs button[aria-pressed=true] {
+    border-left-color:transparent;
+  }
+  :root:not(.paused) #work.is-kontur .kt-submodes.micro-tabs button[aria-pressed=true] {
+    border-bottom-color:var(--kw-line);
+  }
+  @supports (offset-path:inset(1px)) {
+    :root:not(.paused) .micro-wave::after {
+      content:"";
+      position:absolute;
+      top:0;
+      left:0;
+      z-index:3;
+      width:16px;
+      height:2px;
+      offset-path:inset(1px);
+      background:linear-gradient(90deg,transparent,var(--accent),#fff6ed);
+      box-shadow:0 0 5px var(--accent);
+      pointer-events:none;
+      opacity:0;
+      animation:micro-lap .56s ease-out;
+    }
+  }
+
+  /* Утапливается центр клавиши, площадь нажатия остаётся на месте. */
+  :root:not(.paused) :is(.years, .portrait-modes, .metal-views, .file-views, .kt-submodes,
+      .cn-tabs, .cn-drive, .sp-choose, .sp-actions, .mx-switch, .mx-cameras, .mx-go, .eng-presets) button:enabled {
+    transition:box-shadow .3s ease-out, background-color .18s, color .18s, border-color .18s;
+  }
+  :root:not(.paused) :is(.years, .portrait-modes, .metal-views, .file-views, .kt-submodes,
+      .cn-tabs, .cn-drive, .sp-choose, .sp-actions, .mx-switch, .mx-cameras, .mx-go, .eng-presets) button:enabled:active {
+    box-shadow:inset 0 3px 6px #000b, inset 0 -2px color-mix(in srgb,var(--accent) 64%,transparent),
+               0 1px 9px color-mix(in srgb,var(--accent) 30%,transparent);
+    transition-duration:.035s;
+  }
+  :root:not(.paused) :is(.project-list, .work-modes, .work-head) button > svg {
+    transition:translate .18s ease-out;
+  }
+  :root:not(.paused) :is(.project-list, .work-modes, .work-head) button:active > svg {
+    translate:0 2px;
+    transition-duration:.035s;
+  }
+
+  :root:not(.paused) .micro-rolling { opacity:0; }
+  :root:not(.paused) .micro-reels {
+    position:absolute;
+    overflow:hidden;
+    display:flex;
+    pointer-events:none;
+    user-select:none;
+    white-space:pre;
+    font-style:normal;
+    font-variant-numeric:tabular-nums;
+  }
+  .micro-reels > i { flex:1 1 0; min-width:0; position:relative; font:inherit; }
+  .micro-reels > i::after { content:attr(data-next); }
+  .micro-reels > i[data-from]::before {
+    content:attr(data-from);
+    position:absolute;
+    left:0;
+    bottom:100%;
+  }
+  .micro-reels > i[data-from] {
+    animation:micro-roll .208s var(--micro-delay) cubic-bezier(.24,.76,.32,1) backwards;
+  }
+
+  :root:not(.paused) :is(.detail-pin, .detail-info, .vm-tag, .vr-mark, .sp-spec,
+      .sp-key, .cn-info span, .we-top, .vl-label, .af-readouts span):not([hidden]) {
+    animation:micro-caption .32s .09s ease-out backwards;
+  }
+  :root:not(.paused) :is(.detail-info, .sp-key, .cn-info span:nth-child(2), .af-readouts span:nth-child(2)) {
+    animation-delay:.16s;
+  }
+  :root:not(.paused) .project-list button:is(:hover,:focus-visible) > svg {
+    transform-origin:center;
+    animation:var(--micro-icon,none) .46s ease-in-out;
+  }
+  :root:not(.paused) .project-list [data-work=kontur]:is(:hover,:focus-visible) path {
+    stroke-dasharray:64;
+    animation:micro-command .48s ease-out;
+  }
+  .project-list [data-work=cad] { --micro-icon:micro-rotate; }
+  .project-list [data-work=cnc] { --micro-icon:micro-feed; }
+  .project-list [data-work=docs] { --micro-icon:micro-page; }
+  :root:not(.paused) .project-list [data-work=devices]:is(:hover,:focus-visible) rect:nth-of-type(2) {
+    animation:micro-screen .5s ease-in-out;
+  }
+  .project-list [data-work=systems] { --micro-icon:micro-tilt; }
+  .project-list [data-work=world] { --micro-icon:micro-open; }
+  .project-list [data-work=depth] { --micro-icon:micro-layers; }
+}
+@keyframes micro-lap {
+  from { offset-distance:0; opacity:0; }
+  16%,65% { opacity:1; }
+  to { offset-distance:100%; opacity:0; }
+}
+@keyframes micro-roll { from { transform:translateY(100%); } to { transform:translateY(0); } }
+@keyframes micro-caption {
+  from { clip-path:inset(-5px 100% -40px -50px); opacity:0; }
+  to { clip-path:inset(-5px -5px -40px -50px); }
+}
+@keyframes micro-command { from { stroke-dashoffset:64; } to { stroke-dashoffset:0; } }
+@keyframes micro-rotate { 50% { transform:rotate(22deg); } }
+@keyframes micro-feed { 48%,64% { transform:translateY(3px); } }
+@keyframes micro-page { 50% { transform:perspective(65px) rotateY(-36deg); } }
+@keyframes micro-screen {
+  from,to { fill:transparent; }
+  55% { fill:var(--accent); fill-opacity:.6; }
+}
+@keyframes micro-tilt { 32% { transform:rotate(-10deg); } 70% { transform:rotate(7deg); } }
+@keyframes micro-open { 48% { transform:scaleX(.74); } }
+@keyframes micro-layers { 42% { transform:scaleY(.75); } 76% { transform:scaleY(1.09); } }

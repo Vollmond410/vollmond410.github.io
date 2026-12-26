@@ -520,5 +520,9 @@ window.createWorldKit=T=>{
     for(const asset of [...parts.values(),...solids.values(),boxGeo,quadGeo,...materials,...textures])asset.dispose();
     parts.clear();solids.clear();prototypes.clear();
   }
-  return {make,dispose};
+  function lighting(night,wet){
+    light.emissiveIntensity=.28+night*3.7;
+    metal.roughness=.57-wet*.35;
+  }
+  return {make,dispose,lighting};
 };

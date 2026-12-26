@@ -434,24 +434,44 @@
   // Учебный портовый район. Облако генерируется на устройстве из размеров
   // зданий и рельефа и не содержит карты, координат или меток сервера.
   function makeDistrict(){
-    const cloud=[];
+    const cloud=[],faces=[];
+    function face(layer,color,...points){
+      const mean=i=>points.reduce((s,p)=>s+p[i],0)/points.length;
+      faces.push({layer,color,points,x:mean(0),y:mean(1),z:mean(2)});
+    }
     let seed=127;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const add=(x,y,z,layer,tone=1)=>cloud.push({x,y,z,layer,tone});
     const river=y=>65+Math.cos(y*.057)*7;
+    const roadAt=(x,y)=>Math.abs(x+13)<5||Math.abs(y+13)<5||Math.abs(y-38)<4;
+    const waterAt=(x,y)=>x>river(y)&&x<91&&!(roadAt(x,y)&&y<0);
+    function height(x,y){
+      if(waterAt(x,y))return -1;
+      if(roadAt(x,y))return .01;
+      const hill=Math.max(0,Math.abs(y)-44)*.17+Math.max(0,Math.abs(x)-80)*.14;
+      return Math.max(0,hill*(1+.4*Math.sin(x*.17)+.25*Math.cos(y*.14)));
+    }
+    // У плиток модели и проб облака одна функция высоты и границы дорог.
+    const vertex=(x,y)=>[x,y,height(x,y)];
+    for(let y=-87;y<96;y+=4)for(let x=-123;x<123;x+=4){
+      const a=vertex(x,y),b=vertex(x+4,y),c=vertex(x+4,y+4),d=vertex(x,y+4);
+      const light=clamp(35+(a[2]-c[2])*4+Math.sin(x*.17+y*.26)*1.5+Math.cos(y*.11)*2,23,54);
+      const color=waterAt(x+2,y+2)?'#366377':roadAt(x+2,y+2)?'#464d51':'hsl(72 14% '+light+'%)';
+      face('terrain',color,a,b,c,d);
+    }
     // Поверхность дороги, грунта и северного склона.
     for(let i=0;i<38000;i++){
       const x=random()*246-123,y=random()*183-87;
-      const road=Math.abs(x+13)<5||Math.abs(y+13)<5||Math.abs(y-38)<4;
-      if(x>river(y)&&x<91&&!(road&&y<0)){
+      const road=roadAt(x,y);
+      if(waterAt(x,y)){
         if(random()<.2)add(x,y,-1,'terrain',.3);
         continue;
       }
-      const hill=Math.max(0,Math.abs(y)-44)*.17+Math.max(0,Math.abs(x)-80)*.14;
-      const z=road?.01:Math.max(0,hill*(1+.4*Math.sin(x*.17)+.25*Math.cos(y*.14)))+random()*.2;
+      const z=height(x,y)+(road?0:random()*.2);
       add(x,y,z,'terrain',road?.83:.35+random()*.3);
     }
     function line(a,b,n,shade=1,layer='yard'){
+      if(layer==='terrain'||layer==='machine')face(layer,layer==='terrain'?'#d7cba0':'#e5a545',a,b);
       for(let i=0;i<n;i++){
         const f=i/n;add(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,layer,shade);
       }
@@ -462,7 +482,27 @@
       line([-120,38+delta,.35],[58,38+delta,.35],398,.94,'terrain');
     }
     for(let i=-120;i<120;i+=7)line([i,-13,.5],[i+3,-13,.5],8,1,'terrain');
-    function block(x,y,w,d,h,roof=0,layer='yard'){
+    function block(x,y,w,d,h,roof=0,layer='yard',paint){
+      const l=x-w/2,r=x+w/2,f=y-d/2,b=y+d/2;
+      const top=paint||(layer==='goods'?'#ae6341':'#647780');
+      const shadow=2+h*.26;
+      face(layer,'#12222673',[l,f,0],[r,f,0],[r+shadow,f+shadow,0],[r+shadow,b+shadow,0],[l+shadow,b+shadow,0],[l,b,0]);
+      for(const edge of [l,r]){
+        face(layer,edge===l?'#828383':'#776e62',[edge,f,0],[edge,b,0],[edge,b,h],[edge,f,h]);
+        face(layer,edge===l?top:paint||'#41565d',[edge,f,h],[edge,b,h],[x,b,h+roof],[x,f,h+roof]);
+      }
+      for(const edge of [f,b])face(layer,paint||'#c8b391',[l,edge,0],[r,edge,0],[r,edge,h],[x,edge,h+roof],[l,edge,h]);
+      if(layer==='yard'){
+        for(const edge of [f,b]){
+          const sign=edge===f?-1:1;
+          for(let offset=l+1;offset<r-2;offset+=3){
+            const v=edge+sign*.03;
+            face(layer,'#394d59',[offset,v,h*.54],[offset+1.6,v,h*.54],[offset+1.6,v,h*.76],[offset,v,h*.76]);
+          }
+          const v=edge+sign*.04;
+          face(layer,'#544e42',[x-1.6,v,0],[x+1.6,v,0],[x+1.6,v,2.7],[x-1.6,v,2.7]);
+        }
+      }
       const point=(u,v,z,t)=>add(x+u*w,y+v*d,z,layer,t);
       for(let i=0;i<(w*d+2*(w+d)*h)*2.8;i++){
         const u=random()-.5,v=random()-.5;
@@ -484,25 +524,50 @@
     for(let i=0;i<12;i++)block(36+7*(i%3),-23-3*Math.floor(i/3),6,2.4,2.6*(1+i%2),0,'goods');
     for(let i=0;i<4;i++){
       const x=-64+i*9;
+      const h=i%2?24:29;
+      const rim=(a,z)=>[x+(2-z*.028)*Math.cos(a),30+(2-z*.028)*Math.sin(a),z];
+      for(let j=0;j<10;j++){
+        const a=Math.PI*j/5,b=Math.PI*(j+1)/5;
+        face('yard',j>5?'#ae7056':'#744e44',rim(a,0),rim(b,0),rim(b,h),rim(a,h));
+      }
       for(let n=0;n<1250;n++){
         const a=random()*Math.PI*2,z=random()*(i%2?24:29),r=2-z*.028;
         add(x+r*Math.cos(a),30+r*Math.sin(a),z,'yard',Math.cos(a)>.5?.65:1);
       }
     }
+    const steel=(a,b,n)=>line(a,b,n,1,'machine');
     for(const x of [51,54])for(const y of [19,22]){
-      line([x,y,0],[x,y,18],100);line([x,y,18],[52.5,20,24],40);
-      for(let j=0;j<4;j++)line([x,y,j*4],[105-x,41-y,j*4+4],55);
+      steel([x,y,0],[x,y,18],100);steel([x,y,18],[52.5,20,24],40);
+      for(let j=0;j<4;j++)steel([x,y,j*4],[105-x,41-y,j*4+4],55);
     }
     for(const y of [19,22]){
-      for(const z of [16,18])line([42,y,z],[78,y,z],240);
-      for(let x=42;x<78;x+=3)line([x,y,16],[x+3,y,18],18);
-      line([52.5,y,24],[72,y,18],92);line([72,y,18],[72,y,5],74);
+      for(const z of [16,18])steel([42,y,z],[78,y,z],240);
+      for(let x=42;x<78;x+=3)steel([x,y,16],[x+3,y,18],18);
+      steel([52.5,y,24],[72,y,18],92);steel([72,y,18],[72,y,5],74);
+    }
+    for(const [x,y] of [[-39,-7],[-24,9],[9,-4],[43,-6],[53,-36]]){
+      block(x,y,5,2.4,1.9,0,'machine','#a45835');
+      block(x+3.4,y,1.8,2.4,2.45,0,'machine','#dbac55');
+    }
+    for(let i=0;i<76;i++){
+      const x=-88+random()*148,y=(i%2?1:-1)*(46+random()*21);
+      if(roadAt(x,y)||(x>27&&x<43&&y>-53&&y<0))continue;
+      const base=height(x,y),h=5+random()*7,r=h*.25;
+      face('trees','#10251a88',[x-r,y,base],[x+r,y,base],[x+h*.4,y+h*.34,base]);
+      face('trees','#6f5040',[x,y,base],[x,y,base+h*.28]);
+      const edge=a=>[x+Math.cos(a)*r,y+Math.sin(a)*r,base+h*.14];
+      for(let j=0;j<6;j++)face('trees',j>3?'#3f684f':'#244c40',
+        edge(j*Math.PI/3),edge((j+1)*Math.PI/3),[x,y,base+h]);
+      for(let j=0;j<145;j++){
+        const f=random(),a=random()*Math.PI*2;
+        add(x+Math.cos(a)*r*(1-f),y+Math.sin(a)*r*(1-f),base+h*(.14+.86*f),'trees',.4+random()*.55);
+      }
     }
     // Равномерная выборка для изменения детализации во время панорамирования.
     for(let i=cloud.length-1;i>0;i--){
       const j=Math.floor(random()*(i+1));[cloud[i],cloud[j]]=[cloud[j],cloud[i]];
     }
-    return cloud;
+    return {cloud,faces};
   }
 
   const palettes={
@@ -540,7 +605,7 @@
   const number=new Intl.NumberFormat('ru-RU');
   const storageKey='vollmond.veles.preferences.v1';
   const categories={work:'Производство',supply:'Торговля',hazard:'Опасные районы',own:'Свои метки'};
-  const sources={terrain:'Рельеф и дороги',yard:'Здания и техника',goods:'Контейнеры'};
+  const sources={terrain:'Рельеф и дороги',yard:'Здания',goods:'Контейнеры',machine:'Техника',trees:'Растительность'};
   const newPlayer=()=>({x:-13,y:-13,z:1.6});
 
   window.mountVeles=(host,id,mediaTail)=>{
@@ -553,18 +618,20 @@
       '<div class="vp-top">'+ico('back','Назад к обзору')+ico('screen','Повернуть экран')+ico('settings','Точки')+ico('pins','Значки')+ico('profile','Разрез гаража')+'</div>'+
       ico('hide','Скрыть кнопки')+ico('show','Показать кнопки')+
       '<div class="vp-nav">'+tools.map(args=>ico(...args)).join('')+'</div>'+
-      '<div class="vp-legend"></div><div class="vp-readout"></div>'+
+      '<div class="vp-legend"></div><div class="vp-readout"></div><div class="vp-divider" hidden></div>'+
       '<div class="vp-scale"><span></span><i></i></div><button type="button" class="vp-count" data-cmd="settings"></button>'+
       '<section class="vp-pop" hidden><div class="vp-heading"><h4></h4>'+btn('close','Закрыть')+'</div><div class="vp-options"></div></section>'+
       '</div><div class="vp-section" hidden>'+btn('map','← Назад к карте')+'<div></div></div></div>'+
       '<span class="vp-stamp" aria-hidden="true">S A R C O F A G U S</span></div>'+
+      '<div class="vp-compare">'+btn('scan','Скан')+btn('cloud','Облако',true)+btn('solid','3D',false)+btn('split','Сравнить',false)+
+      '<input hidden type="range" min="0" max="100" value="50" aria-label="Граница между моделью и облаком"></div>'+
       '<div class="vp-under"><select aria-label="Тема интерфейса КПК">'+themeOptions+'</select>'+btn('view','Вид')+btn('places','Места')+btn('profile','Разрез')+'</div>';
     host.replaceChildren(app);
     const q=s=>app.querySelector(s),all=s=>[...app.querySelectorAll(s)];
     const map=q('.vp-map'),canvas=q('canvas'),ctx=canvas.getContext('2d',{alpha:false});
     if(!ctx)return mountSection(host);
     const panel=q('.vp-pop'),content=q('.vp-options'),section=q('.vp-section'),readout=q('.vp-readout');
-    const cloud=makeDistrict();
+    const {cloud,faces}=makeDistrict();
     const places=[
       {x:-28,y:-32,z:4,title:'Гараж',group:'work'},
       {x:-52,y:22,z:14,title:'Котельная',group:'hazard'},
@@ -611,7 +678,55 @@
     const state={...defaultView(),slice:false,z:3,radius:2,focus:false,byZ:false};
     let player=newPlayer(),chosen,target,active='',trip=false,follow=false,manualRotate=false;
     let overlay=[],toMap,scale=1,drag,frame,last=0,gone=false,disposeSection;
-    const visible=o=>!hidden.has(o.group)&&(!state.slice||!state.byZ||Math.abs(o.z-state.z)<=state.radius);
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+    const divider=q('.vp-divider'),split=q('.vp-compare input');
+    let display='cloud',scanTime=null,origin={...player},sliceZ=state.z,sliceR=35,lastDraw=0,fadeTimer;
+    const delay={terrain:0,yard:525,goods:525,machine:1040,trees:1470};
+    const visible=o=>!hidden.has(o.group)&&(!state.byZ||Math.abs(o.z-sliceZ)<=sliceR);
+    function showDisplay(mode){
+      display=mode;scanTime=-Infinity;
+      split.hidden=divider.hidden=mode!=='split';
+      for(const button of all('.vp-compare [aria-pressed]'))button.setAttribute('aria-pressed',String(button.dataset.cmd===mode));
+      q('.vp-legend').hidden=q('.vp-count').hidden=mode==='solid';
+      queue();
+    }
+    split.oninput=queue;
+    function clipHeight(points,z,sign){
+      if(!points.length)return points;
+      const result=[];
+      let a=points.at(-1),inside=sign*(a[2]-z)>=0;
+      for(const b of points){
+        const keep=sign*(b[2]-z)>=0;
+        if(inside!==keep){
+          const f=(z-a[2])/(b[2]-a[2]);
+          result.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,z]);
+        }
+        if(keep)result.push(b);
+        a=b;inside=keep;
+      }
+      return result;
+    }
+    function model(xy,w,h,depth){
+      const visibleFaces=[];
+      for(const f of faces){
+        if(hidden.has(f.layer)||(state.focus&&dist(f,state)>35))continue;
+        const [u,v]=xy(f.x,f.y,f.z),margin=scale*24;
+        if(u<-margin||u>w+margin||v<-margin||v>h+margin)continue;
+        const order=f.layer==='terrain'?(f.points.length===2?2:3):f.color.length===9?1:0;
+        f.depth=depth(f)+order*1000;
+        visibleFaces.push(f);
+      }
+      visibleFaces.sort((a,b)=>b.depth-a.depth);
+      for(const f of visibleFaces){
+        let vertices=f.points;
+        if(sliceR<34){
+          vertices=clipHeight(clipHeight(vertices,sliceZ-sliceR,1),sliceZ+sliceR,-1);
+          if(vertices.length<2)continue;
+        }
+        const line=f.points.length===2,ground=f.layer==='terrain';
+        path(ctx,vertices.map(p=>xy(...p)),line?null:f.color,line||ground?f.color:'#151f254f',line?1.45:ground?1:.75);
+      }
+    }
     const fit=()=>Math.min(canvas.clientHeight/126,canvas.clientWidth/182);
     const center=o=>{state.x=o.x;state.y=o.y;follow=false};
     const zoom=factor=>state.zoom=clamp(state.zoom*factor,.48,5);
@@ -622,6 +737,15 @@
       frame=0;if(gone||map.hidden)return;
       const {w,h}=fitCanvas(canvas,ctx);
       if(!w||!h)return;
+      scanTime??=now;
+      if(reduce.matches)scanTime=-Infinity;
+      const age=now-scanTime,scanning=age<2400;
+      const radius=state.slice?state.radius:35;
+      const blend=reduce.matches?1:1-Math.exp(-Math.min(50,now-lastDraw)/92);
+      lastDraw=now;
+      sliceZ+=(state.z-sliceZ)*blend;sliceR+=(radius-sliceR)*blend;
+      const slicing=Math.abs(state.z-sliceZ)>.015||Math.abs(radius-sliceR)>.015;
+      if(!slicing){sliceZ=state.z;sliceR=radius}
       let moving=false;
       if(trip&&target){
         const d=dist(player,target),step=last?Math.min(1,(now-last)/1000*10/Math.max(.001,d)):0;
@@ -647,29 +771,54 @@
       };
       const colors=palettes[prefs.color];
       ctx.fillStyle=prefs.theme===3?'#191714':themes[prefs.theme][2];ctx.fillRect(0,0,w,h);
-      const n=Math.min(cloud.length,prefs.limit,drag||moving?18500:100000);
+      const cut=w*Number(split.value)/100;
+      if(display!=='cloud'){
+        ctx.save();
+        if(display==='split'){
+          ctx.beginPath();ctx.rect(0,0,cut,h);ctx.clip();
+          divider.style.left=split.value+'%';
+        }
+        model(xy,w,h,p=>(p.y*ca-p.x*sa)*st-p.z*ct);
+        ctx.restore();
+      }
+      const n=display==='solid'?0:Math.min(cloud.length,prefs.limit,drag||moving||slicing||scanning?22000:100000);
       const size=clamp(scale*.44,1.05,3.7)*prefs.size;
       let count=0;
       for(let i=0;i<n;i++){
         const p=cloud[i];
-        if(hidden.has(p.layer)||state.slice&&Math.abs(state.z-p.z)>state.radius||state.focus&&dist(p,state)>35)continue;
+        if(hidden.has(p.layer)||Math.abs(sliceZ-p.z)>sliceR||state.focus&&dist(p,state)>35)continue;
         const x=p.x-state.x,y=p.y-state.y;
         const u=w/2+(x*ca+y*sa)*scale,v=h/2-((y*ca-x*sa)*ct+p.z*st)*scale;
-        if(u<0||u>w||v<0||v>h)continue;
-        const high=state.slice?(p.z-state.z+state.radius)/(2*state.radius):p.z/23;
-        ctx.fillStyle=colors[clamp(Math.round(high*4),0,4)];
-        ctx.globalAlpha=Math.min(1,prefs.light*p.tone);
+        if(u<0||u>w||v<0||v>h||display==='split'&&u<cut)continue;
+        const ageHere=scanning?age-delay[p.layer]-dist(origin,p)*3.1:Infinity;
+        if(ageHere<0)continue;
+        const high=state.slice?(p.z-sliceZ+sliceR)/(2*sliceR):p.z/23;
+        ctx.fillStyle=ageHere<80?'#d9fff4':colors[clamp(Math.round(high*4),0,4)];
+        ctx.globalAlpha=Math.min(1,prefs.light*p.tone)*clamp(ageHere/90,0,1);
         ctx.fillRect(u,v,size,size);count++;
       }
       ctx.globalAlpha=1;
+      if(scanning){
+        const [x,y]=xy(origin.x,origin.y);
+        for(const start of new Set(Object.values(delay))){
+          const ageRing=age-start;
+          if(ageRing<0||ageRing>600)continue;
+          const r=ageRing/3.1*scale;
+          ctx.globalAlpha=1-ageRing/600;ctx.strokeStyle='#8ff5ee';
+          ctx.beginPath();ctx.ellipse(x,y,r,r*ct,0,0,Math.PI*2);ctx.lineWidth=1.6;ctx.stroke();
+        }
+      }
       const playerPoint=xy(player.x,player.y,player.z);
-      if(target||route.length){
-        const stops=target&&route[0]!==target?[target]:route;
+      const demoPath=age<4300&&!target&&!route.length&&!hidden.has(places[0].group);
+      if(target||route.length||demoPath){
+        ctx.globalAlpha=clamp((age-2110)/275,0,1)*(demoPath?clamp((4300-age)/450,0,1):1);
+        const stops=demoPath?[places[0]]:target&&route[0]!==target?[target]:route;
         const coords=[playerPoint,...stops.map(o=>xy(o.x,o.y,o.z))];
         path(ctx,coords,null,'#0b111c',4);
         ctx.setLineDash([6,4]);path(ctx,coords,null,'#ffb65e',2);ctx.setLineDash([]);
       }
       ctx.font='15px Terminus, monospace';ctx.textBaseline='middle';
+      ctx.globalAlpha=clamp((age-1920)/225,0,1);
       overlay=[];
       for(const o of new Set([...places,...route,target,chosen])){
         if(!o||(!visible(o)&&o!==target&&o!==chosen))continue;
@@ -689,8 +838,9 @@
           ctx.fillStyle='#090d10de';ctx.fillRect(tx-tw/2,y+radius+2,tw,18);
           ctx.fillStyle=color;ctx.fillText(name,tx,y+radius+11);
         }
-        overlay.push({x,y,o,radius:Math.max(15,radius+4)});
+        if(ctx.globalAlpha>.5)overlay.push({x,y,o,radius:Math.max(15,radius+4)});
       }
+      ctx.globalAlpha=1;
       const [x,y]=playerPoint;
       ctx.save();ctx.translate(x,y);ctx.rotate(yaw);
       path(ctx,[[0,-12],[9,9],[0,5],[-9,9]],'#fafbdf','#141617',2);ctx.restore();
@@ -703,7 +853,14 @@
       readout.hidden=!target&&!state.slice&&!state.focus;
       readout.textContent=target?(trip?'В пути · ':'GPS · ')+target.title+' · '+meters(dist(player,target)):
         state.slice?'Z '+state.z+' ± '+state.radius+' м':'Фокус · 35 м';
-      if(moving)queue();
+      if(scanning||demoPath){
+        readout.hidden=false;
+        readout.textContent=age<1920?'Скан · '+(age<525?'Рельеф':age<1040?'Здания':age<1470?'Техника':'Растительность'):
+          age<2110?'Метки':demoPath?'Пример пути · Гараж':'Маршрут';
+      }
+      clearTimeout(fadeTimer);
+      if(moving||scanning||slicing||demoPath&&age>=3850)queue();
+      else if(demoPath)fadeTimer=setTimeout(queue,3850-age);
     }
 
     const labels={settings:'Точки',view:'Вид карты',pins:'Значки',places:'Места',route:'Остановки маршрута',layers:'Слои карты'};
@@ -816,8 +973,11 @@
     function act(command){
       const [key,arg]=command.split(':'),i=Number(arg);
       if(!section.hidden&&key!=='profile'){section.hidden=true;map.hidden=false}
+      scanTime=-Infinity;
       if(labels[key]){open(active===key?'':key);return}
       switch(key){
+        case 'cloud':case 'split':case 'solid':showDisplay(key);open('');return;
+        case 'scan':showDisplay('cloud');origin={...player};scanTime=null;open('');return;
         case 'profile':
           open('');
           trip=follow=false;last=0;map.hidden=true;section.hidden=false;
@@ -921,6 +1081,7 @@
     };
     canvas.onpointerdown=e=>{
       if(!toMap||!e.isPrimary||e.button!==0)return;
+      scanTime=-Infinity;
       canvas.setPointerCapture(e.pointerId);
       const [x,y]=local(e);
       drag={x,y,initial:toMap(x,y),yaw:state.yaw,tilt:state.tilt,rotate:e.shiftKey||manualRotate,moved:false};
@@ -970,7 +1131,7 @@
     const observer=new ResizeObserver(queue);
     observer.observe(canvas);sync();
     return ()=>{
-      gone=true;clearInterval(timer);observer.disconnect();cancelAnimationFrame(frame);
+      gone=true;clearInterval(timer);clearTimeout(fadeTimer);observer.disconnect();cancelAnimationFrame(frame);
       disposeSection?.();
       if(mediaTail)mediaTail.leave(null,[touchSound,buttonSound]);
       else{touchSound.pause();buttonSound.pause()}

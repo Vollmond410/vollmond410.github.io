@@ -1,0 +1,29 @@
+/* Проекция остаётся внутри исходного кликабельного эскиза. */
+.sketch .portfolio-loop {
+  --metal:#a7c7d7;
+  --glass:#91ecdd;
+  --alarm:#ff8266;
+  pointer-events:none;
+  stroke-width:1.55;
+}
+.sketch .portfolio-loop .draft-cutter svg {position:static;width:40px;height:70px}
+.sketch .portfolio-loop .live-art {stroke-dasharray:none}
+.portfolio-loop .loop-glow {filter:drop-shadow(0 0 4px currentColor)}
+.portfolio-loop .loop-status {fill:var(--accent-light);stroke:none;font:21px Terminus,monospace}
+.portfolio-loop .draft-cutter>path:first-child {fill:#486170}
+.portfolio-loop .draft-cutter .draft-flutes {stroke:#dbe8f0;stroke-width:3}
+.portfolio-loop .draft-raster {color:var(--glass);stroke:currentColor}
+.portfolio-loop .draft-backlight {fill:#227a70}
+.portfolio-loop .draft-walker .draft-carriage>path:nth-child(2) {fill:#365161}
+.portfolio-loop .draft-walker .draft-lamps {stroke:#ffedbb}
+.portfolio-loop .draft-depot>path:nth-child(2) {fill:#495c60}
+.portfolio-loop .draft-crates>path:first-child {fill:#513833}
+.portfolio-loop .draft-projector>path:first-child {fill:#143038}
+.portfolio-loop .draft-projector .draft-plate {color:var(--glass)}
+.portfolio-loop .auger-window {opacity:0}
+.portfolio-loop .auger-still,.portfolio-loop .auger-window {transition:opacity .28s}
+.portfolio-loop.spinning .auger-window {opacity:1}
+.portfolio-loop.spinning .auger-still {opacity:0}
+@media (prefers-reduced-motion:reduce) {
+  .portfolio-loop .loop-glow {filter:none}
+}

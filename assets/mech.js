@@ -2,6 +2,10 @@
   'use strict';
   const PI = Math.PI, TAU = 2*PI;
   const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
+  const ramp=(x,a,b)=>{
+    const t=clamp((x-a)/(b-a),0,1);
+    return t*t*(3-2*t);
+  };
   const deltaAngle = a => Math.atan2(Math.sin(a),Math.cos(a));
   const tracks = {
     start:'assets/audio/mech/mechstarta.ogg', stop:'assets/audio/mech/mechstopa.ogg',
@@ -25,8 +29,9 @@
       <button data-model="dread" aria-pressed="true">DREAD</button>
     </div>
     <div class="mx-label"></div>
+    <div class="mx-panel mx-power" role="status" hidden><i></i><span>Обесточен</span></div>
     <div class="mx-panel mx-controls">
-      <button class="mx-home mx-icon" title="На старт" aria-label="Вернуться на старт">${icon('M4 4v6h6M4 10a8.3 8.3 0 1 1 1.6 7')}</button>
+      <button class="mx-home mx-icon" title="На старт и отключить питание" aria-label="Вернуться на старт и отключить питание">${icon('M4 4v6h6M4 10a8.3 8.3 0 1 1 1.6 7')}</button>
       <button class="mx-sound mx-icon" aria-label="Звуки меха" aria-pressed="false" title="Включить звук">${silent}</button>
     </div>
     <div class="mx-panel mx-zoom" role="group" aria-label="Масштаб">
@@ -62,7 +67,10 @@
       <button class="mx-jump" title="Пробел · удерживай для тяги, Q для быстрой посадки">Прыжок</button>
     </div>
     <div class="mx-drive-hint" hidden>WASD · Ход　 C · Вид　 F · За камерой　 Shift · Спринт　 Пробел · Прыжок</div>
-    <div class="mx-panel mx-go"><button>Ходьба ${arrow}</button></div>
+    <div class="mx-panel mx-go" hidden>
+      <button class="mx-start">Запуск ${arrow}</button>
+      <button class="mx-demo" aria-pressed="false" title="Проверка приводов на месте">Механизмы</button>
+    </div>
     <div class="mx-notice" role="status" hidden></div>
     <div class="mx-load" role="status"><span>Загружаю шасси</span><progress aria-label="Загрузка"></progress></div>
     <div class="mx-failure" role="status" hidden></div>`;
@@ -142,7 +150,31 @@
       grit(c,w,h,50);
     });
     floor.wrapS=floor.wrapT=T.RepeatWrapping;floor.repeat.set(10,10);
-    const ground=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({map:floor,bumpMap:floor,bumpScale:.06,roughness:.7,metalness:.16}));
+    // Поперечные волны между полосами разметки. Центральный круг и границы плоские.
+    // Растеризуем один раз, для ног и отпечатков читаем те же треугольники покрытия.
+    const segments=low?160:208, step=104/(segments-2);
+    const slab=new T.PlaneGeometry(104,104,segments,segments);
+    const {position,uv}=slab.attributes;
+    const at=k=>k===0?-100:k===segments?100:(k-segments/2)*step;
+    for(let i=0;i<position.count;i++){
+      const col=i%(segments+1),row=Math.floor(i/(segments+1));
+      const x=at(col),z=at(row),along=Math.max(Math.abs(x),Math.abs(z));
+      const cross=along===Math.abs(x)?z:x;
+      const ridge=along>9&&along<41?ramp(along%8,1.3,4)*ramp(along%8,6.7,4):0;
+      const height=ridge*ramp(Math.abs(cross),15,10)*(.31+.21*Math.sin(cross*.42+Math.floor(along/8)*2));
+      position.setXYZ(i,x,-z,height);
+      uv.setXY(i,.5+x/200,.5-z/200);
+    }
+    slab.computeVertexNormals();
+    function elevation(x,z){
+      if(Math.max(Math.abs(x),Math.abs(z))>43)return 0;
+      const u=x/step+segments/2,v=z/step+segments/2;
+      const j=Math.floor(u),k=Math.floor(v),a=u-j,b=v-k,n=k*(segments+1)+j;
+      const p=position.getZ(n+1),q=position.getZ(n+segments+1);
+      return a+b<=1 ? (1-a-b)*position.getZ(n)+a*p+b*q
+        : (a+b-1)*position.getZ(n+segments+2)+(1-b)*p+(1-a)*q;
+    }
+    const ground=new T.Mesh(slab,new T.MeshStandardMaterial({map:floor,bumpMap:floor,bumpScale:.06,roughness:.7,metalness:.16}));
     ground.rotation.x=-PI/2;ground.receiveShadow=true;scene.add(ground);
     const pad=texture(1024,1024,c=>{
       c.translate(512,512);
@@ -155,7 +187,7 @@
       c.globalCompositeOperation='destination-out';
       c.fillStyle='#0009';for(let i=0;i<40000;i++)c.fillRect(random()*1024-512,random()*1024-512,random()*5,random()*3);
     });
-    plane(pad,19,19,0,.009,0);
+    const padMesh=plane(pad,19,19,0,.009,0);
     const facade=texture(512,256,(c,w,h)=>{
       c.fillStyle='#495259';c.fillRect(0,0,w,h);
       for(let x=0;x<w;x+=5){c.fillStyle='#232b33';c.fillRect(x,0,2,h);c.fillStyle='#6b777d';c.fillRect(x+2,0,1,h)}
@@ -267,19 +299,36 @@
     Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:65});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.018;sun.shadow.bias=-.0002;
     const rim=new T.DirectionalLight(0xbbd8ff,1.7);rim.position.set(1,1,-1.7);
-    scene.add(sun,sun.target,rim,new T.HemisphereLight(0xdce9ff,0xa08263,1.25));
+    const skyLight=new T.HemisphereLight(0xdce9ff,0xa08263,1.25);
+    scene.add(sun,sun.target,rim,skyLight);
     const blob=texture(128,128,c=>{
       const g=c.createRadialGradient(64,64,3,64,64,64);
       g.addColorStop(0,'#000e');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(0,0,128,128);
     });
-    function shade(){const s=plane(blob,1,1,0,.018,0,false,0,true);s.renderOrder=2;return s}
+    function shade(divisions=5){
+      const s=new T.Mesh(new T.PlaneGeometry(1,1,divisions,divisions),
+        new T.MeshBasicMaterial({map:blob,transparent:true,depthWrite:false}));
+      s.rotation.x=-PI/2;s.renderOrder=2;scene.add(s);return s;
+    }
+    // Укладываем контактные тени по рельефу после последнего подшага физики.
+    function drape(s){
+      const {x,z}=s.position,{position:p}=s.geometry.attributes;
+      const a=s.rotation.y,c=Math.cos(a),r=Math.sin(a);
+      if(s.userData.x===x&&s.userData.z===z&&s.userData.a===a)return;
+      Object.assign(s.userData,{x,z,a});
+      for(let i=0;i<p.count;i++){
+        const u=p.getX(i)*s.scale.x,v=-p.getY(i)*s.scale.y;
+        p.setZ(i,elevation(x+c*u+r*v,z-r*u+c*v)+.023);
+      }
+      p.needsUpdate=true;
+    }
     // Убирать только перекрывающие камеру здания. Бетон остаётся под камерой даже на широком угле.
     const clip=new T.Plane();
     scene.traverse(node=>{
       if(node.material&&node!==ground&&node.material.map!==pad&&node.material.map!==lineMap)
         node.material.clippingPlanes=[clip];
     });
-    const contact=shade();
+    const contact=shade(20);
     const dustMap=texture(96,96,(ctx,w,h)=>{
       const g=ctx.createRadialGradient(48,48,1,48,48,48);
       g.addColorStop(0,'#fff9');g.addColorStop(.52,'#fff5');g.addColorStop(1,'#fff0');
@@ -296,7 +345,7 @@
     function landing(model,t,dread){
       dust.visible=t>0&&model.visible;
       if(!dust.visible)return;
-      if(t<.25)dust.position.set(model.position.x,0,model.position.z);
+      if(t<.25)dust.position.copy(model.position);
       haze.opacity=.61*(1-t);
       dust.children.forEach((s,i)=>{
         const a=i*TAU/dust.children.length;
@@ -305,21 +354,116 @@
         s.scale.set(2.2+2*t,.8+1.35*t,1);
       });
     }
-    return {sun,shade,contact,sky,clip,glow,landing};
+    // Один кольцевой буфер на оба шасси. Новый след заменяет самый старый.
+    const tread=texture(256,128,c=>{
+      for(let k=0;k<2;k++){
+        c.save();c.translate(64+k*128,64);c.fillStyle='#fff';
+        c.beginPath();
+        if(!k)c.arc(0,0,52,0,TAU);
+        else c.rect(-46,-55,92,110);
+        c.fill();
+        if(!k)for(const d of [-1,1])c.fillRect(25*d-13,30,26,29);
+        c.globalCompositeOperation='destination-out';
+        c.lineWidth=5;c.strokeStyle='#000';
+        for(let z=-49;z<60;z+=19){
+          c.beginPath();c.moveTo(-44,z);c.lineTo(0,z+12);c.lineTo(44,z);c.stroke();
+        }
+        for(let i=0;i<960;i++)c.fillRect(random()*116-58,random()*116-58,random()*4,random()*3);
+        c.restore();
+      }
+    });
+    const capacity=low?42:90, grid=6, stride=(grid+1)**2, count=grid*grid*6;
+    const prints=new T.BufferGeometry(),indices=[];
+    const xyz=new T.BufferAttribute(new Float32Array(capacity*stride*3),3);
+    const coords=new T.BufferAttribute(new Float32Array(capacity*stride*2),2);
+    for(let i=0;i<capacity;i++)for(let r=0;r<grid;r++)for(let j=0;j<grid;j++){
+      const n=i*stride+r*(grid+1)+j;
+      indices.push(n,n+grid+1,n+1,n+1,n+grid+1,n+grid+2);
+    }
+    prints.setAttribute('position',xyz);prints.setAttribute('uv',coords);
+    prints.setIndex(indices);prints.setDrawRange(0,0);
+    const imprint=new T.MeshBasicMaterial({map:tread,color:0x101419,opacity:.38,transparent:true,depthWrite:false});
+    const trail=new T.Mesh(prints,imprint);
+    trail.frustumCulled=false;trail.renderOrder=1;scene.add(trail);
+    let stamps=0;
+    function stamp({toe,angle},dread){
+      const off=(stamps++%capacity)*stride,c=Math.cos(angle),s=Math.sin(angle);
+      for(let i=0;i<stride;i++){
+        const u=i%(grid+1)/grid,v=Math.floor(i/(grid+1))/grid;
+        const dx=(u-.5)*(dread?2.05:2.33),dz=(v-.5)*(dread?2.05:2.58);
+        const x=toe.x+c*dx+s*dz,z=toe.z-s*dx+c*dz;
+        xyz.setXYZ(off+i,x,elevation(x,z)+.026,z);
+        coords.setXY(off+i,(u+(dread?0:1))*.5,1-v);
+      }
+      coords.needsUpdate=xyz.needsUpdate=true;
+      prints.setDrawRange(0,Math.min(capacity,stamps)*count);
+    }
+    function clearTracks(){stamps=0;prints.setDrawRange(0,0)}
+    // Пар остаётся позади сопел в мировых координатах, в том числе при поворотах.
+    const vapor=Array.from({length:low?8:16},()=>{
+      const puff=new T.Sprite(new T.SpriteMaterial({map:dustMap,depthWrite:false,color:0xd9ecfa}));
+      puff.visible=false;scene.add(puff);return puff;
+    });
+    let timer=0,vent=0;
+    function steam(dt,body,dread,sprinting){
+      timer-=dt;
+      if(sprinting&&timer<=0){
+        const puff=vapor[vent++%vapor.length],side=vent%2?1:-1;
+        puff.position.set(side*(dread?1.52:.59),dread?.06:.22,dread?-5.1:-1.12);
+        body.localToWorld(puff.position);
+        puff.userData.age=0;puff.visible=true;timer=low?.12:.068;
+      }
+      let active=false;
+      for(const puff of vapor)if(puff.visible){
+        const t=puff.userData.age+=dt;
+        puff.visible=t<.95&&!!body;
+        puff.position.y+=dt*1.52;
+        puff.scale.setScalar(.52+2.1*t);
+        puff.material.opacity=.85*(1-t);
+        active=active||puff.visible;
+      }
+      return active;
+    }
+    const snowCover={value:0};
+    // Сохраняем зерно покрытия и швы плит под снегом без второго прохода по полигону.
+    ground.material.onBeforeCompile=shader=>{
+      shader.uniforms.snowCover=snowCover;
+      shader.fragmentShader='uniform float snowCover;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.71,.79)+diffuseColor.rgb*1.65,snowCover);');
+    };
+    function climate({night,snow,wet,weather}){
+      const overcast=weather==='clear'?0:weather==='storm'||weather==='blizzard'?1:.58;
+      sun.intensity=2.4*(1-.65*night)*(1-.52*overcast);
+      sun.color.setHex(0xffddb5).lerp(new T.Color(0x91bffc),night);
+      rim.intensity=1.5-.59*night;
+      skyLight.intensity=1.08-.6*night;
+      scene.backgroundIntensity=1-.78*night-.14*overcast;
+      snowCover.value=snow;
+      ground.material.roughness=.74-.56*wet+.22*snow;
+      ground.material.metalness=.13+.12*wet-.12*snow;
+      ground.material.color.setScalar(1-.42*wet);
+      ground.material.envMapIntensity=.84-.58*night;
+      padMesh.material.opacity=1-.69*snow;
+      haze.color.setHex(snow>.18?0xdfedff:wet>.2?0x9eaab6:0xccbfad);
+      imprint.opacity=.38+.2*wet+.29*snow;
+      imprint.color.setHex(0x101419).lerp(new T.Color(0x557183),snow);
+    }
+    return {sun,shade,contact,sky,clip,glow,landing,climate,stamp,clearTracks,steam,drape,elevation};
   }
 
   // Шаг, спринт, поворот и баллистика по s_mech. Полигон ограничен разметкой.
   // Режим камеры задаёт азимут в мире, в классическом режиме вращается весь экипаж.
-  function drive(unit,model,play) {
+  function drive(unit,model,play,elevation) {
     const dread=unit==='dread', pos=model.position;
     const max=dread?18:15, accel=max/(dread?4:3), brake=1.5*accel;
     const jumpSpeed=dread?18:23, gravity=dread?18:15;
     const approach=(x,y,n)=>x+clamp(y-x,-n,n);
     let forward=0,side=0,vertical=0,turn=0,range=0;
-    let prep=0,flying=0,settle=0,slam=false;
+    let prep=0,flying=0,settle=0,altitude=0,slam=false;
     const state={};
     function rest(){
-      vertical=forward=side=turn=prep=flying=settle=pos.y=0;
+      vertical=forward=side=turn=prep=flying=settle=altitude=0;
+      pos.y=elevation(pos.x,pos.z);
       slam=false;
     }
     function reset(){
@@ -375,19 +519,55 @@
       if(vertical!==0||flying>0){
         flying+=dt;
         const g=gravity*(jets?.18:1);
-        pos.y+=vertical*dt-.5*g*dt*dt;
+        altitude+=vertical*dt-.5*g*dt*dt;
         vertical-=g*dt;
-        if(pos.y<=0){
-          pos.y=vertical=flying=0;settle=.36;landed=true;
+        if(altitude<=0){
+          altitude=vertical=flying=0;settle=.36;landed=true;
           play('c',slam?.52:.4);slam=false;
         }
       }
+      pos.y=elevation(pos.x,pos.z)+altitude;
       const compression=prep?.22*Math.sin(PI*prep/.14):settle?.32*Math.sin(PI*Math.pow(1-settle/.36,.56)):0;
       return Object.assign(state,{speed:distance/dt,range,edge,turn,yaw,yawRate,forward,side,rotation,
-        prep,flightTime:flying,air:pos.y>0,altitude:pos.y,jets,slam,landed,compression,settle,run,
+        prep,flightTime:flying,air:altitude>0,altitude,jets,slam,landed,compression,settle,run,
         aligning:follow&&Math.abs(error)>.035});
     }
-    return {reset,rest,update,jump,land};
+    return {reset,rest,update,jump,land,airborne:()=>flying>0};
+  }
+
+  // Наружный цилиндр KAIN крепится на двух разных звеньях. Шток выходит из
+  // неподвижной по длине гильзы, цапфа всегда совпадает с пальцем голени.
+  function kainDrives(T,legs){
+    const shape=new T.CylinderGeometry(1,1,1,12),up=new T.Vector3(0,1,0),end=up.clone();
+    const steel=new T.MeshStandardMaterial({color:0x48515a,metalness:.63,roughness:.43});
+    const chrome=new T.MeshStandardMaterial({color:0xe1e7eb,metalness:.82,roughness:.23});
+    const collar=new T.MeshStandardMaterial({color:0xd68132,metalness:.38});
+    function cylinder(parent,material,r,h,y=0){
+      const part=new T.Mesh(shape,material);
+      part.scale.set(r,h,r);part.position.y=y;part.castShadow=true;parent.add(part);return part;
+    }
+    const drives=legs.map(({hip,knee})=>{
+      const side=Math.sign(hip.position.x),carrier=new T.Group();
+      const point=new T.Vector3(.49*side,-.27,-.84);
+      carrier.position.set(.49*side,-.53,.61);
+      hip.add(carrier);
+      for(const [joint,anchor] of [[hip,carrier.position],[knee,point]]){
+        const pin=cylinder(joint,steel,.131,.4);
+        pin.position.copy(anchor);pin.position.x-=side*.09;pin.rotation.z=PI/2;
+      }
+      cylinder(carrier,steel,.103,.75,.375);
+      cylinder(carrier,collar,.118,.077,.68);
+      const rod=cylinder(carrier,chrome,.067,1);
+      return {knee,carrier,point,rod};
+    });
+    return ()=>{
+      for(const {knee,carrier,point,rod} of drives){
+        end.copy(point).applyQuaternion(knee.quaternion).add(knee.position).sub(carrier.position);
+        const extension=Math.max(.001,end.length()-.73);
+        rod.scale.y=extension;rod.position.y=.73+extension*.5;
+        carrier.quaternion.setFromUnitVectors(up,end.normalize());
+      }
+    };
   }
 
   // На шаге точка опоры зафиксирована на земле, углы звеньев считаются по положению стопы.
@@ -396,6 +576,11 @@
     const V=()=>new T.Vector3(), Q=()=>new T.Quaternion(), up=V().set(0,1,0);
     model.updateMatrixWorld(true);
     const box=new T.Box3().setFromObject(model), size=box.getSize(V()), centre=box.getCenter(V());
+    const circuits=new Set();
+    model.traverse(({material:m})=>{
+      if(m&&(m.emissiveMap||m.name==='marker'||m.name==='optic'))circuits.add(m);
+    });
+    const syncDrives=machine.syncDrives||kainDrives(T,machine.legs);
     const legs=machine.legs.map(({hip,knee,foot},i)=>{
       const home=foot.getWorldPosition(V()), old=knee.position.clone(), tip=foot.position.clone();
       const direction=old.clone().normalize(), lower=tip.clone().normalize();
@@ -417,9 +602,14 @@
         body.add(flame);plumes.push(flame);
       }
     }
-    let nextGroup=0,clock=0,duration=.5,index=0,motion=0;
+    let nextGroup=0,clock=0,duration=.5,index=0,motion=0,stopping=0,braking=false;
     const goal=V(),dir=V(),normal=V(),bend=V(),toeRot=Q(),inverse=Q();
-    const pos=model.position;
+    const pos=model.position, {elevation}=yard;
+    const groundNormal=V(),tilt=Q();
+    function planted(p,leg){
+      p.y=leg.home.y+elevation(p.x,p.z);
+      return p;
+    }
     function positionFoot(leg) {
       const {hip,knee,foot,a,b}=leg;
       hip.parent.worldToLocal(goal.copy(leg.toe));
@@ -436,15 +626,21 @@
       knee.quaternion.setFromUnitVectors(leg.lower,dir);
       knee.getWorldQuaternion(inverse);
       foot.quaternion.copy(inverse.invert()).multiply(toeRot.setFromAxisAngle(up,leg.angle));
+      const {x:tx,z:tz}=leg.toe;
+      const dx=elevation(tx-.8,tz)-elevation(tx+.8,tz),dz=elevation(tx,tz-.8)-elevation(tx,tz+.8);
+      if(!leg.flying&&(dx||dz)){
+        tilt.setFromUnitVectors(up,groundNormal.set(dx,1.6,dz).normalize());
+        foot.quaternion.copy(inverse).multiply(tilt).multiply(toeRot);
+      }
       leg.shade.position.x=leg.toe.x;leg.shade.position.z=leg.toe.z;
       leg.shade.rotation.order='YXZ';leg.shade.rotation.y=leg.angle;
-      leg.shade.material.opacity=clamp(.85-(leg.toe.y-leg.home.y),0,.85);
+      leg.shade.material.opacity=clamp(.85-(leg.toe.y-leg.home.y-elevation(tx,tz)),0,.85);
     }
-    const motor=drive(unit,model,play);
+    const motor=drive(unit,model,play,elevation);
     function stand() {
-      clock=motion=nextGroup=index=0;
+      clock=motion=nextGroup=index=stopping=0;braking=false;
       for(const leg of legs){
-        leg.toe.copy(leg.home).applyAxisAngle(up,model.rotation.y).add(pos);
+        planted(leg.toe.copy(leg.home).applyAxisAngle(up,model.rotation.y).add(pos),leg);
         leg.step=1;leg.angle=model.rotation.y;leg.flying=false;
       }
     }
@@ -453,6 +649,7 @@
     function update(dt,input) {
       const state=motor.update(dt,input);
       const {speed,side,forward,yaw,yawRate,turn,air,landed,compression,settle}=state;
+      const {lift,trial,reduced}=input;
       for(const flame of plumes){
         flame.visible=air&&!state.slam&&(state.jets||state.flightTime<.26);
         if(flame.visible){
@@ -465,10 +662,13 @@
       motion+=(Math.min(rate,1)-motion)*(1-Math.exp(-dt*9));
       if(motion<.002)motion=0;
       const active=rate>.001;
+      if(speed>1.3&&!air)braking=true;
+      if(braking&&speed<.16){stopping=.66;braking=false}
+      stopping=Math.max(0,stopping-dt);
       clock-=dt;
       if(landed)stand();
-      if(clock<=0&&!air) {
-        const outdated=leg=>leg.toe.distanceTo(goal.copy(leg.home).applyAxisAngle(up,yaw).add(pos))>.012||Math.abs(leg.angle-yaw)>.012;
+      if(clock<=0&&!air&&!trial) {
+        const outdated=leg=>leg.toe.distanceTo(planted(goal.copy(leg.home).applyAxisAngle(up,yaw).add(pos),leg))>.012||Math.abs(leg.angle-yaw)>.012;
         if(active||legs.some(outdated)){
           // Длина шага ограничена вылетом внешней опоры на повороте.
           const outerSpeed=speed+Math.abs(turn)*(dread?6:1.3);
@@ -483,25 +683,45 @@
       }
       const phase=1-clamp(clock/duration,0,1);
       const footfall=Math.cos(phase*TAU),sign=nextGroup===0?1:-1;
-      const blend=air?0:motion;
+      const blend=air?0:motion*(reduced?.36:1);
+      const squat=trial<3?Math.sin(PI*trial/3)**2:0;
+      const sway=trial>3&&trial<6?Math.sin(TAU*(trial-3)/3):0;
+      const load=sign*Math.sin(PI*phase)*blend+sway;
+      const dip=stopping&&!reduced?.17*Math.sin(PI*Math.sqrt(1-stopping/.66)):0;
+      // Определяем плоскость под опорами, компенсируем большую часть её наклона
+      // независимым ходом ног. В полёте стабилизация плавно отключается.
+      let level=0,roll=0,pitch=0;
+      for(const leg of legs){
+        goal.copy(leg.home).applyAxisAngle(up,yaw).add(pos);
+        const y=elevation(goal.x,goal.z);
+        level+=y;roll+=y*leg.home.x;pitch+=y*(leg.home.z+.5);
+      }
+      const support=1-ramp(state.altitude,0,1.2);
       body.position.copy(startBody);
-      body.position.y-=blend*((dread?.08:.13)+footfall*.07)+compression;
-      body.position.x+=sign*Math.sin(phase*PI)*blend*(dread?.04:.13);
-      body.rotation.x=forward*.005+.014*footfall*blend;
-      body.rotation.z=-Math.sin(phase*PI)*sign*blend*(dread?.017:.04)-side*.004;
+      body.position.y+=(level/legs.length-elevation(pos.x,pos.z))*support;
+      body.position.y-=blend*((dread?.08:.13)+footfall*.07)+compression+dip+(1-lift+squat)*(dread?.57:.66);
+      body.position.x+=load*(dread?.13:.24);
+      body.rotation.x=forward*.005+.014*footfall*blend+dip*.24-pitch*.003*support;
+      body.rotation.z=-load*(dread?.031:.055)-side*.004+roll*(dread?.002:.066)*support;
+      machine.head.rotation.x=(1-lift)*(dread?.028:.105);
+      machine.head.rotation.y=sway*.19;
       for(const [i,arm] of (machine.arms||[]).entries()){
-        if(arm.shoulder)arm.shoulder.rotation.x=(i===0?1:-1)*sign*Math.cos(phase*PI)*.069*blend;
+        if(arm.shoulder)arm.shoulder.rotation.x=(i===0?1:-1)*(sign*Math.cos(phase*PI)*.069*blend+sway*.21)+(1-lift)*.31;
       }
       body.updateWorldMatrix(true,false);
       let strike=false,moving=false;
       for(const leg of legs) {
-        if(air){
+        if(trial){
+          planted(leg.toe.copy(leg.home).applyAxisAngle(up,yaw).add(pos),leg);
+          const t=clamp((trial-6-leg.phase*1.5)/1.5,0,1);
+          leg.toe.y+=.62*Math.sin(PI*t)**2;
+        }else if(air){
           if(!leg.flying){
             leg.anchor.copy(leg.toe).sub(pos).applyAxisAngle(up,-yaw);
             leg.anchor.y=leg.home.y;
             leg.flying=true;
           }
-          const tuck=clamp(pos.y/2.5,0,1);
+          const tuck=clamp(state.altitude/2.5,0,1);
           leg.toe.copy(leg.home);
           leg.toe.x-=leg.hip.position.x*.15*tuck;
           leg.toe.z-=dread?(leg.home.z-leg.hip.position.z)*.22*tuck:.28*tuck;
@@ -517,27 +737,38 @@
           leg.next.copy(leg.home).applyAxisAngle(up,futureYaw);
           leg.next.x+=clamp(pos.x+(sine*forward+cosine*side)*prediction,-44,44);
           leg.next.z+=clamp(pos.z+(cosine*forward-sine*side)*prediction,-44,44);
-          leg.endHeading=futureYaw;
+          planted(leg.next,leg);leg.endHeading=futureYaw;
           leg.toe.lerpVectors(leg.anchor,leg.next,s);
           const height=clamp(leg.anchor.distanceTo(leg.next)*.23,.09,dread?.75:.85);
           leg.toe.y+=height*16*t*t*(1-t)*(1-t);
           leg.angle=leg.heading+(leg.endHeading-leg.heading)*s;
-          if(t===1)strike=true;
+          if(t===1){strike=true;yard.stamp(leg,dread)}
           moving=true;
         }
+        if(landed)yard.stamp(leg,dread);
         positionFoot(leg);
       }
       if(strike&&!settle)play(['a','b','c'][index++%3],.29);
       yard.contact.scale.set(dread?12:6,dread?13:5,1);
       yard.contact.position.x=pos.x;yard.contact.position.z=pos.z;
-      yard.contact.material.opacity=(dread?.56:.71)/(1+pos.y*.8);
+      yard.contact.material.opacity=(dread?.56:.71)/(1+state.altitude*.8);
       yard.sun.target.position.set(pos.x,pos.y*.5,pos.z);
       yard.sun.position.set(pos.x-12,19+pos.y*.5,pos.z+13);
-      state.active=!!(moving||active||motion||state.prep||air||settle||state.aligning);
+      state.active=!!(moving||active||motion||stopping||state.prep||air||settle||state.aligning);
       return state;
     }
     const show=visible=>{model.visible=visible;for(const leg of legs)leg.shade.visible=visible};
-    return {model,box,size,centre,reset,rest,update,show,jump:motor.jump,land:motor.land,syncDrives:machine.syncDrives};
+    function sync(electronics,actuators){
+      for(const m of circuits){
+        const power=m.name==='arms'||m.name==='optic'?actuators:electronics;
+        if(m.emissiveMap)m.emissiveIntensity=power*1.2;
+        else m.color.setScalar(.032+power*1.18);
+      }
+      syncDrives();
+      for(const leg of legs)yard.drape(leg.shade);
+      yard.drape(yard.contact);
+    }
+    return {model,body,box,size,centre,reset,rest,update,show,jump:motor.jump,land:motor.land,airborne:motor.airborne,sync};
   }
 
   window.mountMech = function(host,id,mediaTail,inspectModel,loadAsset,loadingSketch) {
@@ -547,7 +778,7 @@
     host.replaceChildren(root);
     const find=q=>root.querySelector(q), all=q=>[...root.querySelectorAll(q)];
     const canvas=find('canvas'), progress=find('.mx-load'), poster=find('.mx-poster');
-    progress.prepend(loadingSketch('systems'));
+    if(loadingSketch)progress.prepend(loadingSketch('systems'));
     const followButton=find('.mx-follow'),sprintButton=find('.mx-sprint'),jumpButton=find('.mx-jump');
     let follow=false,sprint=false,jumpFinger=null;
     const abort=new AbortController();
@@ -555,7 +786,9 @@
     const sounds={}, models={},keys=new Set(),holds=new Map(),pointers=new Map();
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const touch=matchMedia('(pointer:coarse)').matches;
-    let renderer,scene,camera,world,current,dead=false,sound=false,loading=false;
+    let renderer,scene,camera,world,current,weather,dead=false,sound=false,loading=false;
+    const startButton=find('.mx-start'),demoButton=find('.mx-demo'),status=find('.mx-power span');
+    let boot=0,demo=false,trial=0;
     let unit='dread',walk=false,pose='all',width=0,height=0,baseZoom=1,view='chase',lens=1,baseFov=42;
     let fallback=false,frame=0,last=0,sequence=0,tip=0,resize;
     function play(name,volume=.2) {
@@ -607,6 +840,7 @@
         for(const a of Object.values(sounds)){a.removeAttribute('src');a.load()}
       }
       if(frame)cancelAnimationFrame(frame);
+      weather?.dispose();
       dispose(scene);world?.sky.dispose();renderer?.dispose();renderer?.forceContextLoss();
       root.remove();
     }
@@ -636,7 +870,6 @@
         for(const el of all('.mx-controls,.mx-zoom,.mx-go'))el.hidden=false;
         fallback=false;loading=false;
         reset();
-        play('servo');
       }catch(error){if(token===sequence&&!dead){console.error(error);showFallback(true)}}
     }
     for(const b of all('[data-model]'))on(b,'click',()=>{if(b.dataset.model!==unit||fallback)load(b.dataset.model)});
@@ -688,7 +921,40 @@
       if(walk&&follow)desired.yaw=bearing;
       if(cut)Object.assign(eyes,desired);
     }
+    let panelKey='';
+    function powerStatus(){
+      const stage=boot===0?'Обесточен':boot<.29?'Электроника':boot<.59?'Гидронасосы':boot<1?'Подъём шасси':
+        !demo?'К движению готов':trial<3?'Ход цилиндров':trial<6?'Перенос веса':'Подъём опор';
+      const key=stage+Number(demo)+Number(walk);
+      if(panelKey===key)return;
+      panelKey=key;
+      if(status.textContent!==stage){
+        status.textContent=stage;
+        if(boot>0&&boot<1)play('servo',.15);
+      }
+      root.dataset.power=boot===0?'off':boot<1?'starting':'ready';
+      startButton.disabled=boot>0&&boot<1;
+      startButton.innerHTML=walk?square+' Осмотр':boot===0?'Запуск '+arrow:boot<1?'Запуск…':'Ходьба '+arrow;
+      demoButton.hidden=find('.mx-power').hidden=walk;
+      demoButton.setAttribute('aria-pressed',String(demo));
+      demoButton.textContent=demo?'Завершить':'Механизмы';
+    }
+    function start(){
+      boot=.001;last=performance.now();
+      play('start',.26);powerStatus();request();
+    }
+    function showDemo(value){
+      demo=value;trial=0;
+      current.rest();
+      if(demo){
+        if(boot===0)start();
+        else play('servo',.23);
+        pose='legs';fit();
+      }
+      powerStatus();request();
+    }
     function changeMode(value) {
+      if(demo)showDemo(false);
       walk=value;pose='all';unkey();followTime=0;
       if(!walk)current.rest();
       sprint=false;jumpButton.textContent='Прыжок';
@@ -699,12 +965,13 @@
       for(const el of all('.mx-pad,.mx-data,.mx-drive-hint,.mx-cameras,.mx-actions'))el.hidden=!walk;
       find('.mx-bottom').hidden=find('.mx-hint').hidden=walk;
       find('.mx-hint').textContent=touch?'Поворот пальцем · Масштаб двумя пальцами':'Мышь · Поворот     Колесо · Масштаб';
-      find('.mx-go button').innerHTML=walk?square+' Осмотр':'Ходьба '+arrow;
+      powerStatus();
       setCamera('chase');
     }
     function reset(){
       if(!current||loading||fallback)return;
-      current.reset();message.hidden=true;
+      boot=0;demo=false;trial=0;panelKey='';
+      current.reset();message.hidden=true;world.clearTracks();world.steam(0,null,false,false);
       find('.mx-data output').textContent='0,0 км/ч';
       find('.mx-data span').textContent='Путь 0 м';
       find('.mx-state').textContent='Стоянка';
@@ -713,14 +980,25 @@
     function tick(now){
       frame=0;if(!current||loading||dead||fallback||document.hidden)return;
       // Короткие подшаги не дают опорам проскочить касание на слабом GPU.
-      const dt=clamp((now-last)*.001,.001,.085);last=now;
+      const elapsed=clamp((now-last)*.001,.001,.25);
+      const dt=Math.min(.085,elapsed);last=now;
+      if(boot>0&&boot<1){
+        boot=Math.min(1,boot+elapsed/(reduced.matches?1.05:3.3));
+        if(boot===1)play('motor',.046);
+        powerStatus();
+      }else if(demo){
+        trial+=elapsed;
+        if(trial>=9)showDemo(false);
+        else powerStatus();
+      }
       const pressed=k=>keys.has(k)||[...holds.values()].includes(k);
       const forward=walk?(+pressed('KeyW')-pressed('KeyS')):0;
       const strafe=walk?(+pressed('KeyA')-pressed('KeyD')):0;
       const run=walk&&(sprint||pressed('ShiftLeft')||pressed('ShiftRight'));
       const thrust=walk&&(pressed('Space')||jumpFinger!==null);
       const guided=walk&&follow;
-      const input={forward,strafe,follow:guided,angle:desired.yaw-PI,run,thrust};
+      const lift=ramp(boot,.53,1);
+      const input={forward,strafe,follow:guided,angle:desired.yaw-PI,run,thrust,lift,trial,reduced:reduced.matches};
       const count=Math.ceil(dt*90);
       let state;
       for(let i=0;i<count;i++){
@@ -732,9 +1010,11 @@
           desired.yaw-=state.rotation;
         }
       }
-      current.syncDrives?.();
+      current.sync(ramp(boot,.02,.28),ramp(boot,.32,.6));
       const {speed,range,active,edge,air,altitude}=state;
       const {model}=current;
+      const vapor=world.steam(dt,reduced.matches||view==='pilot'?null:current.body,unit==='dread',
+        run&&speed>5&&!air&&!reduced.matches&&view!=='pilot');
       if(walk){
         if(!guided&&!pointers.size&&now>followTime&&(strafe||forward))desired.yaw+=deltaAngle(PI-desired.yaw)*(1-Math.exp(-dt*3.1));
         find('.mx-data output').textContent=(speed*3.6).toFixed(1).replace('.',',')+' км/ч';
@@ -784,10 +1064,12 @@
       const radius=camera.position.distanceTo(aim);
       world.clip.normal.subVectors(aim,camera.position).normalize();
       world.clip.constant=(unit==='dread'?10.5:5.5)-world.clip.normal.dot(aim);
-      scene.fog.near=radius+1;scene.fog.far=radius+126;
+      if(!weather){scene.fog.near=radius+1;scene.fog.far=radius+126}
       camera.lookAt(aim);
-      window.vmRenderModel(renderer,scene,camera,request,current);
-      if(shift||active||forward||strafe)request();
+      const animateWeather=weather?.update(dt,radius);
+      if(window.vmRenderModel)window.vmRenderModel(renderer,scene,camera,request,current);
+      else renderer.render(scene,camera);
+      if(shift||active||forward||strafe||vapor||demo||(boot>0&&boot<1)||animateWeather)request();
     }
     function measure(){
       width=Math.max(1,root.clientWidth);height=Math.max(1,root.clientHeight);
@@ -809,23 +1091,27 @@
       renderer.outputColorSpace=T.SRGBColorSpace;
       scene=new T.Scene();camera=new T.PerspectiveCamera(42,1,.08,320);aim=new T.Vector3();
       world=yard(T,scene,touch);
+      weather=window.mountSceneWeather?.({T,scene,camera,renderer,ground:0,scale:1,redraw:request,onChange:world.climate});
       resize=new ResizeObserver(measure);resize.observe(root);measure();
     }catch(error){console.error(error);showFallback();return cleanup}
     on(canvas,'webglcontextlost',e=>{e.preventDefault();showFallback()});
     on(canvas,'webglcontextrestored',()=>load(unit));
-    on(find('.mx-go button'),'click',()=>{
+    on(startButton,'click',()=>{
       if(!current||loading)return;
+      if(boot===0)return start();
+      if(boot<1)return;
       changeMode(!walk);
-      if(walk){play('start',.26);play('motor',.095)}
-      else{stopAudio();play('stop',.2)}
+      if(walk){play('servo',.18);play('motor',.095)}
+      else play('motor',.046);
     });
-    on(find('.mx-home'),'click',()=>{stopAudio();reset()});
+    on(demoButton,'click',()=>{if(current&&!loading&&!walk)showDemo(!demo)});
+    on(find('.mx-home'),'click',()=>{stopAudio();if(boot>0)play('stop');reset()});
     const speakerButton=find('.mx-sound');
     on(speakerButton,'click',()=>{
       sound=!sound;
       speakerButton.setAttribute('aria-pressed',String(sound));speakerButton.innerHTML=sound?speaker:silent;
       speakerButton.title=sound?'Выключить звук':'Включить звук';
-      if(sound){play('servo');if(walk)play('motor',.095)}else stopAudio();
+      if(sound){if(boot>0)play('servo');if(boot===1)play('motor',walk?.095:.046)}else stopAudio();
     });
     for(const b of all('[data-pose]'))on(b,'click',()=>{if(!current||loading)return;pose=b.dataset.pose;fit()});
     for(const b of all('[data-camera]'))on(b,'click',()=>{if(walk&&!loading&&!fallback)setCamera(b.dataset.camera)});
@@ -877,7 +1163,7 @@
       if(e.detail&&e.target.closest('button'))e.target.closest('button').blur();
     });
     function jumpOrLand(){
-      if(current.model.position.y>0)current.land();
+      if(current.airborne())current.land();
       else current.jump();
       request();
     }
@@ -891,8 +1177,10 @@
     on(jumpButton,'contextmenu',e=>e.preventDefault());
     on(jumpButton,'click',e=>{if(!e.detail&&walk&&!loading)jumpOrLand()});
     on(window,'keydown',e=>{
-      if(e.altKey||e.ctrlKey||e.metaKey||!walk||loading||fallback)return;
-      if(e.code==='Escape'){e.preventDefault();stopAudio();changeMode(false);return}
+      if(e.altKey||e.ctrlKey||e.metaKey||loading||fallback)return;
+      if(e.code==='Escape'&&demo){e.preventDefault();showDemo(false);return}
+      if(!walk)return;
+      if(e.code==='Escape'){e.preventDefault();play('motor',.046);changeMode(false);return}
       if(e.code==='KeyC'&&!e.repeat){setCamera({chase:'pilot',pilot:'map',map:'chase'}[view]);return}
       if(e.code==='KeyF'&&!e.repeat){toggleFollow();return}
       if(e.code==='KeyQ'&&!e.repeat){current.land();request();return}
@@ -921,7 +1209,7 @@
     }
     on(window,'blur',unkey);
     on(document,'visibilitychange',()=>{
-      if(document.hidden){unkey();stopAudio()}else{if(walk)play('motor',.095);request()}
+      if(document.hidden){unkey();stopAudio()}else{last=performance.now();if(boot===1)play('motor',walk?.095:.046);request()}
     });
     load(unit);
     return cleanup;

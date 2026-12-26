@@ -109,10 +109,78 @@ window.createCncStage=(T,host)=>{
     cyl(obj,dim,r*.51,r*.08,0,r*.36,0,'y',6);
     return obj;
   }
+  // Частицы одного типа делят геометрию и вызов отрисовки. При перемотке
+  // позиции определяются временем сцены, а не количеством прошедших кадров.
+  function instances(parent,geo,mat,count,seedPlacement){
+    const items=new T.InstancedMesh(geo,mat,count),pose=new T.Object3D();
+    items.frustumCulled=false;
+    parent.add(items);
+    if(!seedPlacement)items.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    function update(placeItem){
+      for(let i=0;i<count;i++){
+        placeItem(pose,i,count);
+        pose.updateMatrix();
+        items.setMatrixAt(i,pose.matrix);
+      }
+      items.instanceMatrix.needsUpdate=true;
+    }
+    if(seedPlacement)update(seedPlacement);
+    return {items,update};
+  }
+  // Шланг с наконечником и струя СОЖ. Координаты заданы от точки
+  // попадания. Крепление следует за суппортом или корпусом шпинделя.
+  function coolant(parent,route,runoff){
+    const anchor=group(parent),stream=group(anchor);
+    const points=route.map(p=>new T.Vector3(...p)),mouth=points[0];
+    const axis=mouth.clone().normalize(),up=new T.Vector3(0,1,0);
+    const socket=mouth.clone().addScaledVector(axis,6);
+    const hose=new T.CatmullRomCurve3([socket,...points.slice(1)]);
+    mesh(anchor,new T.TubeGeometry(hose,28,1.8,8),metal(0x235983,.42,.3));
+    const collar=metal(0x32688e,.36,.25);
+    for(let i=0;i<8;i++){
+      const p=hose.getPointAt(i/8);
+      cyl(anchor,collar,2.1,1.18,p.x,p.y,p.z,'y',12).quaternion.setFromUnitVectors(up,hose.getTangentAt(i/8));
+    }
+    function along(parent,mat,rTop,rBottom,start,end){
+      const obj=mesh(parent,new T.CylinderGeometry(rTop,rBottom,end-start,12),mat);
+      obj.position.copy(axis).multiplyScalar((start+end)/2);
+      obj.quaternion.setFromUnitVectors(up,axis);
+      return obj;
+    }
+    const len=mouth.length();
+    along(anchor,metal(0xe88e36,.34,.32),2.28,1.08,len,len+6.6);
+    along(anchor,metal(0x1b2532,.44),.84,.84,len-.12,len+.1);
+    const fluid=new T.MeshStandardMaterial({color:0xbce7fa,metalness:.14,roughness:.13,
+      transparent:true,opacity:.46,depthWrite:false,envMapIntensity:1.75});
+    along(stream,fluid,.55,.88,0,len);
+    const beads=instances(stream,geometry('drop',()=>new T.SphereGeometry(1,7,5)),fluid,50);
+    const aim=new T.Quaternion().setFromUnitVectors(up,axis);
+    function update(p,i){
+      const f=(time*(i<14?84:34)+i*.618034)%1;
+      if(i<14){
+        p.position.copy(mouth).multiplyScalar(1-f);
+        p.position.x+=Math.cos(i*2.4)*f*.63;
+        p.position.z+=Math.sin(i*2.4)*f*.63;
+        p.quaternion.copy(aim);p.scale.set(.24,1.25,.24);
+      }else if(i<30){
+        const r=f*(3+i%7);
+        p.position.set(r*Math.cos(i*2.4),f*(1-f)*(5+i%13),r*Math.sin(i*2.4));
+        p.rotation.set(0,0,0);p.scale.setScalar((.19+i%4*.085)*(1-f*f));
+      }else{
+        runoff(p,i,f);
+      }
+    }
+    let time;
+    return (t,cut,x,y,z)=>{
+      anchor.position.set(x,y,z);
+      stream.visible=cut;
+      if(cut){time=t;beads.update(update)}
+    };
+  }
   function build(factory){
     const root=group(scene);
     root.visible=false;
-    const model=factory({T,root,metal,group,mesh,box,cyl,bolt});
+    const model=factory({T,root,metal,group,mesh,box,cyl,bolt,coolant,instances,rand});
     roots.push(root);
     return {...model,root};
   }
@@ -124,6 +192,7 @@ window.createCncStage=(T,host)=>{
     camera.updateProjectionMatrix();
     camera.position.setFromSphericalCoords(distance,Math.PI/2-view.pitch,view.yaw).add(aim);
     camera.lookAt(aim);
+    if(model.guard)model.guard.visible=camera.position.z>-73;
     roots.forEach(r=>r.visible=r===model.root);
     const scale=Math.min(1.75,devicePixelRatio||1,Math.sqrt(1500000/(w*h)));
     const width=Math.round(w*scale),height=Math.round(h*scale);
@@ -148,5 +217,5 @@ window.createCncStage=(T,host)=>{
     environment?.dispose();
     renderer?.dispose();renderer?.forceContextLoss();
   }
-  return {canvas,build,render,dispose,available:!!renderer};
+  return {canvas,build,render,camera,renderer,dispose,available:!!renderer};
 };

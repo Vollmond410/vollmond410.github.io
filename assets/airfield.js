@@ -76,7 +76,8 @@
     scene.background=new T.Color(0x243039);
     scene.fog=new T.Fog(0x263039,4.7,23);
     const hangar=window.makeHangar(T),person=window.makeMechanic(T);
-    scene.add(hangar,person.root,new T.HemisphereLight(0xc0d7eb,0xb6a18b,.92));
+    const ambient=new T.HemisphereLight(0xc0d7eb,0xb6a18b,.92);
+    scene.add(hangar,person.root,ambient);
     const key=new T.DirectionalLight(0xffdbac,2.8),rim=new T.DirectionalLight(0xa6d7f4,2.6);
     key.position.set(-5,7,3);rim.position.set(2,2,-5);scene.add(key,rim);
     // Подвижная тень механика в зоне разметки. Для дальних объектов тени запечены.
@@ -87,6 +88,11 @@
     key.shadow.bias=-.00015;key.shadow.normalBias=.003;
     const screenLight=new T.PointLight(0x98dfed,.073,.58);
     screenLight.position.set(0,1.31,.31);scene.add(screenLight);
+    // У механика остаётся тёплый рабочий свет. У ворот холодная лампа
+    // подсвечивает порог и мокрый бетон снаружи.
+    const workLight=new T.PointLight(0xffc481,0,8),entrance=new T.PointLight(0xa6ddff,0,10);
+    workLight.position.set(-1.6,3.55,1.42);entrance.position.set(2.91,5.46,-10.65);
+    scene.add(workLight,entrance);
     const contact=document.createElement('canvas');contact.width=contact.height=128;
     const gc=contact.getContext('2d'),shadow=gc.createRadialGradient(64,64,5,64,64,64);
     shadow.addColorStop(0,'#000d');shadow.addColorStop(.54,'#0007');shadow.addColorStop(1,'#0000');
@@ -112,6 +118,28 @@
     let frame=0,dead=false,raw=false,expanded=false,move=null,drag=null,previous=0;
     let r=distance.valueAsNumber,angle=turn.valueAsNumber,wasNear=null;
     const near=()=>r<=range;
+    const nightSky=new T.Color(0x0f1a2b),mist=new T.Color(0x9baeb7);
+    function lighting({night=0,snow=0,wet=0,weather='clear'}){
+      const haze=({fog:1,blizzard:.98,storm:.63,snow:.57,sleet:.52,rain:.36})[weather]||0;
+      const shade=night+(1-night)*(weather==='storm' ? .64 : haze*.45);
+      scene.background.setHex(0x90b5c5).lerp(mist,haze).lerp(nightSky,shade);
+      scene.fog.color.copy(scene.background);
+      scene.fog.near=10.4-3.1*haze;scene.fog.far=45-18*haze;
+      ambient.intensity=.92-.58*shade;
+      key.intensity=2.65-1.83*shade;rim.intensity=2.35-1.34*shade;
+      workLight.intensity=2.8+22*shade;
+      entrance.intensity=4+46*shade;
+      screenLight.intensity=.073+.09*shade;
+      hangar.setWeather({night,snow,wet,weather});
+      request();
+    }
+    camera.position.set(Math.sin(angle*radians)*r,1.46,Math.cos(angle*radians)*r);
+    const weather=window.mountSceneWeather?.({T,scene,camera,renderer,ground:0,scale:1,
+      outside:(x,y,z)=>z< -11,redraw:request,onChange:lighting});
+    if(!weather){
+      lighting(window.getSiteWeather?.()||{});
+      listen(window,'site-weather',event=>lighting(event.detail));
+    }
     function ui(){
       const inside=near();
       const locked=raw||expanded;
@@ -159,11 +187,13 @@
       const a=angle*radians;
       camera.position.set(Math.sin(a)*r,1.46,Math.cos(a)*r);
       camera.lookAt(.51,1.05,0);
-      if(!reduce.matches)person.animate(now*.001);
+      const moving=!reduce.matches&&!document.documentElement.classList.contains('paused');
+      const falling=weather?.update(moving?dt:0);
+      if(moving)person.animate(now*.001);
       sign.visible=near();
       material.opacity=clamp((range+.05-r)/.19,0,1);
       window.vmRenderModel(renderer,scene,camera,request);
-      if(move||pressed.size||(!reduce.matches&&!expanded))request();
+      if(move||pressed.size||falling||(moving&&!expanded))request();
     }
     function resize(){
       const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
@@ -228,11 +258,13 @@
     });
     listen(document,'keyup',e=>pressed.delete(e.code));
     listen(window,'blur',()=>pressed.clear());
+    listen(reduce,'change',request);
     listen(document,'visibilitychange',()=>{pressed.clear();request();});
     listen(canvas,'webglcontextlost',()=>{raw=true;expanded=false;ui();q('.af-ui').hidden=true;});
     resize();ui();request();
     return ()=>{
       dead=true;cancelAnimationFrame(frame);off.abort();observer.disconnect();
+      weather?.dispose();
       const resources=new Set();
       scene.traverse(o=>{
         if(o.geometry)resources.add(o.geometry);

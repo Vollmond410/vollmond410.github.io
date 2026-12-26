@@ -911,8 +911,23 @@
       held?.button.classList.remove('ct-hold');
       held=null;
     }
+    function depress(e){
+      const b=e.target.closest('button');
+      if(!b||b.disabled||!player.ready||player.motion||player.handWinding)return;
+      deck.press(b.dataset.side?'flip':b.dataset.act);
+    }
+    let cap;
+    function onPressure(action){
+      cap?.classList.remove('ct-down');
+      cap=action?btn(action):null;
+      cap?.classList.add('ct-down');
+    }
+    for(const ev of ['pointerup','pointercancel','keyup','blur']){
+      window.addEventListener(ev,()=>deck.releaseKey(),{signal});
+    }
     node.addEventListener('pointerdown',e=>{
       atmosphere.unlock();
+      if(e.button===0&&e.isPrimary)depress(e);
       skipClick=null;
       const button=e.target.closest('[data-act=forward],[data-act=backward]');
       if(!button||button.disabled||e.button!==0||!e.isPrimary)return;
@@ -933,7 +948,12 @@
     },true);
     for(const name of ['pointerup','pointercancel','lostpointercapture'])node.addEventListener(name,endSeek);
     window.addEventListener('blur',endSeek,{signal});
-    node.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')atmosphere.unlock()});
+    node.addEventListener('keydown',e=>{
+      if(e.key===' '||e.key==='Enter'){
+        atmosphere.unlock();
+        if(!e.repeat)depress(e);
+      }
+    });
     function compare(slot){
       player.slot=slot;
       pref('slot',String(slot));
@@ -1068,7 +1088,7 @@
     const remembered=pref('selected');
     loadTape(catalogue.find(t=>t.id===remembered)||catalogue[0]);
     deck=window.createCassetteView($('canvas'),player,clickDeck,updateDisplay,point,
-      {atmosphere,clock,windSide,remember,seek,effect,paused,signal,makeJack});
+      {atmosphere,clock,windSide,remember,seek,effect,paused,signal,makeJack,onPressure});
     inspection=inspectModel(stage,[
       ['Кассета','Открой крышку и вращай бобину. Против часовой стрелки лента идёт вперёд.'],
       ['Клавиши','Треугольник запускает ленту. Оранжевая клавиша переворачивает кассету.']

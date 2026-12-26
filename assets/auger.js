@@ -168,6 +168,83 @@
     show(first);
   }
 
+  function modelTools(T,host,root,renderer,camera,redraw){
+    const cleanupA=window.vollmondReveal?.({T,root,renderer,redraw,host,kind:'auger'});
+    const cleanupB=window.vollmondInspect?.({T,root,renderer,camera,redraw,host,kind:'auger'});
+    return ()=>{cleanupA?.();cleanupB?.()};
+  }
+  function renderAuger(renderer,scene,camera,draw){
+    if(window.vollmondReveal)renderer.render(scene,camera);
+    else window.vmRenderModel(renderer,scene,camera,draw);
+  }
+  // Координаты центра кадра задаются в системе шнека. Обе дорожки
+  // сравнения следуют за одной и той же по счёту ампулой в общем масштабе.
+  function cameraControls(host,spec,redraw,prepare){
+    const select=document.createElement('select'),pair=!spec;
+    select.className='sp-camera';
+    select.setAttribute('aria-label','Камера');
+    for(const [key,name] of [['wide','Общий план'],['operator','От оператора'],['contact','Зона контакта'],
+      ['follow','За ампулой'],['auto','Автообзор'],['free','Свободная']]){
+      select.add(new Option(name,key));
+    }
+    host.append(select);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let pose,start,lastShot,previousMark,frame=0;
+    function cancel(){
+      cancelAnimationFrame(frame);frame=0;start=null;
+    }
+    function manual(fixed=pose){
+      cancel();select.value='free';pose={...fixed};lastShot=null;
+    }
+    function reset(){
+      cancel();select.value='wide';pose=null;lastShot=null;
+    }
+    select.onchange=()=>{
+      if(select.value==='free')manual();
+      else {lastShot=null;prepare?.(select.value)}
+      redraw();
+    };
+    function update(state,wide){
+      if(select.value==='free')return pose;
+      const {marked,phase}=state,automatic=select.value==='auto';
+      const shot=automatic?(marked<2?'operator':marked<5?'follow':marked<8?'contact':'wide'):select.value;
+      const position=s=>centerAt(s,s.origin+marked+phase);
+      let next=wide;
+      if(shot==='operator'){
+        next={...wide,yaw:.04,tilt:0,pitch:.16};
+        if(!pair)Object.assign(next,{x:spec.length-161,span:383,height:173});
+      }else if(shot==='contact'||shot==='follow'){
+        const follow=shot==='follow',lead=follow?12:0;
+        next={yaw:follow ? .98 : -.18,tilt:0,pitch:follow ? .54 : .32,
+          span:follow?228:151,height:follow?121:97,y:7,z:43,
+          x:position(spec||wash)+lead,x2:pair?position(label)+lead:0};
+      }
+      const now=performance.now();
+      if(pose&&(shot!==lastShot||marked<previousMark&&(shot==='contact'||shot==='follow'))){
+        start={pose,time:now,elapsed:0};
+      }
+      previousMark=marked;lastShot=shot;
+      if(!start||reduced.matches){cancel();return pose=next}
+      start.elapsed+=Math.min(80,now-start.time);start.time=now;
+      const f=Math.min(1,start.elapsed/(automatic?850:560));
+      if(f>=1){cancel();return pose=next}
+      const ease=f*f*(3-2*f);
+      pose={};
+      for(const key of Object.keys(next)){
+        const a=start.pose[key],d=next[key]-a;
+        const angle=key==='yaw'||key==='tilt';
+        pose[key]=a+(angle?Math.atan2(Math.sin(d),Math.cos(d)):d)*ease;
+      }
+      // Переход завершается и на паузе, не изменяя угол шнека.
+      if(!frame)frame=requestAnimationFrame(()=>{
+        frame=0;
+        if(!state.running)redraw();
+      });
+      return pose;
+    }
+    return {update,reset,manual,cancel,get pose(){return pose},dispose(){cancel();select.remove()}};
+  }
+
   window.mountAuger=(el,id)=>{
     if(id==='pitch') return mountPitch(el);
     if(id==='rollcad') return gallery(el);
@@ -203,40 +280,58 @@
     stage.prepend(canvas);
     const glass=find('.sp-glass');
     const modes=[...el.querySelectorAll('.sp-choose button')];
-    let w=0,h=0,mode=0,zoom=1,yaw,tilt,showGlass=true;
-    let pivotX,span,height,pan=0,drag=null;
+    let w=0,h=0,mode=0,zoom=1,showGlass=true;
+    let pan=0,drag=null,cleanup,dead=false;
+    const wide={yaw:.84,tilt:-.095,pitch:.39,x:(L+spec.ends[1])/2,x2:0,
+      y:0,z:0,span:L*.74+120,height:L*.235+172};
+    const rig=cameraControls(stage,spec,draw,shot=>{
+      if(['contact','follow','auto'].includes(shot))showGlass=true;
+      if(rig.pose&&(pan||zoom!==1)){
+        rig.pose.x+=pan;rig.pose.height/=zoom;rig.pose.span/=zoom;
+      }
+      setMode(0);
+    });
     const drive=driveControls(find('.sp-drive'),draw);
     function draw(){
-      if(!w||!h) return;
+      if(dead||!w||!h)return;
+      const {yaw,tilt,pitch,x,y,z,span,height}=rig.update(drive.state,wide);
       const half=Math.max(span*h/w,height)/(zoom*2);
       camera.top=half;camera.bottom=-half;camera.right=half*w/h;camera.left=-camera.right;
       camera.updateProjectionMatrix();
-      pivot.rotation.set(mode<2 ? .39 : 0,yaw,tilt,'ZXY');
-      group.position.x=-pivotX-pan;
+      pivot.rotation.set(pitch,yaw,tilt,'ZXY');
+      group.position.set(-x-pan,-y,-z);
       group.rotation.x=rollAngle(spec,drive.state);
-      line.root.position.x=group.position.x;
+      line.root.position.copy(group.position);
       if(line.root.visible)line.move(drive.state);
       // При разносе оси остаются параллельны независимо от поворота.
       const shift=mode===3?69:0;
       tube.position.set(0,shift*Math.cos(group.rotation.x),-shift*Math.sin(group.rotation.x));
       shaft.position.set(0,-tube.position.y,-tube.position.z);
       bearing.position.copy(shaft.position);bearing.position.x=mode===3?-95:0;
-      window.vmRenderModel(renderer,scene,camera,draw);
+      renderAuger(renderer,scene,camera,draw);
     }
-    function preset(n){
+    function setMode(n){
       mode=n;zoom=1;pan=0;
+      glass.setAttribute('aria-pressed',showGlass);
       glass.hidden=mode>=2;
       find('.sp-key').hidden=mode<2;
       line.root.visible=mode<2&&showGlass;
+      modes.forEach((button,i)=>button.setAttribute('aria-pressed',i===n));
+    }
+    function preset(n){
+      setMode(n);
       const presets=[
-        [.84,-.095,(L+spec.ends[1])/2,L*.74+120,L*.235+172,''],
+        null,
         [.27,-.035,L-137,348,180,''],
         [1.50,.24,27,223,157,spec===wash?'Подшипник  /  Ø42 × 20':'Вал  /  Цапфа Ø15'],
         [.8,.24,L*.48,L*.80+171,L*.17+301,spec===wash?'Корпус  /  Вал  /  Подшипник':'Корпус  /  Вал']
       ];
-      [yaw,tilt,pivotX,span,height]=presets[n];
-      find('.sp-key').textContent=presets[n][5];
-      modes.forEach((button,i)=>button.setAttribute('aria-pressed',i===n));
+      if(!n)rig.reset();
+      else {
+        const [yaw,tilt,x,span,height,key]=presets[n];
+        rig.manual({...wide,yaw,tilt,x,span,height,pitch:n===1 ? .39 : 0});
+        find('.sp-key').textContent=key;
+      }
       draw();
     }
     function resize(){
@@ -244,15 +339,17 @@
       if(!w||!h)return;
       renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1));
       renderer.setSize(w,h,false);draw();
+      if(!cleanup)cleanup=modelTools(T,stage,pivot,renderer,camera,draw);
     }
     modes.forEach((b,i)=>b.onclick=()=>preset(i));
     glass.onclick=()=>{
       showGlass=!showGlass;
+      if(!showGlass)rig.manual();
       glass.setAttribute('aria-pressed',showGlass);
       line.root.visible=showGlass;
       draw();
     };
-    function magnify(ratio){zoom=clamp(zoom*ratio,.48,5);draw();}
+    function magnify(ratio){rig.manual();zoom=clamp(zoom*ratio,.48,5);draw();}
     function reset(){drive.reset();preset(0);}
     find('[data-zoom=in]').onclick=()=>magnify(1.25);
     find('[data-zoom=out]').onclick=()=>magnify(.8);
@@ -260,14 +357,16 @@
     canvas.onpointerdown=e=>{
       if(!e.isPrimary || e.button!==0) return;
       canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
+      const {yaw,tilt}=rig.pose;
       drag={x:e.clientX,y:e.clientY,yaw,tilt,pan,slide:e.shiftKey};
     };
     canvas.onlostpointercapture=()=>drag=null;
     canvas.onpointermove=e=>{
       if(!drag||!e.isPrimary)return;
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-      if(drag.slide) pan=clamp(drag.pan-dx*camera.right*2/w,-pivotX,L-pivotX);
-      else {yaw=drag.yaw+dx*4/w;tilt=drag.tilt-dy*3/h;}
+      rig.manual();
+      if(drag.slide)pan=clamp(drag.pan-dx*camera.right*2/w,-rig.pose.x,L-rig.pose.x);
+      else {rig.pose.yaw=drag.yaw+dx*4/w;rig.pose.tilt=drag.tilt-dy*3/h}
       draw();
     };
     canvas.addEventListener('wheel',e=>{
@@ -275,9 +374,10 @@
       e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-150,150)*.002));
     },{passive:false});
     canvas.onkeydown=e=>{
+      if(e.key.startsWith('Arrow'))rig.manual();
       switch(e.key){
-        case 'ArrowRight':yaw+=.12;break;case 'ArrowLeft':yaw-=.12;break;
-        case 'ArrowUp':tilt+=.1;break;case 'ArrowDown':tilt-=.1;break;
+        case 'ArrowRight':rig.pose.yaw+=.12;break;case 'ArrowLeft':rig.pose.yaw-=.12;break;
+        case 'ArrowUp':rig.pose.tilt+=.1;break;case 'ArrowDown':rig.pose.tilt-=.1;break;
         case '0':reset();break;
         case '+':case '=':magnify(1.2);break;case '-':magnify(1/1.2);break;
         default:return;
@@ -288,7 +388,7 @@
     observer.observe(stage);
     preset(0);resize();
     return ()=>{
-      drive.dispose();observer.disconnect();
+      dead=true;rig.dispose();drive.dispose();observer.disconnect();cleanup?.();
       disposeScene(scene);
       renderer.dispose();renderer.forceContextLoss();
     };
@@ -314,7 +414,7 @@
     const angleOut=get('.sp-actions output');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let playing=autoplay&&!reduced.matches,visible=true,last=null,frame=0;
-    const state={phase:0, marked:3};
+    const state={phase:0, marked:3,running:false};
     function paint(){
       const deg=Math.round(state.phase*360);
       angle.value=deg;
@@ -332,7 +432,8 @@
     }
     function sync(){
       cancelAnimationFrame(frame);last=null;
-      if(playing&&visible&&!document.hidden)frame=requestAnimationFrame(tick);
+      state.running=playing&&visible&&!document.hidden;
+      if(state.running)frame=requestAnimationFrame(tick);
       spin.textContent=playing?'Пауза':'Вращать';
       spin.setAttribute('aria-pressed',playing);
     }
@@ -529,7 +630,7 @@
   // Обе сцены рендерятся в отдельных областях одного контекста WebGL.
   const widthInMM=(width,height)=>Math.max(304,2*width*121/height);
   const endMargin=12;
-  function compareIn3D(host,draw){
+  function compareIn3D(host,toolbar,draw){
     const T=window.THREE;
     const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
     const canvas=renderer.domElement;
@@ -541,28 +642,35 @@
     renderer.setScissorTest(true);
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,6000);
     camera.position.z=2600;
+    const scene=new T.Scene(),root=new T.Group();
+    tableLights(T,scene);scene.add(root);
     const rows=[wash,label].map(spec=>{
-      const scene=new T.Scene(),pivot=new T.Group();
+      const pivot=new T.Group();
       const {group}=assembly(T,spec),line=ampouleLine(T,spec);
-      tableLights(T,scene);
-      scene.add(pivot);pivot.add(group,line.root);
-      return {spec,group,line,scene,pivot};
+      root.add(pivot);pivot.add(group,line.root);
+      return {spec,group,line,pivot};
     });
-    let tilt=.48,drag=null,w=0,h=0;
-    const orient=value=>{tilt=clamp(value,-.18,1.42);draw();};
+    let drag=null,w=0,h=0,cleanup;
+    const rig=cameraControls(toolbar,null,draw);
+    const orient=(pitch,yaw=rig.pose.yaw)=>{
+      rig.manual();rig.pose.pitch=clamp(pitch,-.18,1.42);rig.pose.yaw=clamp(yaw,-1.45,1.45);draw();
+    };
     canvas.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0)return;
       canvas.setPointerCapture(e.pointerId);
-      drag={y:e.clientY,start:tilt};
+      drag={x:e.clientX,y:e.clientY,start:rig.pose.pitch,yaw:rig.pose.yaw};
     };
     canvas.onpointermove=e=>{
-      if(drag&&e.isPrimary)orient(drag.start+(drag.y-e.clientY)*2.5/Math.max(h,1));
+      if(drag&&e.isPrimary)orient(drag.start+(drag.y-e.clientY)*2.5/Math.max(h,1),
+        drag.yaw+(e.clientX-drag.x)*3/Math.max(w,1));
     };
     canvas.onlostpointercapture=()=>drag=null;
     canvas.onkeydown=e=>{
-      if(e.key==='ArrowUp')orient(tilt+.12);
-      else if(e.key==='ArrowDown')orient(tilt-.12);
-      else if(e.key==='0'||e.key==='Home')orient(.48);
+      if(e.key==='ArrowUp')orient(rig.pose.pitch+.12);
+      else if(e.key==='ArrowDown')orient(rig.pose.pitch-.12);
+      else if(e.key==='ArrowLeft')orient(rig.pose.pitch,rig.pose.yaw-.12);
+      else if(e.key==='ArrowRight')orient(rig.pose.pitch,rig.pose.yaw+.12);
+      else if(e.key==='0'||e.key==='Home'){rig.reset();draw()}
       else return;
       e.preventDefault();e.stopPropagation();
     };
@@ -573,26 +681,39 @@
         w=width;h=height;
         renderer.setSize(w,h,false);
       }
-      const span=widthInMM(w,h);
+      const gap=27,rowHeight=Math.floor((h-gap)/2);
+      if(rowHeight<1)return;
+      const initial=widthInMM(w,2*rowHeight);
+      const view=rig.update(state,{yaw:0,tilt:0,pitch:.48,y:10,z:23,
+        x:wash.length+endMargin-initial/2,x2:label.length+endMargin-initial/2,
+        span:initial,height:121});
+      const span=Math.max(view.span,view.height*w/rowHeight);
       camera.right=span/2;camera.left=-camera.right;
-      camera.top=span*h/(4*w);camera.bottom=-camera.top;
+      camera.top=span*rowHeight/(2*w);camera.bottom=-camera.top;
       camera.updateProjectionMatrix();
-      rows.forEach(({spec,scene,pivot,group,line},i)=>{
-        const y=i===0?Math.floor(h/2):0;
-        const rowHeight=i===0?h-y:Math.floor(h/2);
+      rows.forEach(({spec,pivot,group,line},i)=>{
+        const y=i===0?h-rowHeight:0;
+        rows.forEach((row,j)=>row.pivot.visible=i===j);
         renderer.setScissor(0,y,w,rowHeight);
         renderer.setViewport(0,y,w,rowHeight);
         // Поворот относительно ряда ампул. Оси параллельны, масштаб одинаковый.
-        pivot.rotation.x=tilt;
-        pivot.position.y=23*Math.sin(tilt)-16*Math.cos(tilt);
-        group.position.x=line.root.position.x=span/2-spec.length-endMargin;
+        pivot.rotation.set(view.pitch,view.yaw,view.tilt,'ZXY');
+        group.position.set(-(i?view.x2:view.x),-view.y,-view.z);
+        line.root.position.copy(group.position);
         group.rotation.x=rollAngle(spec,state);
         line.move(state);
-        window.vmRenderModel(renderer,scene,camera,draw);
+        renderAuger(renderer,scene,camera,draw);
       });
+      rows.forEach(row=>row.pivot.visible=true);
     }
-    return {paint,dispose(){
-      rows.forEach(({scene})=>disposeScene(scene));
+    function activate(){
+      if(w&&h&&!host.hidden&&!cleanup)cleanup=modelTools(T,host,root,renderer,camera,draw);
+    }
+    function deactivate(){
+      rig.cancel();cleanup?.();cleanup=null;
+    }
+    return {paint,activate,deactivate,dispose(){
+      deactivate();rig.dispose();disposeScene(scene);
       renderer.dispose();renderer.forceContextLoss();canvas.remove();
     }};
   }
@@ -691,10 +812,11 @@
           }).join('')}`;
       }
       drive.paint();
+      if(is3D)model.activate();
     }
     function show(use3D){
       if(use3D&&!model){
-        try{model=compareIn3D(pair,drive.paint);}
+        try{model=compareIn3D(pair,select('.sp-pitch-toolbar'),drive.paint);}
         catch(error){
           use3D=false;
           btn3.disabled=true;
@@ -706,6 +828,7 @@
       btn2.setAttribute('aria-pressed',!is3D);
       root.classList.toggle('is-3d',is3D);
       pair.hidden=!is3D;
+      if(!is3D)model?.deactivate();
       tracks.forEach(({svg})=>svg.setAttribute('aria-hidden',is3D));
       resize();
     }

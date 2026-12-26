@@ -27,9 +27,12 @@
 .cn-view canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%;touch-action:none;cursor:grab}
 .cn-view canvas:active{cursor:grabbing}
 .cn-view canvas+canvas{object-fit:contain;touch-action:auto;cursor:default}
-.cn-tools,.cn-follow{position:absolute;bottom:10px;display:flex;gap:4px;}
+.cn-tools,.cn-camera{position:absolute;bottom:10px;display:flex;gap:4px}
 .cn-tools{right:10px}
-.cn-view .cn-follow{left:10px;padding-inline:11px}
+.cn-camera{left:10px;align-items:center;max-width:calc(100% - 155px)}
+.cn-camera svg{position:absolute;left:8px;pointer-events:none;color:var(--cn-tone)}
+.cn-camera select{padding-inline:32px 5px;background:#0b0f13e8;border-color:#9098a457;color-scheme:dark;max-width:100%}
+.cn-camera select:hover{border-color:var(--cn-tone)}
 .cn-view button{background:#0b0f13e8;border-color:#9098a457;min-width:36px}
 .cn-info,.cn-rpm,.cn-drive{padding:9px 16px;border-block-start:1px solid var(--cn-line)}
 .cn-info{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;color:#b6bfc7;font-size:16px}
@@ -56,9 +59,10 @@
   .cn-drive input{grid-row:1;grid-column:1/-1}
   .cn-drive output{margin-inline:4px}
   .cn-lab .cn-rpm input[type=range]{flex-basis:100%;order:1}
-  .cn-view .cn-follow{left:5px;font-size:14px;padding-inline:6px}
-  .cn-tools,.cn-follow{bottom:5px;gap:2px}
+  .cn-camera{left:5px;font-size:14px;max-width:calc(100% - 145px)}
+  .cn-tools,.cn-camera{bottom:5px;gap:2px}
   .cn-tools{right:5px}
 }
-@container(max-width:335px){.cn-follow svg,.cn-drive [data-play] svg{display:none}.cn-tabs button{font-size:13px}.cn-view .cn-follow{font-size:13px}.cn-drive{gap:4px}.cn-drive button[data-play]{font-size:16px;gap:2px}}
+@container(max-width:355px){.cn-camera svg{display:none}.cn-camera select{padding-inline:4px;font-size:13px}}
+@container(max-width:335px){.cn-drive [data-play] svg{display:none}.cn-tabs button{font-size:13px}.cn-drive{gap:4px}.cn-drive button[data-play]{font-size:16px;gap:2px}}
 @media(pointer:coarse){.cn-lab .cn-view button{min-width:42px}.cn-lab :is(button,select){min-height:44px}}
