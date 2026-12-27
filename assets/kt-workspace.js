@@ -69,15 +69,27 @@
      clue:'Сравни ободок с правым отверстием. Есть ли металл, выступающий за кромку?',
      sign:'На ободке видна рваная выступающая кромка.',
      prev:'Партия 04',story:'Похожую кромку обнаружили на двух планках. После доработки обе детали прошли повторный осмотр.',
-     result:'Замечание закрыто'},
+     result:'Замечание закрыто',
+     causes:[
+       ['Износ инструмента','Снимок не показывает состояние инструмента. Нужны данные о его осмотре и соседних деталях.'],
+       ['Образование заусенца при обработке отверстия','Выступ идёт по ободку отверстия. Версия объясняет расположение следа, но по фото нельзя установить, на каком этапе он появился.'],
+       ['Удар при переносе','Вмятина или след контакта могли бы поддержать эту версию. На учебном снимке отмечена только выступающая кромка.']
+     ],
+     missing:'Нужны снимки кромки до и после операции 020, отметка о доработке и осмотр других отверстий этой партии.'},
     {area:'Лицевая поверхность',op:'010 · Фрезерование паза',type:'Царапина',x:.702,y:.516,
      clue:'Ниже паза видна одна длинная линия. Её направление отличается от следов фрезы.',
      sign:'Тонкая борозда пересекает следы фрезерования.',
      prev:'Партия 06',story:'Риску заметили после перемещения заготовок. Для следующей партии добавили разделители. При повторном осмотре новых рисок не нашли.',
-     result:'Повтор не отмечен'}
+     result:'Повтор не отмечен',
+     causes:[
+       ['Контакт деталей при переносе','Одиночная риска поперёк следов обработки и история партии 06 дают повод проверить перенос. Партия другая, совпадение ещё ничего не доказывает.'],
+       ['След прохода фрезы','Направление борозды отличается от остальных следов. Для сравнения нужна траектория именно этой операции.'],
+       ['Повреждение исходной заготовки','По итоговому снимку нельзя установить, была ли риска видна до фрезерования. Нужны результаты входного осмотра.']
+     ],
+     missing:'Нужны снимки той же поверхности до обработки, сразу после неё и после переноса, а также сведения об укладке деталей.'}
   ];
   function defects(el,s){
-    const d=s.inspection??={found:[],which:null,hints:false};
+    const d=s.inspection??={found:[],which:null,hints:false,reasons:[]};
     const base=()=>d.which==null?null:cases[d.which];
     el.innerHTML=`
       <div class="kw-top"><strong>${product}</strong><small role="status"></small></div>
@@ -101,8 +113,35 @@
           <div class="kw-msg" role="status"></div>
           <div class="kw-regions" role="group" aria-label="Выбор зоны осмотра"></div>
         </div>
+      </div>
+      <div class="kw-cause" hidden>
+        <div><small>Разбор причины · учебный пример</small><h3></h3>
+          <div class="kw-versions" role="group" aria-label="Возможные причины"></div>
+        </div>
+        <div class="kw-reason" role="status" aria-atomic="true"></div>
       </div>`;
     const q=v=>el.querySelector(v), area=q('.kw-photo'), img=q('img'), spots=[...el.querySelectorAll('.kw-spot')];
+    function reason(c){
+      const selected=d.reasons[d.which];
+      const options=q('.kw-versions');
+      [...options.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+      const note=q('.kw-reason');
+      note.innerHTML=selected==null
+        ?'<small>Что известно</small><p>'+c.sign+'</p><p>Выбери версию. Сравни, какие наблюдения её поддерживают и чего не хватает для вывода.</p>'
+        :'<small>Проверка версии</small><p>'+c.causes[selected][1]+'</p><small>Чего не хватает</small><p>'+c.missing+'</p><strong>Причина не установлена.</strong>';
+    }
+    function explain(c,known){
+      q('.kw-cause').hidden=!known;
+      if(!known)return;
+      q('.kw-cause h3').textContent=c.type+' · что могло произойти?';
+      q('.kw-versions').replaceChildren(...c.causes.map(([name],i)=>{
+        const b=document.createElement('button');
+        b.type='button';b.textContent=name;
+        b.onclick=()=>{d.reasons[d.which]=i;reason(c)};
+        return b;
+      }));
+      reason(c);
+    }
     const regions=cases.map((c,i)=>{
       const b=document.createElement('button');
       b.type='button';b.onclick=()=>pick(i);q('.kw-regions').append(b);
@@ -122,6 +161,7 @@
     }
     function draw(){
       const c=base(),complete=d.found.length,known=d.found.includes(d.which);
+      explain(c,known);
       q('.kw-top small').textContent='Найдено '+complete+' из 2';
       q('.kw-msg').textContent='';
       q('[data-hints]').textContent=d.hints?'Скрыть зоны':'Показать зоны';
@@ -159,7 +199,7 @@
     };
     q('[data-hints]').onclick=()=>{d.hints=!d.hints;magnify(false);draw()};
     q('[data-zoom]').onclick=()=>magnify(!zoom);
-    q('[data-clear]').onclick=()=>{d.which=null;d.found=[];d.hints=false;magnify(false);draw()};
+    q('[data-clear]').onclick=()=>{d.which=null;d.found=[];d.reasons=[];d.hints=false;magnify(false);draw()};
     for(const b of el.querySelectorAll('[data-type]'))b.onclick=()=>{
       if(!base()||d.found.includes(d.which))return;
       if(base().type!==b.dataset.type){
@@ -167,7 +207,7 @@
         return;
       }
       d.found.push(d.which);draw();magnify(false);
-      regions[1-d.which].focus({preventScroll:true});
+      q('.kw-versions button').focus({preventScroll:true});
     };
     draw();magnify(false);
   }

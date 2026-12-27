@@ -292,13 +292,31 @@
       setMode(0);
     });
     const drive=driveControls(find('.sp-drive'),draw);
+    // Угол на обложке −30°. Сводим проекцию оси модели с эскизом и возвращаемся к общему плану.
+    let arrival=0,arrivalFrame=0;
+    function finishArrival(){
+      arrival=0;
+      cancelAnimationFrame(arrivalFrame);
+    }
+    stage.addEventListener('sketch-arrival',()=>{
+      const start=performance.now();
+      function settle(now){
+        if(dead)return;
+        const u=Math.max(0,Math.min(1,(now-start-290)/550));
+        arrival=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('paused')?0:1-u*u*(3-2*u);
+        draw();
+        if(arrival)arrivalFrame=requestAnimationFrame(settle);
+      }
+      settle(start);
+    },{once:true});
+    for(const type of ['pointerdown','wheel','keydown'])el.addEventListener(type,finishArrival,{capture:true});
     function draw(){
       if(dead||!w||!h)return;
       const {yaw,tilt,pitch,x,y,z,span,height}=rig.update(drive.state,wide);
       const half=Math.max(span*h/w,height)/(zoom*2);
       camera.top=half;camera.bottom=-half;camera.right=half*w/h;camera.left=-camera.right;
       camera.updateProjectionMatrix();
-      pivot.rotation.set(pitch,yaw,tilt,'ZXY');
+      pivot.rotation.set(pitch*(1-arrival),yaw*(1-arrival)+.21*arrival,tilt*(1-arrival)+.384*arrival,'ZXY');
       group.position.set(-x-pan,-y,-z);
       group.rotation.x=rollAngle(spec,drive.state);
       line.root.position.copy(group.position);
@@ -388,6 +406,8 @@
     observer.observe(stage);
     preset(0);resize();
     return ()=>{
+      finishArrival();
+      for(const type of ['pointerdown','wheel','keydown'])el.removeEventListener(type,finishArrival,true);
       dead=true;rig.dispose();drive.dispose();observer.disconnect();cleanup?.();
       disposeScene(scene);
       renderer.dispose();renderer.forceContextLoss();

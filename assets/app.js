@@ -1859,6 +1859,55 @@
       save();
     });
     wetGlass.addEventListener('change',()=>{refresh();save();});
+    // Время фиксируем на момент сохранения. Самопроизвольного включения звука нет.
+    const looks={
+      shift:{weather:'fog',time:1140,split:86},
+      winter:{weather:'snow',time:430,split:71},
+      night:{weather:'rain',time:1380,split:93},
+      storm:{weather:'storm',time:1060,split:66},
+      quiet:{weather:'clear',time:530,split:100,paused:true,glass:false}
+    };
+    const lookKey='vollmond.scene.v1', list=$('#scene-look'), savedOption=list.querySelector('[value=user]');
+    const notice=$('#scene-notice');
+    let noticeTimeout;
+    function sceneMessage(text) {
+      notice.value=text;
+      clearTimeout(noticeTimeout);
+      noticeTimeout=setTimeout(()=>{notice.value='';},3500);
+    }
+    try {
+      const v=JSON.parse(localStorage.getItem(lookKey));
+      if(v && options.some(i=>i.value===v.weather) && Number.isInteger(v.time) && v.time>=0 && v.time<1440 &&
+        Number.isInteger(v.split) && v.split>=0 && v.split<=100 && typeof v.paused==='boolean' && typeof v.glass==='boolean'){
+        looks.user=v;
+        savedOption.disabled=false;
+      }
+    }catch{}
+    $('#scene-store').onclick=()=>{
+      const view={weather,time:+$('#sun-time').value,paused:manualPause,glass:wetGlass.checked,
+        split:Number($('.split-grip').getAttribute('aria-valuenow')??78)};
+      try{
+        localStorage.setItem(lookKey,JSON.stringify(view));
+        looks.user=view;
+        savedOption.disabled=false;
+        sceneMessage('Сохранено в «Мой вид»');
+      }catch{sceneMessage('Браузер не разрешил сохранить вид');}
+    };
+    list.onchange=()=>{
+      const view=looks[list.value];
+      if(!view)return;
+      const text=list.selectedOptions[0].textContent;
+      list.value='';
+      window.vmChannel.setLight(view.time);
+      wetGlass.checked=view.glass!==false;
+      manualPause=view.paused===true;
+      paused=manualPause||media.matches;
+      if(view===looks.quiet)enabled=false;
+      select(options.find(i=>i.value===view.weather));
+      hero.dispatchEvent(new CustomEvent('scene-split',{detail:view.split}));
+      save();
+      sceneMessage(text+' · '+$('#sun-state').value);
+    };
     volume.addEventListener('input',()=>{
       enabled = +volume.value>0;
       refresh();
@@ -2073,6 +2122,10 @@
     }
     notice.querySelector('button').onclick=blueprint;
     root.addEventListener('draftmode',blueprint);
+    hero.addEventListener('scene-split',e=>{
+      if(root.classList.contains('blueprint'))blueprint();
+      set(e.detail,motionAllowed());
+    });
     document.addEventListener('keydown',e=>{
       if(e.repeat || e.altKey || e.ctrlKey || e.metaKey || $('dialog[open]') ||
         e.target.closest('input,textarea,select,[contenteditable=true]')) return;
@@ -2131,7 +2184,7 @@
         return;
       }
       if(signal.aborted || !grip.hidden)return;
-      set(root.classList.contains('blueprint')?0:start);
+      set(root.classList.contains('blueprint')?0:value);
       $('.drawing').hidden=false;
       grip.hidden=false;
       playEffect($('.engraving'),[{clipPath:'inset(0 '+(100-start)+'% 0 0)'},{clipPath:'inset(0)'}],640,0,'ease-out');
@@ -2765,19 +2818,11 @@
       }
     });
     // На чертеже цель задаёт точка выноски, включая её мобильную раскладку.
-    // У карточек за пределами обложки — свой участок того же кадра, в процентах.
     const hero=$('.hero'), backdrop=hero.querySelector('.backdrop');
-    const areas={
-      kontur:'28% 20%', cad:'43% 24%', cnc:'15% 37%', docs:'34% 49%',
-      devices:'78% 69%', systems:'61% 36%', world:'53% 61%', depth:'94% 50%'
-    };
-    let cutaway;
     function resetCamera() {
       hero.classList.remove('camera-in');
       backdrop.style.removeProperty('transform-origin');
       dialog.classList.remove('camera-in');
-      cutaway?.remove();
-      cutaway=null;
     }
     function approach(item) {
       resetCamera();
@@ -2789,24 +2834,8 @@
         const y=(point.top+point.height/2-rect.top)/rect.height;
         backdrop.style.transformOrigin=x*100+'% '+y*100+'%';
         hero.classList.add('camera-in');
-      } else {
-        const scene=hero.querySelector('.scene.is-current');
-        if(!scene.naturalWidth) return;
-        const frame=make('img','project-frame');
-        frame.alt='';
-        frame.src=scene.currentSrc || scene.src;
-        frame.style.filter=getComputedStyle(scene.parentElement).filter;
-        frame.style.objectPosition=frame.style.transformOrigin=areas[item.group] || '50% 50%';
-        function release() {
-          frame.remove();
-          if(cutaway===frame) cutaway=null;
-        }
-        frame.addEventListener('animationend',release);
-        frame.addEventListener('animationcancel',release);
-        document.body.append(frame);
-        cutaway=frame;
+        dialog.classList.add('camera-in');
       }
-      dialog.classList.add('camera-in');
     }
     function stopFlight() {
       if(!flight) return;
@@ -2821,34 +2850,65 @@
       }
     });
     // Летит только копия линий. Исходный холст и контролы сохраняют свои координаты.
-    function fly(item,back=false) {
+    function fly(item,back=false,tab=null) {
       stopFlight();
-      if(!motionAllowed() || !sourceCard) return;
+      if(!motionAllowed() || !(sourceCard||tab)) return;
+      const radio=item.id==='radio';
       const cover=item.card.closest('.role').querySelector('.role-cover');
-      const target=sourceCard.querySelector('.drawing-links i') ||
-        (cover.querySelector('.draft-lines')?.dataset.project===item.group && cover.classList.contains('show-sketch')
-          ? cover.querySelector('.sketch svg') : item.card.querySelector('svg'));
+      const sketch=cover.querySelector('.draft-lines')?.dataset.project===item.group && cover.classList.contains('show-sketch')
+        ? cover.querySelector('.sketch svg') : null;
+      const dot=sourceCard?.querySelector('.drawing-links i');
+      const radioOrigin=radio&&(sketch?.querySelector('.draft-radio-part')||tab);
+      const target=dot||radioOrigin||sketch||item.card.querySelector('svg');
       let from=target.getBoundingClientRect();
-      if(from.bottom<0 || from.top>innerHeight) from=sourceCard.getBoundingClientRect();
+      if((from.bottom<0 || from.top>innerHeight)&&sourceCard) from=sourceCard.getBoundingClientRect();
       if(from.bottom<0 || from.top>innerHeight) return;
-      const bounds=back?lastView:demo.getBoundingClientRect();
+      const surface=demo.querySelector('.sp-view,.vr-stage,.vm-stage,.kw-feature,.cmd-view,.we-scene,.af-stage,.cn-view,.mx-stage,canvas')||demo;
+      const bounds=back?lastView:surface.getBoundingClientRect();
       if(!bounds?.width || bounds.top>innerHeight || bounds.bottom<0) return;
-      const size=Math.min(bounds.width*.75,bounds.height,innerHeight*.52);
+      const size=radio?Math.min(bounds.width*2.35,bounds.height*1.08):Math.min(bounds.width*(item.group==='cad'?.82:.8),bounds.height*(item.group==='cad'?1.65:1.04),innerHeight*.64);
       if(!size) return;
-      const thumb=nextButton.querySelector('svg').cloneNode(true);
-      thumb.querySelector('use').setAttribute('href','#draft-'+item.group);
-      thumb.setAttribute('stroke-width','1.65');
+      // Переносим видимый эскиз в его текущей фазе, не сдвигая саму интерактивную сцену.
+      const thumb=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      thumb.setAttribute('viewBox','0 0 300 260');
+      thumb.setAttribute('aria-hidden','true');
+      thumb.setAttribute('stroke','#dae4eb');
+      thumb.setAttribute('fill','none');
+      thumb.setAttribute('stroke-width','1.4');
+      if(sketch&&!dot&&!radio){
+        const clone=sketch.firstElementChild.cloneNode(true);
+        const originals=sketch.firstElementChild.querySelectorAll('*');
+        clone.querySelectorAll('*').forEach((el,i)=>{
+          el.removeAttribute('id');
+          const part=originals[i];
+          if(!part.getAnimations().length)return;
+          const {transform,opacity,transformOrigin}=getComputedStyle(part);
+          Object.assign(el.style,{transform,opacity,transformOrigin});
+        });
+        thumb.append(clone);
+      }else{
+        const use=document.createElementNS(thumb.namespaceURI,'use');
+        use.setAttribute('href','#draft-'+(radio?'radio':item.group));
+        thumb.append(use);
+      }
       thumb.classList.add('draft-flight');
       thumb.style.width=size+'px';
       thumb.style.height=size+'px';
       (back?document.body:dialog).append(thumb);
       flight=thumb;
-      const frame=(box,scale,opacity)=>({
-        transform:'translate('+(box.left+(box.width-size)/2)+'px,'+(box.top+(box.height-size)/2)+'px) scale('+scale+')',opacity
+      const start=(radio?from.height*300/260:Math.min(from.width,from.height*300/260))/size;
+      const frame=(box,scale,opacity,angle=0,cut=0)=>({
+        transform:'translate('+(box.left+(box.width-size)/2)+'px,'+(box.top+(box.height-size)/2)+'px) scale('+scale+') rotate('+angle+'deg)',
+        opacity,clipPath:'inset(0 0 0 '+cut+'%)'
       });
-      const frames=[frame(from,Math.min(from.width,from.height)/size,.75),frame(bounds,.93,.8),frame(bounds,1,0)];
-      const move=playEffect(thumb,back?frames.reverse():frames,back?350:540,0,
-        back?'cubic-bezier(.27,.64,.2,1)':'cubic-bezier(.38,.12,.23,1)');
+      const turn=radio?0:item.group==='cad'?8:item.group==='devices'?6:0;
+      const frames=back?[frame(bounds,1,0,turn,72),{...frame(bounds,.95,.94,turn),offset:.30},frame(from,start,.2)]
+        :[frame(from,start,1),{...frame(bounds,1,1,turn),offset:.54},frame(bounds,1.02,0,turn,100)];
+      const move=playEffect(thumb,frames,back?410:740,0,'cubic-bezier(.43,.06,.24,1)');
+      if(!back){
+        if(item.group==='cad')surface.dispatchEvent(new Event('sketch-arrival'));
+        lastView=bounds;
+      }
       function done(){ if(flight===thumb) stopFlight(); }
       if(move)move.finished.then(done,done);
       else done();
@@ -2928,7 +2988,7 @@
       progress.setAttribute('aria-label','Загружено ресурсов');
       if(model) {
         state.classList.add('scene-loading');
-        state.append(loadingSketch(current.group));
+        state.append(loadingSketch(id==='radio'?'radio':current.group));
       }
       state.append(label,progress);
       state.setAttribute('role','status');
@@ -2958,13 +3018,21 @@
         else if(mount==='mountKtCheck')cleanup=window[mount](demo,ktState.check);
         else if(mount==='mountKtSim')cleanup=window[mount](demo,ktState.sim);
         else if(mount==='mountWorldEditor')cleanup=window[mount](demo,id,worldState);
+        else if(id==='edm'||id==='cnc')cleanup=window[mount](demo,id,ktState.calc,key=>open(key,true));
         else if(id==='feed'||id==='compare')cleanup=window[mount](demo,id==='feed'?'kontur':id,ktState.calc);
         else cleanup=window[mount](demo,id,mediaTail,inspectModel,template?load:null,loadingSketch);
         lastView=demo.getBoundingClientRect();
-        if(entering) fly(current);
         // Линия переходит от выбранной вкладки к области примера.
         // Не трансформируем всю сцену: координаты попадания остаются точными.
         const tab=modes.querySelector('[aria-pressed=true]');
+        if(id==='radio'){
+          const stage=demo.querySelector('.vr-stage');
+          stage?.addEventListener('radio-ready',()=>{
+            if(!active())return;
+            lastView=stage.getBoundingClientRect();
+            fly(current,false,entering?null:tab);
+          },{once:true});
+        }else if(entering)fly(current);
         const from=tab&&modes.clientWidth ? (tab.getBoundingClientRect().left+tab.offsetWidth/2-modes.getBoundingClientRect().left)/modes.clientWidth : .5;
         demo.style.setProperty('--tab-x',100*from+'%');
         demo.classList.remove('draft-in');
@@ -2977,10 +3045,13 @@
             {opacity:.48,clipPath:direction>0?'inset(0 16% 0 0)':'inset(0 0 0 16%)'},
             {opacity:1,clipPath:'inset(0)'}
           ],320);
+        } else if(entering&&flight) {
+          playEffect(demo,[{clipPath:'inset(0 100% 0 0)',opacity:.4},{clipPath:'inset(0 0 0 0)',opacity:1}],390,245);
         } else playEffect(demo,[{opacity:.3},{opacity:1}],420);
       } catch(error) {
         if(!active()) return;
         console.error(error);
+        state.setAttribute('role','alert');
         const retry=make('button','','Повторить');
         retry.type='button';
         retry.onclick=()=>showDemo(id);
@@ -3157,7 +3228,7 @@
     return months;
   }
 
-  function monthTimeline(onSelect, formatCommits) {
+  function monthTimeline(onSelect, formatCommits, siteTotals) {
     const section=make('div','month-timeline');
     const chart=make('div','month-chart'), track=make('div','month-bars');
     const range=make('input'), summary=make('div','month-summary');
@@ -3180,7 +3251,9 @@
     }
     const back=step(-1,'Предыдущий месяц'), next=step(1,'Следующий месяц');
     range.oninput=()=>onSelect(months[range.valueAsNumber].first);
-    summary.append(name,detail);
+    const compact=make('span','month-compact');
+    detail.className='month-full';
+    summary.append(name,detail,compact);
     chart.append(track,range);
     section.append(back,summary,next,chart);
     $('#activity .chart-top').after(section);
@@ -3211,6 +3284,8 @@
       const m=months[i];
       name.textContent=format.format(new Date(m.first))+' '+m.year;
       detail.textContent=formatCommits(m.count,m.key)+' · '+activeDays(m.active);
+      compact.textContent=commits(m.count)+' · '+activeDays(m.active);
+      if(m.count && siteTotals)compact.textContent+=' · сайт '+Math.round(100*(siteTotals[m.key]||0)/m.count)+'%';
       range.setAttribute('aria-valuetext',name.textContent+', '+detail.textContent);
       back.setAttribute('aria-disabled',String(i===0));
       next.setAttribute('aria-disabled',String(i===months.length-1));
@@ -3290,7 +3365,7 @@
     const timeline=monthTimeline(stamp=>{
       if(pending) render(years);
       select(grid.querySelector('[data-date="'+stamp+'"]'));
-    }, formatCommits);
+    }, formatCommits, siteCommits&&siteTotals);
     const filters = [null, ...years].map(entry => {
       const button = make('button', '', entry ? entry.year : 'Все');
       button.type = 'button';
@@ -3325,6 +3400,7 @@
       const active = all.filter(Boolean).length;
       const period = entries.length === 1 ? entries[0].year : '';
       $('#period').textContent = formatCommits(countAll(all), period) + ' · ' + activeDays(active);
+      $('#period').classList.toggle('all-years',!period);
       timeline.populate(entries);
       for (const heat of grid.querySelectorAll('.heat')) effects.get(heat)?.cancel();
       grid.replaceChildren(...entries.map(entry=>yearRow(entry,reserve,formatCommits)));
@@ -3857,6 +3933,16 @@
     $('#active-days').textContent = number(days.filter(Boolean).length);
     $('#files').textContent = number(sum(languages, 'count'));
     $('#base-files').textContent = number(sum(files, 'count'));
+    const info=$('#stats-info'), help=$('#stats-help');
+    help.onclick=()=>{
+      info.hidden=!info.hidden;
+      help.setAttribute('aria-expanded',String(!info.hidden));
+    };
+    $('#scan-base').textContent=$('#scan-code').textContent=date(data.asOf);
+    const latest=Object.keys(data.siteCommits||{}).sort().at(-1);
+    const stamp=data.siteCommitAt;
+    const timeLabel=latest&&stamp?.startsWith(latest+'T')?' · '+stamp.slice(11,16)+' UTC'+stamp.slice(19).replace(/:00$/,''):'';
+    $('#scan-commit').textContent=latest?date(latest)+timeLabel:'Нет данных';
     $('#stat-content').hidden = false;
     whenNear($('.counters'),0,rollCounters);
     window.mountMetrics?.(data);

@@ -44,7 +44,7 @@ window.mountDrawingLinks = function (projects, openProject) {
     const {id,link,entry,x,y} = item;
     link.classList.add('inspecting');
     card.href = link.getAttribute('href');
-    card.querySelector('use').setAttribute('href','#draft-'+entry.group);
+    card.querySelector('use').setAttribute('href','#draft-'+(id==='radio'?'radio':entry.group));
     card.querySelector('strong').textContent = entry.title;
     card.querySelector('small').textContent = labels[id]+' →';
     card.hidden = false;

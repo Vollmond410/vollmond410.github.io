@@ -252,14 +252,14 @@
   // В таблице DK77 (стр. 9) материал и проходы не указаны.
   const sourceRows=[30,60,80,100,150,300,400];
   const cards=[
-    {name:'Сталь',rough:[30,60,80,100],finish:[60,80]},
-    {name:'Алюминий',rough:[30,60,100],finish:[30,60]},
-    {name:'Латунь',rough:[30,80,100],finish:[30,80]}
+    {name:'Сталь',shade:'#47535e',rough:[30,60,80,100],finish:[60,80]},
+    {name:'Алюминий',shade:'#939da5',rough:[30,60,100],finish:[30,60]},
+    {name:'Латунь',shade:'#9f7842',rough:[30,80,100],finish:[30,80]}
   ];
   const nearest=(values,h)=>values.filter(v=>Math.abs(v-h)===Math.min(...values.map(t=>Math.abs(t-h))));
-  function spark(h,secondPass){
+  function spark(h,secondPass,shade){
     const high=108-h*.53,guide='#72737c';
-    const plate=rect(28,high,66,108-high,'#36383e',edge)+rect(108,high,66,108-high,'#36383e',edge);
+    const plate=rect(28,high,66,108-high,shade,edge)+rect(108,high,66,108-high,shade,edge);
     const sparks=seq(12,i=>{
       const side=i%2?1:-1,y=high+(108-high)*(i+1)/13;
       return line(`M101 ${y}l${side*3} -2 1 4 ${side*4-1} -2`,i%3?accent:white,1.3);
@@ -271,23 +271,37 @@
       line('M101 0V154',white,1.8)+sparks+
       (secondPass?line(`M91 ${high}V108M111 ${high}V108`,accent,2):''));
   }
-  function edm(root){
+  function edm(root,state,open){
     root.innerHTML=header('DK7755 / AutoCut','Учебные карты')+
       `<div class="kt-filter"><label>Материал<select>${cards.map(c=>`<option>${c.name}</option>`).join('')}</select></label>
       <label>Проход<select><option>Черновой</option><option>Чистовой</option></select></label></div>
       <label class="kt-scrub">Толщина <output></output><input type="range" min="30" max="150" value="80" step="5" aria-label="Толщина детали, мм"></label>
-      <div class="kt-edm" aria-live="polite"></div><div class="kt-source"></div>`+
+      <div class="kt-edm" aria-live="polite"></div><div class="kt-source"></div>
+      <button type="button" class="kt-wire" data-open-wire>Показать резку в ЧПУ <span aria-hidden="true">→</span></button>`+
       hint('Учебные карты вымышлены. У строк справочника DK77, с. 9, не указаны материал и проход. Режимы генератора не показаны.');
     const [metal,pass]=root.querySelectorAll('select'),range=root.querySelector('input');
+    const show=root.querySelector('[data-open-wire]');
+    if(state.edm){
+      metal.value=state.edm.material;
+      pass.value=state.edm.pass;
+      range.value=state.edm.thickness;
+    }
+    show.hidden=typeof open!=='function';
+    show.onclick=()=>{
+      state.edm.openWire=true;
+      open('cnc');
+    };
     const format=mm=>mm.join(' / ')+' мм';
     function update(){
       const h=range.valueAsNumber, second=pass.selectedIndex===1;
+      // В сцену передаём выбор ползунка даже при отсутствии точной строки.
+      state.edm={material:metal.value,pass:pass.value,thickness:h};
       const list=cards[metal.selectedIndex][second?'finish':'rough'];
       const found=list.includes(h),match=nearest(list,h);
       const label=h+' мм';
       root.querySelector('output').value=label;
       range.setAttribute('aria-valuetext',label);
-      root.querySelector('.kt-edm').innerHTML=spark(h,second)+
+      root.querySelector('.kt-edm').innerHTML=spark(h,second,cards[metal.selectedIndex].shade)+
         `<div><small>${found?'Точное совпадение':'Нет точного совпадения'}</small>
         <strong>${found?'':'≈ '}${format(match)}</strong>
         <p>${found?(second?'Черновой + чистовой проход':'Черновой проход'):'Ближайшие по толщине'}</p>
@@ -299,11 +313,11 @@
   }
 
   const panels={analysis,compare,milling,edm};
-  window.mountKontur=(container,id,state={})=>{
+  window.mountKontur=(container,id,state={},open)=>{
     if(!Object.hasOwn(panels,id))return;
     const root=document.createElement('div');
     root.className='kt-panel kt-'+id;
-    const cleanup=panels[id](root,state);
+    const cleanup=panels[id](root,state,open);
     container.replaceChildren(root);
     return cleanup;
   };

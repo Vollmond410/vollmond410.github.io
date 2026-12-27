@@ -1,13 +1,16 @@
 // Три независимые учебные сцены. Положение инструмента и геометрия зависят
 // от позиции на шкале. Обороты управляют только замедленным вращением.
-window.mountCnc=function(root){
+window.mountCnc=function(root,id,state={},open){
   const T=window.THREE;
+  const card=state.edm;
+  const startWire=card?.openWire;
+  if(startWire)delete card.openWire;
   const tabs=[
     {label:'Токарная',machine:'GSK',part:'Ступенчатый вал',create:window.createCncLathe,
       rpm:900,slow:150,frames:'assets/img/cnc-lathe.webp?v=2',action:'Точение'},
     {label:'Фрезерная',machine:'SINO · FANUC',part:'Глухой паз',create:window.createCncMill,
       rpm:3000,slow:300,frames:'assets/img/cnc-mill.webp?v=2',action:'Фрезерование'},
-    {label:'Электроэрозия',machine:'DK7755',part:'Внутренний контур',create:window.createCncWire,
+    {label:'Электроэрозия',machine:'DK7755',part:'Внутренний контур',create:kit=>window.createCncWire(kit,card),
       frames:'assets/img/cnc-wire.webp?v=2',action:'Резка'}
   ];
   const clamp=(n,min,max)=>Math.min(max,Math.max(min,n)),tau=Math.PI*2;
@@ -15,6 +18,11 @@ window.mountCnc=function(root){
   const ctl=(key,label,d)=>'<button type="button" data-'+key+' aria-label="'+label+'" title="'+label+'">'+icon(d)+'</button>';
   root.innerHTML=`<section class="cn-lab" aria-label="Мини-симуляторы обработки металла">
     <div class="cn-tabs" role="group" aria-label="Вид обработки">${tabs.map((tab,i)=>'<button type="button" data-scene="'+i+'">'+tab.label+'</button>').join('')}</div>
+    <div class="cn-card" hidden>
+      <span class="cn-section" aria-hidden="true"></span>
+      <div><small>Учебная карта · DK7755</small><strong></strong></div>
+      <button type="button" data-wire-card></button>
+    </div>
     <div class="cn-view">
       <div class="cn-tools">${ctl('out','Отдалить','M5 12h14')}${ctl('in','Приблизить','M5 12h14M12 5v14')}${ctl('home','Исходный ракурс','M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M8 12h8M12 8v8')}</div>
       <label class="cn-camera">
@@ -52,6 +60,23 @@ window.mountCnc=function(root){
   }
   let frame=0,last=null,visible=true,dead=false,flat=!stage.available,ctx,flatCanvas;
   const changeText=(el,str)=>{if(el.textContent!==str)el.textContent=str};
+  const wire=q('.cn-card'),back=q('[data-wire-card]');
+  back.textContent=card?'← К карте':'Выбрать материал →';
+  back.hidden=typeof open!=='function';
+  back.onclick=()=>open('edm');
+  if(card){
+    wire.querySelector('strong').textContent=card.material+' · '+card.thickness+' мм · '+card.pass;
+    wire.style.setProperty('--cn-depth',card.thickness/150*32+'px');
+    wire.dataset.metal=card.material;
+  }else{
+    wire.querySelector('strong').textContent='Толщина и материал';
+    q('.cn-section').hidden=true;
+  }
+  function wireTip(){
+    if(tab!==tabs[2]||!card)return '';
+    return ' '+(flat?'Толщина и материал показаны на сечении над кадрами.':'Толщина показана в условном масштабе, оттенок обозначает материал.')+
+      ' Один учебный рез. Выбор прохода в карте не меняет траекторию и время.';
+  }
   function showFlat(){
     flat=true;
     view.transition=null;
@@ -69,7 +94,7 @@ window.mountCnc=function(root){
       im.src=tab.frames;
     }
     ctx.clearRect(0,0,630,300);
-    q('.cn-tip').textContent='WebGL недоступен. Покадровый просмотр с фиксированной камерой.';
+    q('.cn-tip').textContent='WebGL недоступен. Покадровый просмотр с фиксированной камерой.'+wireTip();
   }
   // Камера меняет план независимо от скорости программы, в том числе на паузе.
   // Сохраняем текущую точку при ручном повороте, чтобы кадр не прыгал.
@@ -178,6 +203,7 @@ window.mountCnc=function(root){
     }
     model=tab.model;view=tab.view;tab.phase=-1;
     lab.dataset.machine=index;
+    wire.hidden=index!==2||(!card&&back.hidden);
     sceneButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     q('.cn-info span').textContent=tab.machine+' · '+tab.part;
     phaseButtons=model.phases.map((phase,i)=>{
@@ -190,7 +216,7 @@ window.mountCnc=function(root){
     if(flat)showFlat();
     else{
       cameraMode.value=view.mode;
-      q('.cn-tip').textContent=tab.rpm?'Вращение замедлено в '+tab.slow+' раз. Обороты меняют только вращение, подача задана сценарием.':'Старт из отверстия. Ширина реза и свечение увеличены. После замыкания вырезанная часть скрывается.';
+      q('.cn-tip').textContent=tab.rpm?'Вращение замедлено в '+tab.slow+' раз. Обороты меняют только вращение, подача задана сценарием.':'Старт из отверстия. Ширина реза и свечение увеличены. После замыкания вырезанная часть скрывается.'+wireTip();
     }
     const rpm=q('.cn-rpm');
     rpm.hidden=flat||!tab.rpm;
@@ -245,7 +271,7 @@ window.mountCnc=function(root){
     if(dead||flat)return;
     showFlat();releaseTools();q('.cn-rpm').hidden=true;draw();
   });
-  select(0);
+  select(startWire?2:0);
   const size=new ResizeObserver(()=>{width=host.clientWidth;height=host.clientHeight;draw()});
   size.observe(host);
   const visibility=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()});

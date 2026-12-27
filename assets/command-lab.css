@@ -158,3 +158,51 @@
   .cmd-foot{min-height:38px;padding-block:0}
 }
 #work.expanded .cmd-stage{height:clamp(240px,45dvh,600px)}
+
+/* Общая доля пройденного примера. На узком экране стойка выбирается
+   верхними вкладками, шкала и состояние паузы сохраняются. */
+.cmd-pairs,.cmd-sync{display:flex;align-items:center;font-size:16px;gap:6px}
+.cmd-pairs{padding:3px 12px 8px;color:var(--muted)}
+.cmd-pairs span{margin-right:auto}
+.cmd-pairs button,.cmd-sync button{border:1px solid #444c54;background:#1a1e22;padding:6px 12px}
+.cmd-pairs button:is(:hover,[aria-pressed=true]),.cmd-sync button:hover{color:var(--hot);border-color:currentColor;background:var(--wash)}
+.cmd-sync{padding:8px 12px;justify-content:space-between;border-bottom:1px solid var(--edge)}
+.cmd-sync>div{display:flex;gap:4px 14px;align-items:baseline;flex-wrap:wrap;color:var(--muted);font-size:15px}
+.cmd-sync strong{color:var(--hot);font-size:19px}
+.cmd-sync b{display:inline-block;min-width:4ch;color:var(--hot);text-align:right}
+.cmd-sync button{flex:none}
+.cmd-lane{min-width:0}
+.is-paired .cmd-scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--edge)}
+.is-paired .cmd-lane{display:grid;grid-template-rows:1fr auto minmax(52px,auto);background:#1d2126}
+.is-paired .cmd-lane[data-unit=fanuc]{order:-1;--difference:var(--hot)}
+.is-paired .cmd-lane[data-unit=gsk]{--difference:#a9d8ee}
+.is-paired .cmd-diff{padding:10px 12px;background:#14171a;font-size:16px;line-height:1.28}
+.cmd-diff b{display:block;color:var(--difference);margin-bottom:5px;font-size:18px}
+.cmd-diff mark{color:var(--difference);background:color-mix(in srgb,var(--difference) 13%,transparent);padding:1px 3px}
+.cmd-diff p{margin:4px 0 0;color:#c5ced5}
+.is-paired .cmd-pos{left:6px;top:6px;font-size:14px;padding:4px}
+.is-paired .cmd-camera{right:6px;top:6px}
+.is-paired .cmd-phase{border-top:2px solid var(--difference);gap:8px;padding:6px 10px}
+.is-paired .cmd-phase span{color:var(--difference)}
+@container commands (max-width:875px){
+  .is-paired .cmd-scenes{display:block}
+  .is-paired .cmd-lane+.cmd-lane{display:none}
+  .is-paired .cmd-diff b{display:inline;margin-right:10px}
+  .is-paired .cmd-sync span::after{content:" · выбери стойку сверху"}
+  .is-paired .cmd-lane{grid-template-rows:auto auto minmax(40px,auto)}
+}
+@container commands (max-width:735px){
+  .cmd-pairs{padding:0 8px 6px}
+  .cmd-pairs button{min-width:62px;min-height:42px}
+  .cmd-sync{padding:7px 8px;border-top:1px solid var(--edge)}
+  .cmd-sync button{padding:6px;min-height:42px;font-size:15px}
+  .cmd-sync>div{gap:2px;font-size:14px}
+  .cmd-sync strong{font-size:17px}
+  .is-paired .cmd-diff{padding:7px 9px}
+}
+@container commands (max-width:365px){
+  .is-paired .cmd-sync{flex-wrap:wrap}
+  .is-paired .cmd-sync>div{display:contents}
+  .is-paired .cmd-sync span{order:2;width:100%}
+  .is-paired .cmd-pos{font-size:13px}
+}

@@ -112,7 +112,9 @@
 }
 .kt-art svg{max-width:435px;margin:auto}
 .kt-milling .kt-hint{min-height:62px}
-.kt-edm{display:grid;grid-template-columns:40% 1fr;align-items:center;border-top:1px solid var(--kl);gap:10px;padding:10px 3.5%}
+.kt-panel .kt-edm{display:grid;grid-template-columns:40% 1fr;align-items:center;border-top:1px solid var(--kl);gap:10px;padding:10px 3.5%}
+.kt-panel .kt-wire{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;width:93%;margin:12px auto;color:var(--kp);text-align:left;padding:8px 12px}
+.kt-wire span{font-size:21px}
 .kt-edm svg{max-width:208px;margin:auto}
 .kt-edm strong{font-size:clamp(22px,4.2cqw,32px);display:block;margin-top:5px}
 .kt-edm p:last-child{font-size:14px}
@@ -127,7 +129,7 @@
   .kt-metric{grid-template-columns:68px 1fr;gap:3px;font-size:15px}
   .kt-sliders output{font-size:14px}
   .kt-sliders>div>label{align-items:center;gap:4px}
-  .kt-edm{grid-template-columns:34% 1fr}
+  .kt-panel .kt-edm{grid-template-columns:34% 1fr}
 }
 @container(max-width:495px){
   .kt-sliders{grid-template-columns:1fr;gap:10px}

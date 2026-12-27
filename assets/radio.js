@@ -119,6 +119,9 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
     if(!ready){
       clearTimeout(timeout);wait.hidden=true;ready=true;
       node.classList.toggle('vr-flat',s.flat);
+      if(!s.flat)requestAnimationFrame(()=>{
+        if(live&&ready)$('.vr-stage').dispatchEvent(new Event('radio-ready'));
+      });
       $('.vr-mark').textContent=s.flat?'2D · WebGL недоступен':'РС–07С';
     }
     inspection(s.panel);
@@ -250,7 +253,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
     meter.className='vm-progress';
     meter.setAttribute('aria-label','Загрузка рации');
     wait.hidden=false;
-    wait.replaceChildren(loadingSketch('devices'),'Подготовка рации…',meter);
+    wait.replaceChildren(loadingSketch('radio'),'Подготовка рации…',meter);
     const bridge=document.createElement('script');
     bridge.textContent=`if(!station.flat)window.vmHandset.model={
       T,root,renderer,scene,camera,redraw:request,keys:pressed,sideKeys,keyboardKeys,pressKey,

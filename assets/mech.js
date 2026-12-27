@@ -70,6 +70,33 @@
     <div class="mx-panel mx-go" hidden>
       <button class="mx-start">Запуск ${arrow}</button>
       <button class="mx-demo" aria-pressed="false" title="Проверка приводов на месте">Механизмы</button>
+      <button class="mx-route" title="Сравнить DREAD и KAIN на одном маршруте">Маршрут</button>
+    </div>
+    <div class="mx-run" hidden>
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+        <path class="mx-course-line"/>
+        <circle class="mx-gate" r="5"/><circle class="mx-gate" r="5"/>
+        <path class="mx-replay-line"/><circle class="mx-replay" r="3.5"/>
+        <path class="mx-location" d="M0 -7L5 5 0 3 -5 5Z"/>
+      </svg>
+      <div>
+        <div class="mx-run-name"></div>
+        <div class="mx-run-goal" role="status"></div>
+        <div class="mx-run-time"></div>
+        <div class="mx-run-record"></div>
+      </div>
+    </div>
+    <div class="mx-result" hidden>
+      <div role="group" aria-labelledby="mx-score-heading">
+        <h3 id="mx-score-heading" tabindex="-1"></h3>
+        <table aria-labelledby="mx-score-heading"></table>
+        <p></p>
+        <div class="mx-run-buttons">
+          <button class="mx-next-run"></button>
+          <button class="mx-retry-run">Повторить</button>
+          <button class="mx-exit-run">В ангар</button>
+        </div>
+      </div>
     </div>
     <div class="mx-notice" role="status" hidden></div>
     <div class="mx-load" role="status"><span>Загружаю шасси</span><progress aria-label="Загрузка"></progress></div>
@@ -768,7 +795,87 @@
       for(const leg of legs)yard.drape(leg.shade);
       yard.drape(yard.contact);
     }
-    return {model,body,box,size,centre,reset,rest,update,show,jump:motor.jump,land:motor.land,airborne:motor.airborne,sync};
+    const joints=[model,body,machine.head,...legs.flatMap(l=>[l.hip,l.knee,l.foot]),
+      ...(machine.arms||[]).map(arm=>arm.shoulder).filter(Boolean)];
+    return {model,body,box,size,centre,reset,rest,update,show,jump:motor.jump,land:motor.land,airborne:motor.airborne,sync,joints,syncDrives};
+  }
+
+  // Одинаковая дистанция для обоих шасси. Время и отсечки считаем
+  // подшагами физики, чтобы прогрузка KAIN и пауза вкладки не влияли на заезд.
+  const gates=[[0,18],[-18,18]],gateRadius=5;
+  const seconds=t=>t.toFixed(2).replace('.',',')+' с';
+  const metres=m=>m.toFixed(1).replace('.',',')+' м';
+  const mapPath=points=>points.map(([x,z],i)=>(i?'L':'M')+(-x).toFixed(2)+' '+(-z).toFixed(2)).join('');
+  function courseMarkers(T,world){
+    const group=new T.Group();
+    let from=[0,0];
+    for(const [x,z] of gates){
+      const paint=new T.MeshBasicMaterial({color:0xff9d42,fog:false,side:T.DoubleSide});
+      const ring=new T.RingGeometry(gateRadius-.38,gateRadius,64).rotateX(-PI/2).translate(x,0,z);
+      const points=ring.attributes.position;
+      for(let i=0;i<points.count;i++)points.setY(i,world.elevation(points.getX(i),points.getZ(i))+.08);
+      const target=new T.Mesh(ring,paint);
+      // Линия и маяк находятся на поверхности полигона, включая наклонные участки.
+      const path=[];
+      for(let i=0;i<=36;i++){
+        const a=from[0]+(x-from[0])*i/36,b=from[1]+(z-from[1])*i/36;
+        path.push(new T.Vector3(a,world.elevation(a,b)+.09,b));
+      }
+      const stripe=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),36,.085,4,false),paint);
+      const beacon=new T.Mesh(new T.CylinderGeometry(.13,.13,7,6),paint);
+      beacon.position.set(x,world.elevation(x,z)+3.5,z);
+      target.add(stripe,beacon);group.add(target);
+      from=[x,z];
+    }
+    return group;
+  }
+
+  // Достаточно хранить две позиции и локальные повороты узлов. После смены
+  // шасси первый экземпляр уже есть в сцене, его сетки и текстуры не дублируем.
+  function recorder(T,rig){
+    const {model,body,joints}=rig,frames=[];
+    const materials=new Map(),tmp=new T.Quaternion(),offset=new T.Vector3();
+    let interval=.05,index=0,tint;
+    function save(time,finish=false){
+      if(!finish&&frames.length&&time-frames.at(-1).time<interval)return;
+      if(frames.length>=2400){
+        // На длинных заездах снижаем частоту записи, сохраняя весь маршрут.
+        for(let i=0;i<1200;i++)frames[i]=frames[i*2];
+        frames.length=1200;interval*=2;
+      }
+      const pose=new Float32Array(6+4*joints.length);
+      model.position.toArray(pose);body.position.toArray(pose,3);
+      joints.forEach((joint,i)=>joint.quaternion.toArray(pose,6+i*4));
+      frames.push({time,pose});
+    }
+    function begin(){
+      index=0;
+      tint=new T.MeshBasicMaterial({color:0x79e8ff,transparent:true,opacity:.22,fog:false});
+      model.traverse(part=>{
+        if(!part.isMesh)return;
+        materials.set(part,[part.material,part.castShadow]);
+        part.material=tint;part.castShadow=false;
+      });
+      model.visible=true;
+      return mapPath(frames.map(({pose})=>[pose[0],pose[2]]));
+    }
+    function seek(time,player){
+      while(index<frames.length-2&&frames[index+1].time<=time)index++;
+      const a=frames[index],b=frames[index+1],f=clamp((time-a.time)/(b.time-a.time),0,1);
+      model.position.fromArray(a.pose).lerp(offset.fromArray(b.pose),f);
+      tint.opacity=.095+.2*ramp(model.position.distanceTo(player),1.5,8);
+      body.position.fromArray(a.pose,3).lerp(offset.fromArray(b.pose,3),f);
+      joints.forEach((joint,i)=>joint.quaternion.fromArray(a.pose,6+i*4).slerp(tmp.fromArray(b.pose,6+i*4),f));
+      rig.syncDrives();
+      return model.position;
+    }
+    function end(){
+      if(!tint)return;
+      model.visible=false;
+      for(const [part,[material,shadow]] of materials){part.material=material;part.castShadow=shadow}
+      materials.clear();tint.dispose();tint=null;
+    }
+    return {save,begin,seek,end};
   }
 
   window.mountMech = function(host,id,mediaTail,inspectModel,loadAsset,loadingSketch) {
@@ -781,6 +888,7 @@
     if(loadingSketch)progress.prepend(loadingSketch('systems'));
     const followButton=find('.mx-follow'),sprintButton=find('.mx-sprint'),jumpButton=find('.mx-jump');
     let follow=false,sprint=false,jumpFinger=null;
+    let runData,previous,course,oldFollow=false;
     const abort=new AbortController();
     const on=(obj,name,fn,opts={})=>obj.addEventListener(name,fn,{...opts,signal:abort.signal});
     const sounds={}, models={},keys=new Set(),holds=new Map(),pointers=new Map();
@@ -810,6 +918,7 @@
       tip=setTimeout(()=>{message.hidden=true},ms);
     }
     function showFallback(missing=false) {
+      leaveCourse();
       loading=false;
       fallback=true;unkey();stopAudio();
       poster.src=photos[unit];poster.alt='Проекция '+unit.toUpperCase();poster.hidden=false;
@@ -832,6 +941,7 @@
     }
     function cleanup(){
       if(dead)return;dead=true;
+      leaveCourse();
       abort.abort();resize?.disconnect();clearTimeout(tip);
       unkey();
       if(mediaTail)mediaTail.leave(sounds.motor,Object.values(sounds).filter(a=>a!==sounds.motor));
@@ -936,6 +1046,7 @@
       startButton.disabled=boot>0&&boot<1;
       startButton.innerHTML=walk?square+' Осмотр':boot===0?'Запуск '+arrow:boot<1?'Запуск…':'Ходьба '+arrow;
       demoButton.hidden=find('.mx-power').hidden=walk;
+      routeButton.hidden=walk;
       demoButton.setAttribute('aria-pressed',String(demo));
       demoButton.textContent=demo?'Завершить':'Механизмы';
     }
@@ -977,6 +1088,126 @@
       find('.mx-state').textContent='Стоянка';
       changeMode(false);Object.assign(eyes,desired);request();
     }
+    const routeButton=find('.mx-route'),hud=find('.mx-run'),result=find('.mx-result');
+    const indicator=find('.mx-location'),replay=find('.mx-replay'),markers=all('.mx-gate');
+    const home=find('.mx-home'),homeLabel=home.getAttribute('aria-label'),homeTitle=home.title;
+    function leaveCourse(){
+      if(!course)return;
+      previous?.track.end();
+      runData=previous=null;
+      course.removeFromParent();dispose(course);course=null;
+      root.classList.remove('mx-racing','mx-finished');
+      home.setAttribute('aria-label',homeLabel);home.title=homeTitle;
+      hud.hidden=result.hidden=true;
+      follow=oldFollow;syncFollow();
+    }
+    function exitCourse(){
+      leaveCourse();stopAudio();reset();
+      routeButton.focus({preventScroll:true});
+    }
+    function showStage(){
+      const {stage}=runData;
+      hud.dataset.stage=String(stage+1);
+      find('.mx-run-goal').textContent=['1. Разгон','2. Манёвр','3. Прыжок'][stage];
+      course.children.forEach((target,i)=>{
+        target.visible=i>=stage;
+        target.material.color.setHex(i===stage?0xff9d42:0x9ca8aa);
+        markers[i].classList.toggle('is-goal',i===stage);
+        markers[i].classList.toggle('is-passed',i<stage);
+      });
+    }
+    function updateRoute(){
+      const {time,stage,height,track,done}=runData;
+      const {x,z}=current.model.position;
+      indicator.setAttribute('transform',`translate(${-x} ${-z}) rotate(${-current.model.rotation.y*180/PI})`);
+      if(previous){
+        const ghost=previous.track.seek(time,current.model.position);
+        replay.setAttribute('cx',-ghost.x);replay.setAttribute('cy',-ghost.z);
+      }else track.save(time,done);
+      let hint;
+      if(stage<2){
+        const dx=gates[stage][0]-x,dz=gates[stage][1]-z;
+        const angle=deltaAngle(Math.atan2(dx,dz)-current.model.rotation.y);
+        const direction=Math.abs(angle)<.45?'↑':Math.abs(angle)>2.7?'↓':angle>0?'←':'→';
+        hint=direction+' '+Math.round(Math.hypot(dx,dz))+' м';
+      }else hint=height?metres(height):touch?'Прыжок':'Пробел';
+      find('.mx-run-time').textContent=seconds(time)+' · '+hint;
+      if(done)showScore();
+    }
+    function advanceRoute(dt,state){
+      const data=runData;
+      if(data.done)return;
+      if(!data.time&&!state.speed&&!state.turn&&!state.prep&&!state.air)return;
+      data.time+=dt;
+      if(!data.accel&&state.speed>=4.999)data.accel=data.time;
+      if(data.stage<2){
+        const [gx,gz]=gates[data.stage],{x,z}=current.model.position;
+        if(!state.air&&Math.hypot(gx-x,gz-z)<=gateRadius){
+          if(!data.stage)data.split=data.time;
+          else data.turn=data.time-data.split;
+          data.stage++;showStage();play('servo',.16);
+        }
+      }else{
+        data.height=Math.max(data.height,state.altitude);
+        if(state.landed&&data.height>0)data.done=true;
+      }
+    }
+    function showScore(){
+      unkey();stopAudio();message.hidden=true;hud.hidden=true;
+      root.classList.add('mx-finished');
+      const list=previous?[previous,runData]:[runData];
+      const heading=result.querySelector('h3');
+      heading.textContent=previous?'Сравнение шасси':'Первый заезд';
+      const rows=[['Время','time'],['0 → 18 км/ч','accel'],['Манёвр 1 → 2','turn'],['Высота прыжка','height']];
+      result.querySelector('table').innerHTML='<thead><tr><th>Маршрут</th>'+list.map(d=>'<th scope="col">'+d.name.toUpperCase()+'</th>').join('')+
+        '</tr></thead><tbody>'+rows.map(([label,field])=>'<tr><th scope="row">'+label+'</th>'+
+          list.map(d=>'<td>'+(d[field]?(field==='height'?metres:seconds)(d[field]):'—')+'</td>').join('')+'</tr>').join('')+'</tbody>';
+      const gap=previous?runData.time-previous.time:0;
+      const next=unit==='dread'?'KAIN':'DREAD';
+      result.querySelector('p').textContent=previous?(Math.abs(gap)<.005?'Одинаковое время':
+        (gap>0?previous:runData).name.toUpperCase()+' быстрее на '+seconds(Math.abs(gap))):
+        'Во втором заезде голубой силуэт повторит твой маршрут.';
+      find('.mx-next-run').textContent=previous?'Новая пара':'Старт '+next;
+      result.hidden=false;heading.focus({preventScroll:true});
+    }
+    function beginCourse(){
+      if(!current||loading||dead||fallback)return;
+      if(!course){
+        oldFollow=follow;
+        course=courseMarkers(T,world);scene.add(course);
+        find('.mx-course-line').setAttribute('d',mapPath([[0,0],...gates]));
+        markers.forEach((marker,i)=>{
+          marker.setAttribute('cx',-gates[i][0]);marker.setAttribute('cy',-gates[i][1]);
+        });
+      }
+      previous?.track.end();stopAudio();reset();
+      follow=true;syncFollow();
+      boot=1;changeMode(true);Object.assign(eyes,desired);
+      root.classList.add('mx-racing');root.classList.remove('mx-finished');
+      home.setAttribute('aria-label','Повторить заезд');home.title='Повторить заезд';
+      runData={name:unit,time:0,stage:0,height:0,done:false,track:previous?null:recorder(T,current)};
+      result.hidden=true;hud.hidden=false;
+      find('.mx-run-name').textContent=unit.toUpperCase()+(previous?' · 2/2':' · 1/2');
+      find('.mx-run-record').textContent=previous?'↻ '+previous.name.toUpperCase()+' '+seconds(previous.time):'2 метки и прыжок';
+      find('.mx-replay-line').setAttribute('d',previous?previous.track.begin():'');
+      replay.style.display=previous?'':'none';
+      showStage();last=performance.now();play('motor',.095);request();
+    }
+    on(routeButton,'click',beginCourse);
+    on(find('.mx-retry-run'),'click',beginCourse);
+    on(find('.mx-exit-run'),'click',exitCourse);
+    on(find('.mx-next-run'),'click',async()=>{
+      if(loading||!runData?.done)return;
+      if(previous){
+        previous.track.end();previous=null;
+      }else{
+        previous=runData;
+        result.hidden=true;
+        await load(unit==='dread'?'kain':'dread');
+        if(!course)return;
+      }
+      beginCourse();
+    });
     function tick(now){
       frame=0;if(!current||loading||dead||fallback||document.hidden)return;
       // Короткие подшаги не дают опорам проскочить касание на слабом GPU.
@@ -1003,6 +1234,7 @@
       let state;
       for(let i=0;i<count;i++){
         state=current.update(dt/count,input);
+        if(runData&&!runData.done)advanceRoute(dt/count,state);
         if(guided){
           // Вращение шасси не тянет за собой направление взгляда.
           input.angle-=state.rotation;
@@ -1011,6 +1243,7 @@
         }
       }
       current.sync(ramp(boot,.02,.28),ramp(boot,.32,.6));
+      if(runData&&!hud.hidden)updateRoute();
       const {speed,range,active,edge,air,altitude}=state;
       const {model}=current;
       const vapor=world.steam(dt,reduced.matches||view==='pilot'?null:current.body,unit==='dread',
@@ -1069,7 +1302,7 @@
       const animateWeather=weather?.update(dt,radius);
       if(window.vmRenderModel)window.vmRenderModel(renderer,scene,camera,request,current);
       else renderer.render(scene,camera);
-      if(shift||active||forward||strafe||vapor||demo||(boot>0&&boot<1)||animateWeather)request();
+      if(!runData?.done&&(shift||active||forward||strafe||vapor||demo||(boot>0&&boot<1)||animateWeather||runData?.time))request();
     }
     function measure(){
       width=Math.max(1,root.clientWidth);height=Math.max(1,root.clientHeight);
@@ -1098,6 +1331,7 @@
     on(canvas,'webglcontextrestored',()=>load(unit));
     on(startButton,'click',()=>{
       if(!current||loading)return;
+      if(course)return exitCourse();
       if(boot===0)return start();
       if(boot<1)return;
       changeMode(!walk);
@@ -1105,7 +1339,7 @@
       else play('motor',.046);
     });
     on(demoButton,'click',()=>{if(current&&!loading&&!walk)showDemo(!demo)});
-    on(find('.mx-home'),'click',()=>{stopAudio();if(boot>0)play('stop');reset()});
+    on(home,'click',()=>{if(course)return beginCourse();stopAudio();if(boot>0)play('stop');reset()});
     const speakerButton=find('.mx-sound');
     on(speakerButton,'click',()=>{
       sound=!sound;
@@ -1143,8 +1377,7 @@
       for(const b of all('[data-key]'))b.classList.toggle('on',keys.has(b.dataset.key)||[...holds.values()].includes(b.dataset.key));
       request();
     }
-    function toggleFollow(){
-      follow=!follow;
+    function syncFollow(){
       followButton.setAttribute('aria-pressed',String(follow));
       for(const b of all('[data-key="KeyA"],[data-key="KeyD"]')){
         const left=b.dataset.key==='KeyA';
@@ -1152,6 +1385,9 @@
         b.title=text+(left?' · A':' · D');
         b.setAttribute('aria-label',text);
       }
+    }
+    function toggleFollow(){
+      follow=!follow;syncFollow();
       inform(follow?'За камерой · A и D двигают вбок':'Классика · A и D поворачивают',2200);
       play('servo',.15);request();
     }
@@ -1180,6 +1416,8 @@
       if(e.altKey||e.ctrlKey||e.metaKey||loading||fallback)return;
       if(e.code==='Escape'&&demo){e.preventDefault();showDemo(false);return}
       if(!walk)return;
+      if(course&&e.code==='Escape'){e.preventDefault();exitCourse();return}
+      if(runData?.done)return;
       if(e.code==='Escape'){e.preventDefault();play('motor',.046);changeMode(false);return}
       if(e.code==='KeyC'&&!e.repeat){setCamera({chase:'pilot',pilot:'map',map:'chase'}[view]);return}
       if(e.code==='KeyF'&&!e.repeat){toggleFollow();return}
@@ -1209,7 +1447,7 @@
     }
     on(window,'blur',unkey);
     on(document,'visibilitychange',()=>{
-      if(document.hidden){unkey();stopAudio()}else{last=performance.now();if(boot===1)play('motor',walk?.095:.046);request()}
+      if(document.hidden){unkey();stopAudio()}else{last=performance.now();if(boot===1&&!runData?.done)play('motor',walk?.095:.046);request()}
     });
     load(unit);
     return cleanup;

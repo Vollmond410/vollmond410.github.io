@@ -268,7 +268,7 @@
     surge=setTimeout(()=>hero.classList.remove('voltage-drop'),950);
   }
   window.vmChannel={
-    connect(fn){signal=fn;}, dayCycle,advanceDay,
+    connect(fn){signal=fn;}, dayCycle,advanceDay,setLight,
     radio,showMessage,blackout,
     hasTape:()=>unlocked
   };

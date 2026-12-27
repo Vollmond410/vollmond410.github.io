@@ -160,6 +160,8 @@
       fix.textContent=d.preview?'К исходнику':'Пример правки';
       get('[data-next]').hidden=!hit||findings.length<2;
       links.replaceChildren();
+      panel.dataset.outcome=d.editing?'edit':d.preview?'done':hit?'issue':
+        d.checked?(content.trim()?'done':'empty'):'';
       if(d.editing){
         area.value=d.text;
         report('Редактор','Измени фрагмент','До 4 000 символов. Текст остаётся в памяти этой страницы. Для проверки нажми Ctrl + Enter или «Проверить».');

@@ -20,6 +20,17 @@
 .cn-tabs,.cn-phases{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
 .cn-tabs button,.cn-phases button{border:0;border-bottom:2px solid transparent;min-height:43px;background:#141719}
 .cn-tabs button{font-size:clamp(16px,2.65cqw,20px)}
+.cn-card{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--cn-line);padding:8px 12px}
+.cn-card div{flex:1 1 190px}
+.cn-card small{color:#aeb8c2;font-size:14px}
+.cn-card strong{display:block;color:white;font-weight:400}
+.cn-card button{color:var(--cn-tone);padding-inline:12px}
+.cn-section{position:relative;width:48px;height:40px;display:grid;align-content:center;--metal:#869bb0}
+.cn-card[data-metal="Латунь"] .cn-section{--metal:#d7ac62}
+.cn-card[data-metal="Алюминий"] .cn-section{--metal:#d1d9df}
+.cn-section::before{content:"";height:var(--cn-depth);background:repeating-linear-gradient(130deg,#14171942 0 1px,transparent 1px 5px),var(--metal);border-block:1px solid #fff9}
+.cn-section::after{content:"";position:absolute;inset:0 auto 0 50%;width:2px;background:var(--cn-tone);box-shadow:0 0 0 2px #15181b}
+@container (max-width:415px){.cn-card button{flex:1 1 100%;min-height:42px}}
 .cn-tabs button+button,.cn-phases button+button{border-left:1px solid var(--cn-line)}
 .cn-lab :is(.cn-tabs,.cn-phases) button[aria-pressed=true]{background:color-mix(in srgb,var(--cn-tone) 10%,#121518);border-bottom-color:currentColor}
 .cn-view{position:relative;isolation:isolate;height:clamp(244px,min(48cqw,46dvh),510px);background:radial-gradient(ellipse at 42% 34%,#39424a,#0c1015)}

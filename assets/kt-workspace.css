@@ -139,6 +139,17 @@
 .kw-msg{font-size:16px;color:var(--kw-accent);margin-top:12px}
 .kw-msg:empty{margin-top:0}
 .kw-regions button{font-size:16px;flex:1 1 124px;padding:8px;border-color:#40464b}
+.kw-cause{display:grid;grid-template-columns:1fr 1.15fr;gap:12px 22px;padding:clamp(12px,2.4cqw,22px);border-top:1px solid var(--kw-line);background:#101316}
+.kw-cause h3{font-size:21px}
+.kw-versions{display:grid;gap:5px}
+.kw-versions button{padding:9px 10px;text-align:left;background:#1a1e21;border:1px solid var(--kw-line);font-size:16px}
+.kw-versions button[aria-pressed=true]{border-color:var(--kw-accent);background:var(--kw-tint);color:var(--kw-accent)}
+.kw-reason{font-size:16px;align-self:start;line-height:1.28}
+.kw-reason small,.kw-reason strong{display:block}
+.kw-reason small{margin-bottom:5px}
+.kw-reason p+small,.kw-reason strong{margin-top:12px}
+.kw-reason strong{color:var(--kw-accent);font-weight:400}
+@container (max-width:575px){.kw-cause{grid-template-columns:100%}.kw-versions button{min-height:44px}}
 .kw-ledger{display:grid;gap:19px;align-content:center;background:#101214}
 .kw .kw-line>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:9px}
 .kw-line strong{color:var(--kw-accent)}

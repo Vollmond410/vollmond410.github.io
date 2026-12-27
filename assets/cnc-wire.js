@@ -1,9 +1,16 @@
 // Учебная проволочная резка. Перемещения показаны относительно неподвижной плиты.
-window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
+window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card)=>{
+  // Верхняя грань остаётся на Y=0. Высота плиты условная, в старой сцене
+  // она равна 14. Приводы и опоры сдвигаются без растяжения.
+  const depth=14*(card?.thickness??80)/80;
   const tau=Math.PI*2;
   const steel=metal(0x9ca8b1,.38),rim=metal(0xced5db,.24),dark=metal(0x202c38,.52,.62);
   const black=metal(0x0b1118,.58,.34),brass=metal(0xcc8f43,.32),ceramic=metal(0xf6f1dc,.24,.14);
   const top=steel.clone(),wall=metal(0x76828a,.53,.58);
+  const alloy=card?.material==='Латунь'?[0xdeae59,0xb87e38,0xe5bd73]:
+    card?.material==='Алюминий'?[0xd2d8de,0xa5abb2,0xe0e5e8]:null;
+  const edge=wall.clone();
+  if(alloy){top.color.setHex(alloy[0]);edge.color.setHex(alloy[1])}
   const data=new Uint8Array(512*256*4);
   let seed=5;
   for(let i=0;i<data.length;i+=4){
@@ -27,22 +34,23 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
   finish.magFilter=T.LinearFilter;finish.minFilter=T.LinearMipmapLinearFilter;finish.generateMipmaps=true;
   finish.repeat.set(.022,.0625);finish.needsUpdate=true;
   erosion.map=erosion.bumpMap=erosion.roughnessMap=finish;
-  erosion.color.setHex(0xb9bdba);erosion.roughness=.92;erosion.bumpScale=.067;
+  erosion.color.setHex(alloy?.[2]??0xb9bdba);erosion.roughness=.92;erosion.bumpScale=.067;
   const base=metal(0x080f13,.65,.38);
   box(root,base,450,10,290,0,-94,0);
+  const bed=group(root,0,14-depth,0);
   for(const s of [-1,1]){
-    box(root,black,31,42,225,s*74,-39,0,1.3);
-    box(root,dark,31,9,225,s*74,-19,0,.8);
-    box(root,steel,28,2.5,225,s*73,-15.25,0,.6);
-    box(root,black,5,1.2,225,s*77,-14.5,0);
+    box(bed,black,31,42,225,s*74,-39,0,1.3);
+    box(bed,dark,31,9,225,s*74,-19,0,.8);
+    box(bed,steel,28,2.5,225,s*73,-15.25,0,.6);
+    box(bed,black,5,1.2,225,s*77,-14.5,0);
     for(const z of [-19,19]){
       box(root,dark,31,6.6,13,s*69,3.3,z,1.2);
-      box(root,steel,6,14,12,s*80,-7,z,.6);
+      box(root,steel,6,depth,12,s*80,-depth/2,z,.6);
       cyl(root,black,5,.75,s*70,6.9,z);
       bolt(root,s*70,7.3,z,4.2);
       for(let j=0;j<3;j++)box(root,steel,.6,.16,8,s*(57+1.6*j),6.6,z,.06);
     }
-    for(const z of [-49,49])bolt(root,s*68,-14,z,3.7);
+    for(const z of [-49,49])bolt(bed,s*68,-14,z,3.7);
   }
   const v=(x,y)=>new T.Vector2(x,y);
   function rounded(vertices,r){
@@ -75,7 +83,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
     ring.rotation.x=-Math.PI/2;
   }
   function extrude(shape){
-    const geo=new T.ExtrudeGeometry(shape,{depth:14,bevelEnabled:false,curveSegments:26});
+    const geo=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:26});
     // У исходной плиты и отверстий оставляем прежнюю фактуру.
     const sides=geo.groups.pop(),pos=geo.attributes.position;
     for(let i=sides.start;i<sides.start+sides.count;i+=6){
@@ -84,7 +92,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
       if(prev.materialIndex===mat)prev.count+=6;
       else geo.addGroup(i,6,mat);
     }
-    const o=mesh(root,geo,[top,wall,erosion],0,-14,0);o.rotation.x=-Math.PI/2;
+    const o=mesh(root,geo,[top,edge,erosion],0,-depth,0);o.rotation.x=-Math.PI/2;
     return o;
   }
   extrude(board);
@@ -131,7 +139,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
     const o=mesh(root,geo,mat);o.rotation.x=-Math.PI/2;
     return geo;
   }
-  const bands=[bridge(0),bridge(-14)];
+  const bands=[bridge(0),bridge(-depth)];
   // Узкая матовая кайма проявляется только за электродом. После отделения
   // сердцевины на плите остаётся внешняя кромка замкнутого контура.
   const traces=[0,1].map(side=>{
@@ -164,7 +172,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
     mesh(holder,new T.TubeGeometry(new T.CatmullRomCurve3([[15,25,0],[24,27,-1],[30,40,-3],[31,78,-6]].map(p=>new T.Vector3(...p))),22,2.3,9),dark);
   }
   nozzle(head);nozzle(lower);lower.rotation.x=Math.PI;
-  const filament=cyl(rig,new T.MeshBasicMaterial({color:0xffe6ac}),.19,42,0,-7,0);
+  const filament=cyl(rig,new T.MeshBasicMaterial({color:0xffe6ac}),.19,depth+28,0,-depth/2,0);
   const halo=group(rig,0,.3,0);
   const bright=new T.MeshBasicMaterial({color:0xfffbdf});
   mesh(halo,new T.SphereGeometry(.55,10,8),bright);
@@ -175,7 +183,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
     opacity:.23,roughness:.12,metalness:.08,envMapIntensity:1.75});
   const jets=group(rig);
   mesh(jets,new T.CylinderGeometry(1.48,2.4,13,20),flush,0,6.5,0);
-  mesh(jets,new T.CylinderGeometry(2.4,1.48,13,20),flush,0,-20.5,0);
+  mesh(jets,new T.CylinderGeometry(2.4,1.48,13,20),flush,0,-depth-6.5,0);
   const air=flush.clone();air.opacity=.66;air.color.setHex(0xe4f6ff);
   const bubbles=instances(jets,new T.SphereGeometry(1,7,5),air,38);
   return {
@@ -212,9 +220,9 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand})=>{
         o.scale.setScalar((.19+j%5*.076)*Math.sin(Math.PI*f)**.4);
       });
       const lift=clamp((t-.895)/.06);
-      head.position.y=13+lift*65;lower.position.y=-27-lift*75;
+      head.position.y=13+lift*65;lower.position.y=-depth-13-lift*75;
       filament.visible=t<=.895;
-      slug.position.y=-14-70*clamp((t-.93)/.07)**2;
+      slug.position.y=-depth-70*clamp((t-.93)/.07)**2;
       slug.visible=t<.995;
       halo.visible=cut;
       sparks.forEach((o,j)=>{
