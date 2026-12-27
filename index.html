@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="assets/portfolio-loops.css?v=1">
   <link rel="stylesheet" href="assets/metal-chart.css?v=1">
   <link rel="stylesheet" href="assets/micro.css?v=1">
+  <link rel="stylesheet" href="assets/gallery.css?v=1">
   <template id="demo-assets">
     <link rel="stylesheet" href="assets/inspection.css?v=1">
     <script defer src="assets/inspection.js?v=2"></script>
@@ -102,6 +103,7 @@
   <script defer src="assets/metal-chart.js?v=1"></script>
   <script defer src="assets/micro.js?v=1"></script>
   <script defer src="assets/app.js?v=30"></script>
+  <script defer src="assets/gallery.js?v=1"></script>
 </head>
 <body id="top">
   <a class="skip" href="#portfolio">К портфолио</a>
@@ -116,6 +118,7 @@
     <button class="menu-button" aria-label="Открыть меню" aria-controls="navigation" aria-expanded="false" type="button"><span></span></button>
     <nav id="navigation" aria-label="Основное меню">
       <a href="#portfolio">Портфолио</a>
+      <a href="#gallery" hidden>Галерея</a>
       <a href="#stats">Статистика</a>
       <a href="#about">Обо мне</a>
       <a href="#contacts">Контакты<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 3l11 10M4 13h9V4"/></svg></a>
@@ -333,6 +336,8 @@
         <p class="role-hint" data-copy="hint">Открой проект и выбери пример. Схемы и интерактивные модели используют демонстрационные данные.</p>
       </div>
     </section>
+    <section id="gallery" class="gallery wrap" aria-labelledby="gallery-heading" hidden></section>
+    <script type="application/json" id="gallery-info">[]</script>
     <section id="stats" class="stats wrap" aria-labelledby="stats-heading">
       <header class="section-title">
         <p>Активность с 2023 года</p>

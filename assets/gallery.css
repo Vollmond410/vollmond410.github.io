@@ -1,0 +1,121 @@
+/* Полоса галереи сохраняет ширину и интервалы соседних разделов. */
+#gallery[hidden], #navigation a[href="#gallery"][hidden], [data-gallery-link][hidden] {display:none!important}
+#gallery {padding-top:var(--section);scroll-margin-top:calc(22px - var(--section))}
+.vm-gallery-head {align-items:center;margin-bottom:clamp(20px,2.4vw,36px)}
+.vm-gallery-name {display:flex;align-items:center;gap:clamp(15px,1.8vw,25px)}
+.vm-gallery-name span {
+  display:flex;align-items:center;white-space:nowrap;gap:clamp(10px,1.55vw,20px);
+  font-size:clamp(17px,1.58vw,23px);color:var(--accent-light)
+}
+.vm-gallery-name span::before {
+  content:"";width:6px;height:1.28em;border-inline:1px solid;transform:skewX(-22deg);
+}
+.vm-gallery-filters {
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px clamp(15px,2vw,34px);max-width:100%;
+}
+.vm-gallery-filter {
+  max-width:100%;display:inline-flex;gap:.45em;min-height:44px;align-items:baseline;
+  padding:10px 0;color:#c7c7c7;font-size:clamp(17px,1.4vw,21px);line-height:1.14;text-align:left;
+  border-bottom:2px solid transparent;transition:color .18s,border-color .2s;
+}
+.vm-gallery-filter span {overflow-wrap:anywhere}
+.vm-gallery-filter small {font-size:.77em;position:relative;top:-.32em}
+.vm-gallery-filter[aria-pressed=true] {border-color:currentColor;color:var(--accent-light)}
+.vm-gallery-grid {display:flex;flex-flow:row wrap;column-gap:12px;row-gap:20px;align-items:center}
+.vm-photo {display:block;min-width:0;flex:none;overflow:hidden;text-align:left}
+.vm-photo img,.vm-photo-error {height:var(--shot-height);width:100%;background:#121314;object-fit:contain}
+.vm-photo-error {display:grid;place-items:center;font-size:16px;color:var(--ash);overflow:hidden}
+.vm-photo-label {display:flex;align-items:baseline;color:#e5e5e5;gap:11px;padding-top:8px;font-size:19px}
+.vm-photo-label span {color:var(--accent-light);font-size:15px}
+.vm-photo-label b {font-weight:400;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.vm-photo.vm-narrow .vm-photo-label span {display:none}
+.vm-photo.vm-narrow .vm-photo-label {font-size:15px}
+.vm-photo:is(:hover,:focus-visible) .vm-photo-label b {color:var(--accent-light)}
+.vm-photo:is(:hover,:focus-visible) img {outline:1px solid var(--accent-light);outline-offset:-1px}
+#shot-viewer {
+  margin:auto;width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border:none;color:var(--ink);background:#070707;
+}
+#shot-viewer[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+#shot-viewer button {
+  display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--ink);
+  border:1px solid #525252;
+}
+#shot-viewer button:enabled:is(:hover,:focus-visible) {color:var(--accent-light);border-color:currentColor}
+#shot-viewer button:disabled {opacity:.5;cursor:default}
+#shot-viewer button svg {width:23px;height:23px}
+#shot-viewer [aria-pressed=true] {color:var(--accent-light);border-color:currentColor}
+.vm-shot-bar,.vm-shot-bottom {
+  display:flex;align-items:center;gap:clamp(12px,1.5vw,25px);padding:11px var(--gutter);
+}
+.vm-shot-bar {font-size:18px;border-bottom:1px solid var(--line)}
+.vm-shot-bar .vm-shot-count {color:var(--accent-light);white-space:nowrap}
+.vm-shot-category {margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vm-shot-dimensions {color:var(--ash);white-space:nowrap}
+.vm-shot-frame {
+  position:relative;display:flex;min-width:0;overflow:auto;background:#020202;scrollbar-width:thin;
+  overscroll-behavior:contain;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;
+}
+.vm-shot-frame img {
+  flex:none;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;
+  object-fit:contain;cursor:zoom-in;
+}
+.vm-shot-frame.vm-zoomed {touch-action:pinch-zoom}
+.vm-shot-frame.vm-zoomed img {max-height:none;max-width:none;cursor:grab}
+.vm-shot-frame.vm-zoomed img:active {cursor:grabbing}
+.vm-shot-notice {
+  display:flex;flex-flow:column;align-items:center;gap:16px;position:absolute;inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);color:var(--ash);font-size:17px;text-align:center;
+}
+#shot-viewer .vm-shot-notice button {width:auto;padding:0 12px}
+.vm-shot-bottom {border-top:1px solid var(--line)}
+.vm-shot-details {
+  flex:1;text-align:center;min-width:0;max-height:20vh;max-height:20dvh;overflow:auto;overflow-wrap:anywhere;
+  scrollbar-width:thin;overscroll-behavior:contain;
+}
+.vm-shot-title {font-size:clamp(19px,1.62vw,28px);line-height:1.14;text-transform:none}
+.vm-shot-caption {
+  font-size:clamp(16px,1.26vw,20px);color:#c1c1c2;margin:5px auto 0;
+  white-space:pre-line;line-height:1.36;max-width:80ch;
+}
+@media(min-width:821px) and (max-width:1050px) {
+  #navigation:has(a[href="#gallery"]:not([hidden])) {gap:clamp(14px,1.9vw,20px);font-size:17px}
+}
+@media(max-width:1110px) {
+  .vm-gallery-grid {column-gap:9px}
+}
+@media(max-width:860px) {
+  .vm-gallery-grid {column-gap:8px;row-gap:15px}
+  .vm-photo-label {font-size:17px;gap:7px}
+}
+@media(max-width:590px) {
+  .vm-gallery-head {gap:9px}
+  .vm-gallery-grid {column-gap:7px}
+  .vm-photo-label {padding-top:6px;font-size:16px;gap:6px}
+  .vm-photo-label span {font-size:13px}
+  .vm-gallery-filter {font-size:16px}
+  .vm-gallery-filters {width:100%;gap:3px 14px}
+  .vm-gallery-name {gap:13px}
+  .vm-gallery-name span {font-size:16px}
+  .vm-gallery-name span::before {width:4px;height:15px}
+  .vm-shot-bar,.vm-shot-bottom {gap:10px;padding:8px 11px;font-size:16px}
+  .vm-shot-dimensions {display:none}
+  .vm-shot-details {max-height:24vh;max-height:24dvh}
+}
+@media(max-height:500px) {
+  .vm-shot-bar,.vm-shot-bottom {padding-block:3px}
+  #shot-viewer button {height:37px;width:40px}
+  .vm-shot-title {font-size:17px}
+  .vm-shot-caption {margin-top:3px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.paused) .vm-gallery-grid {animation:vm-mosaic .27s ease-out}
+  :root:not(.paused) #shot-viewer[open] {animation:vm-mosaic .19s ease-out}
+  :root:not(.paused) .vm-shot-frame img {animation:vm-fade .2s ease-out}
+}
+@keyframes vm-mosaic {from{opacity:0;transform:translateY(6px)}}
+@keyframes vm-fade {from{opacity:0}}
+@media(prefers-reduced-motion:reduce) {
+  .vm-gallery-filter,.vm-photo,#shot-viewer button {transition:none}
+}
