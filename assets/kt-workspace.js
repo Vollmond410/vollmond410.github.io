@@ -90,6 +90,7 @@
   ];
   function defects(el,s){
     const d=s.inspection??={found:[],which:null,hints:false,reasons:[]};
+    d.light??=true;d.lamp??=42;
     const base=()=>d.which==null?null:cases[d.which];
     el.innerHTML=`
       <div class="kw-top"><strong>${product}</strong><small role="status"></small></div>
@@ -97,7 +98,22 @@
         <div class="kw-view">
           <div class="kw-photo">
             ${photo()}
+            <svg class="kw-filter" aria-hidden="true" width="0" height="0">
+              <filter id="kw-raking" color-interpolation-filters="sRGB">
+                <feConvolveMatrix order="3" kernelMatrix="0 -2 -1 0 4 0 0 0 0" divisor="1" preserveAlpha="true"/>
+              </filter>
+            </svg>
+            <div class="kw-beam" aria-hidden="true"></div>
             ${cases.map((c,i)=>'<button type="button" class="kw-spot" style="left:'+c.x*100+'%;top:'+c.y*100+'%" aria-label="Зона '+(i+1)+' · '+c.area+'">'+(i+1)+'</button>').join('')}
+          </div>
+          <div class="kw-light">
+            <button type="button" data-lamp title="Включить или выключить боковой свет">
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M1 4h6l6-3v14l-6-3H1zM7 4v8m9-7 3-2m-3 5h4m-4 3 3 2M4 13v5h5"/>
+              </svg>Боковой свет
+            </button>
+            <input type="range" min="0" max="100" step="1" aria-label="Положение бокового света" title="Перемещай луч ползунком или перетащи его на снимке">
+            <output aria-hidden="true"></output>
           </div>
           <div class="kw-controls">
             <button type="button" data-hints>Показать зоны</button>
@@ -121,6 +137,38 @@
         <div class="kw-reason" role="status" aria-atomic="true"></div>
       </div>`;
     const q=v=>el.querySelector(v), area=q('.kw-photo'), img=q('img'), spots=[...el.querySelectorAll('.kw-spot')];
+    // Направленное усиление микрорельефа исходного снимка. Обе копии
+    // масштабируются вместе, луч остаётся в системе координат окна осмотра.
+    const lit=img.cloneNode(),lamp=q('[data-lamp]'),beam=q('.kw-light input');
+    lit.className='kw-lit';lit.alt='';lit.setAttribute('aria-hidden','true');
+    const gleam=document.createElement('div');
+    gleam.className='kw-gleam';gleam.append(lit);
+    img.after(gleam);img.draggable=false;
+    function illuminate(){
+      area.classList.toggle('is-lit',d.light);
+      area.style.setProperty('--beam',d.lamp+'%');
+      lamp.setAttribute('aria-pressed',String(d.light));
+      beam.value=d.lamp;
+      beam.setAttribute('aria-valuetext',d.lamp+'% слева направо');
+      q('.kw-light output').textContent=d.light?d.lamp+'%':'Выкл.';
+    }
+    lamp.onclick=()=>{d.light=!d.light;illuminate()};
+    beam.oninput=()=>{d.light=true;d.lamp=beam.valueAsNumber;illuminate()};
+    let start=null,dragged=false;
+    img.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      dragged=false;start=e.clientX;
+      img.setPointerCapture(e.pointerId);
+    };
+    img.onpointermove=e=>{
+      if(start==null||!img.hasPointerCapture(e.pointerId)||(!dragged&&Math.abs(e.clientX-start)<5))return;
+      const rect=area.getBoundingClientRect();
+      dragged=d.light=true;
+      d.lamp=Math.min(100,Math.max(0,Math.round((e.clientX-rect.left)*100/rect.width)));
+      illuminate();
+    };
+    img.onlostpointercapture=()=>{start=null};
+    illuminate();
     function reason(c){
       const selected=d.reasons[d.which];
       const options=q('.kw-versions');
@@ -155,6 +203,7 @@
       const dx=Math.max(-100,Math.min(100,(.5-x)*300));
       const dy=Math.max(-100,Math.min(100,(.5-y)*300));
       img.style.transform=on?'translate('+dx+'%,'+dy+'%) scale(3)':'';
+      lit.style.transform=img.style.transform;
       area.classList.toggle('is-zoom',on);
       q('[data-zoom]').textContent=on?'Общий вид':'Приблизить';
       q('[data-zoom]').setAttribute('aria-pressed',String(on));
@@ -178,7 +227,7 @@
       });
       const evidence=q('.kw-evidence');
       if(!c){
-        evidence.innerHTML='<small>Учебный снимок</small><h3>Два дефекта</h3><p>Нажми на подозрительное место прямо на снимке или выбери область в списке. Затем определи, что ты видишь.</p>';
+        evidence.innerHTML='<small>Учебный снимок</small><h3>Два дефекта</h3><p>Проведи лучом по детали. При боковом освещении лучше видны риски на металле. Нажми на подозрительное место или выбери область в списке.</p>';
       }else if(!known){
         evidence.innerHTML='<small>'+c.op+'</small><h3>'+c.area+'</h3><p>'+c.clue+'</p>';
       }else{
@@ -192,6 +241,7 @@
     }
     spots.forEach((b,i)=>b.onclick=()=>pick(i));
     img.onclick=e=>{
+      if(dragged)return;
       const r=img.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
       if(Math.hypot((x-.096)*1.5,y-.613)<.088)pick(0);
       else if(x>.49&&x<.9&&Math.abs(y-(1.14-.886*x))<.052)pick(1);
@@ -199,7 +249,7 @@
     };
     q('[data-hints]').onclick=()=>{d.hints=!d.hints;magnify(false);draw()};
     q('[data-zoom]').onclick=()=>magnify(!zoom);
-    q('[data-clear]').onclick=()=>{d.which=null;d.found=[];d.reasons=[];d.hints=false;magnify(false);draw()};
+    q('[data-clear]').onclick=()=>{d.which=null;d.found=[];d.reasons=[];d.hints=false;d.light=true;d.lamp=42;illuminate();magnify(false);draw()};
     for(const b of el.querySelectorAll('[data-type]'))b.onclick=()=>{
       if(!base()||d.found.includes(d.which))return;
       if(base().type!==b.dataset.type){

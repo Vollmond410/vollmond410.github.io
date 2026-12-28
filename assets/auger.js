@@ -433,8 +433,24 @@
     const spin=get('.sp-play'), step=get('.sp-step');
     const angleOut=get('.sp-actions output');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    let playing=autoplay&&!reduced.matches,visible=true,last=null,frame=0;
-    const state={phase:0, marked:3,running:false};
+    let playing=autoplay&&!reduced.matches&&!document.documentElement.classList.contains('paused'),visible=true,last=null,frame=0;
+    const state={phase:0, marked:3,running:false,tilt:0};
+    let velocity=0;
+    const fluidEnabled=()=>!reduced.matches&&!document.documentElement.classList.contains('paused');
+    function impulse(deltaRpm){
+      if(fluidEnabled())velocity=clamp(velocity-deltaRpm*.17,-11,11);
+    }
+    // Затухающий отклик на изменение скорости линии. Расчёт за отрезок dt
+    // даёт одинаковую частоту покачивания при разной частоте отрисовки.
+    function settle(dt){
+      if(!fluidEnabled()){state.tilt=velocity=0;return}
+      const omega=16.5,damping=3.9,decay=Math.exp(-damping*dt);
+      const u=state.tilt,v=(velocity+damping*u)/omega;
+      const c=Math.cos(omega*dt),s=Math.sin(omega*dt);
+      state.tilt=decay*(u*c+v*s);
+      velocity=decay*omega*(v*c-u*s)-damping*state.tilt;
+      if(Math.abs(state.tilt)<.003&&Math.abs(velocity)<.035)state.tilt=velocity=0;
+    }
     function paint(){
       const deg=Math.round(state.phase*360);
       angle.value=deg;
@@ -447,27 +463,34 @@
       state.marked=(state.marked+steps)%9;
     }
     function tick(now){
-      if(last!==null)advance((now-last)*rpm/60000);
-      last=now;paint();frame=requestAnimationFrame(tick);
+      const dt=last===null?0:Math.min(.15,(now-last)/1000);
+      if(state.running)advance(dt*rpm/60);
+      settle(dt);last=now;paint();
+      if(state.running||state.tilt||velocity)frame=requestAnimationFrame(tick);
     }
     function sync(){
       cancelAnimationFrame(frame);last=null;
-      state.running=playing&&visible&&!document.hidden;
-      if(state.running)frame=requestAnimationFrame(tick);
+      const active=visible&&!document.hidden;
+      state.running=playing&&active;
+      if(active&&(playing||state.tilt||velocity))frame=requestAnimationFrame(tick);
       spin.textContent=playing?'Пауза':'Вращать';
       spin.setAttribute('aria-pressed',playing);
     }
-    function pause(){playing=false;sync();}
+    function pause(){playing=false;state.tilt=velocity=0;sync();}
     function reset(){pause();state.phase=0;state.marked=3;paint();}
-    spin.onclick=()=>{playing=!playing;sync();};
+    spin.onclick=()=>{playing=!playing;impulse(playing?rpm:-rpm);sync();};
     step.onclick=()=>{pause();advance(.25);paint();};
     angle.oninput=()=>{pause();state.phase=Number(angle.value)/360;paint();};
-    window.mountRpm(get('.sp-speed'),{label:'Скорость',name:'Обороты шнека',min:1,max:90,value:rpm},n=>{rpm=n;});
+    window.mountRpm(get('.sp-speed'),{label:'Скорость',name:'Обороты шнека',min:1,max:90,value:rpm},n=>{
+      if(state.running)impulse(n-rpm);
+      rpm=n;
+    });
     const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
     observer.observe(host.parentElement);
-    const motion=()=>{if(reduced.matches)pause();};
+    const motion=()=>{if(reduced.matches){pause();paint()}};
     reduced.addEventListener('change',motion);
     document.addEventListener('visibilitychange',sync);
+    if(playing)impulse(rpm);
     sync();
     return {state,reset,paint,dispose(){
       playing=false;observer.disconnect();cancelAnimationFrame(frame);
@@ -525,6 +548,7 @@
     // Студийные блики и кромки стекла вычисляются по нормалям в системе камеры.
     geo.setAttribute('highlight',new T.InstancedBufferAttribute(new Float32Array(count),1));
     geo.setAttribute('fade',new T.InstancedBufferAttribute(new Float32Array(count),1));
+    geo.setAttribute('surfaceTilt',new T.InstancedBufferAttribute(new Float32Array(count),1));
     const mat=new T.ShaderMaterial({
       transparent:true,depthWrite:false,
       defines:mask?{PRINTED:1}:{},
@@ -532,11 +556,18 @@
       vertexShader:`
         attribute float highlight;
         attribute float fade;
+        attribute float surfaceTilt;
+        varying float vTilt;
+        varying vec3 vTravel;
+        varying vec3 vAxis;
         varying vec3 vNormal;
         varying vec2 vRadial;
         varying float vHeight, vHot, vFade;
         void main(){
-          vNormal=normalMatrix*normal;
+          vNormal=normalMatrix*mat3(instanceMatrix)*normal;
+          vAxis=normalize(normalMatrix*mat3(instanceMatrix)*vec3(0.,1.,0.));
+          vTravel=normalize(normalMatrix*mat3(instanceMatrix)*vec3(1.,0.,0.));
+          vTilt=surfaceTilt;
           vRadial=position.xz;
           vHeight=position.y;
           vHot=highlight;
@@ -545,6 +576,9 @@
         }`,
       fragmentShader:`
         varying vec3 vNormal;
+        varying vec3 vAxis;
+        varying vec3 vTravel;
+        varying float vTilt;
         varying vec2 vRadial;
         #ifdef PRINTED
           uniform sampler2D printMap;
@@ -567,6 +601,26 @@
           c=mix(c,vec3(.006,.021,.027),rim*.96);
           c+=vec3(.91,.97,1.)*(shine+.26*shoulder);
           float a=clamp(.41+rim*.58+shine*.62+.43*vHot+shoulder*.25,0.,1.);
+          // Приближение для цилиндрической стенки. Преломлённый луч
+          // пересекает уровень воды, поднятый у стенки поверхностным натяжением.
+          vec3 axis=normalize(vAxis),eye=vec3(0.,0.,-1.);
+          vec3 ray=refract(eye,n,1./1.5);
+          float slope=dot(ray,axis)-vTilt*dot(ray,vTravel);
+          float chord=10.*abs(dot(ray,n))/max(.35,1.-slope*slope);
+          float level=27.8+.52*pow(abs(n.x),5.)+vTilt*vRadial.x;
+          float nearY=vHeight-.52*slope-level;
+          float farY=vHeight+.9*chord*slope-level;
+          float body=smoothstep(.72,1.9,vHeight)*(1.-smoothstep(32.,34.,vHeight));
+          float aaWater=clamp(fwidth(vHeight),.095,.7);
+          float water=body*(1.-smoothstep(-aaWater,aaWater,nearY));
+          float surface=body*abs(water-(1.-smoothstep(-aaWater,aaWater,farY)));
+          float meniscus=body*(strip(nearY,0.,.24+aaWater)+.55*strip(farY,0.,.23+aaWater));
+          vec3 reflected=reflect(eye,n);
+          float windowLight=strip(reflected.x,.54,.11)*smoothstep(.0,.48,reflected.z);
+          float caustic=strip(ray.x,-.32,.08)*(.4+.6*strip(vHeight,1.7,1.));
+          c=mix(c,c*vec3(.72,.93,1.)+vec3(.02,.056,.075),water);
+          c+=vec3(.73,.92,1.)*(.25*caustic*water+.17*surface+.53*meniscus+.6*windowLight);
+          a=clamp(a+.08*water+.3*meniscus+.23*surface+.25*windowLight,0.,1.);
           // Метка и надпись лежат на стекле и поворачиваются вместе с ним.
           float d=length(vec2(vRadial.x,vHeight-42.6));
           float aa=clamp(fwidth(d)*.5,.04,.75);
@@ -615,11 +669,12 @@
     feet.frustumCulled=false;
     feet.renderOrder=-1;
     root.add(feet);
-    const {highlight,fade}=row.geometry.attributes;
-    function move({phase,marked}){
+    const {highlight,fade,surfaceTilt}=row.geometry.attributes;
+    function move({phase,marked,tilt=0}){
       let count=0;
       for(let i=firstSlot;i<=lastSlot;i++){
-        const x=centerAt(spec,spec.origin+i+phase);
+        const turn=spec.origin+i+phase;
+        const x=centerAt(spec,turn);
         const opacity=clearance(spec,x);
         if(!opacity)continue;
         // На входе и выходе канавка мельче. При переменном шаге даём
@@ -631,11 +686,13 @@
         feet.setMatrixAt(count,matrix);
         highlight.setX(count,i===marked?1:0);
         fade.setX(count,opacity);
+        const pitch=centerAt(spec,turn+.5)-centerAt(spec,turn-.5);
+        surfaceTilt.setX(count,clamp(tilt*pitch/20,-.44,.44));
         count++;
       }
       feet.count=row.count=count;
       feet.instanceMatrix.needsUpdate=true;
-      highlight.needsUpdate=fade.needsUpdate=row.instanceMatrix.needsUpdate=true;
+      surfaceTilt.needsUpdate=highlight.needsUpdate=fade.needsUpdate=row.instanceMatrix.needsUpdate=true;
     }
     return {root,move};
   }

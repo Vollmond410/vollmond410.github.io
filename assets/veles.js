@@ -680,11 +680,11 @@
     let overlay=[],toMap,scale=1,drag,frame,last=0,gone=false,disposeSection;
     const reduce=matchMedia('(prefers-reduced-motion: reduce)');
     const divider=q('.vp-divider'),split=q('.vp-compare input');
-    let display='cloud',scanTime=null,origin={...player},sliceZ=state.z,sliceR=35,lastDraw=0,fadeTimer;
+    let display='cloud',scanTime=null,origin={...player},sliceZ=state.z,sliceR=35,lastDraw=0,fadeTimer,rebuild=false;
     const delay={terrain:0,yard:525,goods:525,machine:1040,trees:1470};
     const visible=o=>!hidden.has(o.group)&&(!state.byZ||Math.abs(o.z-sliceZ)<=sliceR);
     function showDisplay(mode){
-      display=mode;scanTime=-Infinity;
+      display=mode;scanTime=-Infinity;rebuild=false;
       split.hidden=divider.hidden=mode!=='split';
       for(const button of all('.vp-compare [aria-pressed]'))button.setAttribute('aria-pressed',String(button.dataset.cmd===mode));
       q('.vp-legend').hidden=q('.vp-count').hidden=mode==='solid';
@@ -706,10 +706,11 @@
       }
       return result;
     }
-    function model(xy,w,h,depth){
+    function model(xy,w,h,depth,front=Infinity){
       const visibleFaces=[];
       for(const f of faces){
         if(hidden.has(f.layer)||(state.focus&&dist(f,state)>35))continue;
+        if(front!==Infinity&&dist(f,origin)>front+8)continue;
         const [u,v]=xy(f.x,f.y,f.z),margin=scale*24;
         if(u<-margin||u>w+margin||v<-margin||v>h+margin)continue;
         const order=f.layer==='terrain'?(f.points.length===2?2:3):f.color.length===9?1:0;
@@ -724,6 +725,7 @@
           if(vertices.length<2)continue;
         }
         const line=f.points.length===2,ground=f.layer==='terrain';
+        if(front!==Infinity)ctx.globalAlpha=clamp((front-dist(f,origin)+8)/13,0,1);
         path(ctx,vertices.map(p=>xy(...p)),line?null:f.color,line||ground?f.color:'#151f254f',line?1.45:ground?1:.75);
       }
     }
@@ -740,6 +742,8 @@
       scanTime??=now;
       if(reduce.matches)scanTime=-Infinity;
       const age=now-scanTime,scanning=age<2400;
+      if(rebuild&&age>=4310)showDisplay('solid');
+      const front=rebuild&&age>2070?(age-2070)*.112:-Infinity;
       const radius=state.slice?state.radius:35;
       const blend=reduce.matches?1:1-Math.exp(-Math.min(50,now-lastDraw)/92);
       lastDraw=now;
@@ -772,7 +776,11 @@
       const colors=palettes[prefs.color];
       ctx.fillStyle=prefs.theme===3?'#191714':themes[prefs.theme][2];ctx.fillRect(0,0,w,h);
       const cut=w*Number(split.value)/100;
-      if(display!=='cloud'){
+      if(front>0){
+        ctx.save();
+        model(xy,w,h,p=>(p.y*ca-p.x*sa)*st-p.z*ct,front);
+        ctx.restore();
+      }else if(display!=='cloud'){
         ctx.save();
         if(display==='split'){
           ctx.beginPath();ctx.rect(0,0,cut,h);ctx.clip();
@@ -783,6 +791,8 @@
       }
       const n=display==='solid'?0:Math.min(cloud.length,prefs.limit,drag||moving||slicing||scanning?22000:100000);
       const size=clamp(scale*.44,1.05,3.7)*prefs.size;
+      const emitter=scanning?xy(origin.x,origin.y,(origin.z||0)+1.55):null;
+      const hits=[];
       let count=0;
       for(let i=0;i<n;i++){
         const p=cloud[i];
@@ -790,15 +800,36 @@
         const x=p.x-state.x,y=p.y-state.y;
         const u=w/2+(x*ca+y*sa)*scale,v=h/2-((y*ca-x*sa)*ct+p.z*st)*scale;
         if(u<0||u>w||v<0||v>h||display==='split'&&u<cut)continue;
-        const ageHere=scanning?age-delay[p.layer]-dist(origin,p)*3.1:Infinity;
-        if(ageHere<0)continue;
+        const travel=scanning?Math.hypot(p.x-origin.x,p.y-origin.y,p.z-(origin.z||0)-1.55)*3.1:0;
+        const ageHere=scanning?age-delay[p.layer]-travel:Infinity;
+        if(ageHere<0){
+          // От сканера до точки идёт короткий световой импульс.
+          if(i%11===0&&ageHere>=-75&&travel>0&&ageHere>=-travel){
+            const fraction=1+ageHere/travel;
+            ctx.globalAlpha=.77;ctx.fillStyle='#befff8';
+            const ax=emitter[0]+(u-emitter[0])*fraction,ay=emitter[1]+(v-emitter[1])*fraction;
+            ctx.fillRect(ax,ay,size*1.12,size*1.12);
+            if(hits.length<16)hits.push([ax,ay]);
+          }
+          continue;
+        }
         const high=state.slice?(p.z-sliceZ+sliceR)/(2*sliceR):p.z/23;
-        ctx.fillStyle=ageHere<80?'#d9fff4':colors[clamp(Math.round(high*4),0,4)];
-        ctx.globalAlpha=Math.min(1,prefs.light*p.tone)*clamp(ageHere/90,0,1);
+        const edge=front>0?dist(origin,p)-front:Infinity;
+        if(edge< -7)continue;
+        ctx.fillStyle=ageHere<80||Math.abs(edge)<3?'#d9fff4':colors[clamp(Math.round(high*4),0,4)];
+        ctx.globalAlpha=Math.min(1,prefs.light*p.tone)*clamp(ageHere/90,0,1)*clamp((edge+7)/9,0,1);
         ctx.fillRect(u,v,size,size);count++;
       }
       ctx.globalAlpha=1;
       if(scanning){
+        ctx.save();
+        ctx.beginPath();ctx.strokeStyle='#89f5ec60';ctx.lineWidth=.85;
+        for(const [u,v] of hits){ctx.moveTo(...emitter);ctx.lineTo(u,v)}
+        ctx.stroke();
+        const halo=ctx.createRadialGradient(...emitter,0,...emitter,23);
+        halo.addColorStop(0,'#d7fffa');halo.addColorStop(1,'#43dfda00');
+        ctx.fillStyle=halo;ctx.fillRect(emitter[0]-23,emitter[1]-23,46,46);
+        ctx.restore();
         const [x,y]=xy(origin.x,origin.y);
         for(const start of new Set(Object.values(delay))){
           const ageRing=age-start;
@@ -807,6 +838,7 @@
           ctx.globalAlpha=1-ageRing/600;ctx.strokeStyle='#8ff5ee';
           ctx.beginPath();ctx.ellipse(x,y,r,r*ct,0,0,Math.PI*2);ctx.lineWidth=1.6;ctx.stroke();
         }
+        ctx.globalAlpha=1;
       }
       const playerPoint=xy(player.x,player.y,player.z);
       const demoPath=age<4300&&!target&&!route.length&&!hidden.has(places[0].group);
@@ -859,7 +891,8 @@
           age<2110?'Метки':demoPath?'Пример пути · Гараж':'Маршрут';
       }
       clearTimeout(fadeTimer);
-      if(moving||scanning||slicing||demoPath&&age>=3850)queue();
+      if(front>0){readout.hidden=false;readout.textContent='Построение 3D · '+Math.min(100,Math.round((age-2070)/22.4))+'%'}
+      if(moving||scanning||rebuild||slicing||demoPath&&age>=3850)queue();
       else if(demoPath)fadeTimer=setTimeout(queue,3850-age);
     }
 
@@ -977,7 +1010,7 @@
       if(labels[key]){open(active===key?'':key);return}
       switch(key){
         case 'cloud':case 'split':case 'solid':showDisplay(key);open('');return;
-        case 'scan':showDisplay('cloud');origin={...player};scanTime=null;open('');return;
+        case 'scan':showDisplay('cloud');origin={...player};scanTime=null;rebuild=true;open('');return;
         case 'profile':
           open('');
           trip=follow=false;last=0;map.hidden=true;section.hidden=false;

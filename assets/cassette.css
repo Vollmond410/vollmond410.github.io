@@ -141,3 +141,16 @@
   .ct-remote{left:10px;transform:none;width:max-content;max-width:calc(100vw - 70px)}
   .blueprint .ct-remote{bottom:68px}
 }
+
+.ct-wind:not([hidden]){position:absolute;bottom:8px;right:9px;display:flex;align-items:center;gap:6px;pointer-events:none;color:#f1d7af;background:#110d09c9;border:1px solid #bba78b52;padding:2px 6px;font-size:15px}
+.ct-wind span{min-width:4ch;text-align:right}
+.ct-view:has(.ct-hint:not([hidden])) .ct-wind{display:none}
+@media(max-width:600px){.ct-wind:not([hidden]){bottom:auto;top:8px;right:5px;font-size:14px;gap:3px;padding:2px 4px}.ct-wind svg{width:48px}}
+
+.ct-manual:not([hidden]){display:flex;align-items:center;font-size:16px;gap:6px;padding:8px 10px;color:var(--ct-ink);cursor:pointer}
+.ct-manual input{width:18px;height:18px;accent-color:var(--accent)}
+.ct-feed:not([hidden]){z-index:9;position:absolute;inset:0;display:flex;align-items:flex-start;gap:6px;justify-content:center;touch-action:none;cursor:grab;padding:6px}
+.ct-feed:active{cursor:grabbing}
+.ct-feed label{font-size:15px;line-height:1.04;background:#0f1114e8;padding:5px 8px;cursor:default}
+.ct-feed input{display:block;width:100%;margin:2px 0 0;height:26px;accent-color:var(--accent)}
+.ct-view:has(.ct-feed:not([hidden])) :is(.vi-inspect,.ct-wind,[data-act=center],.ct-hint){visibility:hidden}

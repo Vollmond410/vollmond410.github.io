@@ -31,10 +31,12 @@
     <div class="mx-label"></div>
     <div class="mx-panel mx-power" role="status" hidden><i></i><span>Обесточен</span></div>
     <div class="mx-panel mx-controls">
+      <button class="mx-tour" aria-pressed="false" title="Облёт с остановками у узлов">Облёт</button>
       <button class="mx-home mx-icon" title="На старт и отключить питание" aria-label="Вернуться на старт и отключить питание">${icon('M4 4v6h6M4 10a8.3 8.3 0 1 1 1.6 7')}</button>
       <button class="mx-sound mx-icon" aria-label="Звуки меха" aria-pressed="false" title="Включить звук">${silent}</button>
     </div>
     <div class="mx-panel mx-zoom" role="group" aria-label="Масштаб">
+      <button class="mx-icon mx-night" aria-pressed="false" aria-label="Ночная площадка и фары" title="Ночная площадка и фары">${icon('M20.5 14.5A9 9 0 0 1 9.5 3.4a9 9 0 1 0 11 11.1Z')}</button>
       <button class="mx-icon" data-zoom="1" aria-label="Приблизить">${point}</button>
       <button class="mx-icon" data-zoom="-1" aria-label="Отдалить">${icon('M4 12h16')}</button>
     </div>
@@ -412,8 +414,45 @@
     const imprint=new T.MeshBasicMaterial({map:tread,color:0x101419,opacity:.38,transparent:true,depthWrite:false});
     const trail=new T.Mesh(prints,imprint);
     trail.frustumCulled=false;trail.renderOrder=1;scene.add(trail);
-    let stamps=0;
-    function stamp({toe,angle},dread){
+    // У каждого касания своя точка рождения. Шлейф остаётся на грунте,
+    // пока опора уже поднимается. Капли вылетают по баллистической дуге.
+    const splashes=new T.Group();scene.add(splashes);
+    const spray=Array.from({length:low?30:64},()=>{
+      const sprite=new T.Sprite(new T.SpriteMaterial({map:dustMap,transparent:true,depthWrite:false}));
+      sprite.visible=false;splashes.add(sprite);
+      return {sprite,velocity:new T.Vector3(),life:0};
+    });
+    let stamps=0,index=0,wetness=0,ice=0;
+    function burst(toe,dread){
+      const water=wetness>.21&&ice<.2;
+      for(let i=0;i<(water?6:3);i++){
+        const p=spray[index++%spray.length],a=TAU*(i+random())/(water?6:3);
+        const radius=dread?.78:.91,speed=water?2.5+random()*1.3:1.45+random();
+        const x=toe.x+Math.cos(a)*radius,z=toe.z+Math.sin(a)*radius;
+        p.sprite.position.set(x,elevation(x,z)+.08,z);
+        p.sprite.visible=true;
+        p.sprite.material.color.setHex(water?0xc0e2ff:ice>.18?0xe5f2ff:0xbba98e);
+        p.velocity.set(Math.cos(a)*speed,water?2.6+random()*1.6:.58+random()*.44,Math.sin(a)*speed);
+        p.water=water;p.life=p.duration=water?.43:.76;
+      }
+    }
+    function stepFX(dt,animate){
+      let active=false;
+      for(const p of spray){
+        if(!p.sprite.visible)continue;
+        p.life-=dt;
+        if(!animate||p.life<=0){p.sprite.visible=false;continue}
+        active=true;
+        if(p.water)p.velocity.y-=17*dt;
+        p.sprite.position.addScaledVector(p.velocity,dt);
+        const f=p.life/p.duration,r=p.water?.26:.48+1.23*(1-f);
+        p.sprite.material.opacity=f*(p.water?.93:.67);
+        p.sprite.scale.set(r,p.water?.38:r*.65,1);
+      }
+      return active;
+    }
+    function stamp({toe,angle},dread,moving=true){
+      if(moving)burst(toe,dread);
       const off=(stamps++%capacity)*stride,c=Math.cos(angle),s=Math.sin(angle);
       for(let i=0;i<stride;i++){
         const u=i%(grid+1)/grid,v=Math.floor(i/(grid+1))/grid;
@@ -425,7 +464,7 @@
       coords.needsUpdate=xyz.needsUpdate=true;
       prints.setDrawRange(0,Math.min(capacity,stamps)*count);
     }
-    function clearTracks(){stamps=0;prints.setDrawRange(0,0)}
+    function clearTracks(){stamps=0;prints.setDrawRange(0,0);stepFX(0,false)}
     // Пар остаётся позади сопел в мировых координатах, в том числе при поворотах.
     const vapor=Array.from({length:low?8:16},()=>{
       const puff=new T.Sprite(new T.SpriteMaterial({map:dustMap,depthWrite:false,color:0xd9ecfa}));
@@ -459,6 +498,7 @@
         '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.71,.79)+diffuseColor.rgb*1.65,snowCover);');
     };
     function climate({night,snow,wet,weather}){
+      wetness=wet;ice=snow;
       const overcast=weather==='clear'?0:weather==='storm'||weather==='blizzard'?1:.58;
       sun.intensity=2.4*(1-.65*night)*(1-.52*overcast);
       sun.color.setHex(0xffddb5).lerp(new T.Color(0x91bffc),night);
@@ -475,7 +515,7 @@
       imprint.opacity=.38+.2*wet+.29*snow;
       imprint.color.setHex(0x101419).lerp(new T.Color(0x557183),snow);
     }
-    return {sun,shade,contact,sky,clip,glow,landing,climate,stamp,clearTracks,steam,drape,elevation};
+    return {sun,shade,contact,sky,clip,glow,landing,climate,stamp,stepFX,clearTracks,steam,drape,elevation};
   }
 
   // Шаг, спринт, поворот и баллистика по s_mech. Полигон ограничен разметкой.
@@ -607,7 +647,45 @@
     model.traverse(({material:m})=>{
       if(m&&(m.emissiveMap||m.name==='marker'||m.name==='optic'))circuits.add(m);
     });
-    const syncDrives=machine.syncDrives||kainDrives(T,machine.legs);
+    const hydraulics=machine.syncDrives||kainDrives(T,machine.legs);
+    // Гибкая магистраль проходит от бедра к подвижному штуцеру на колене.
+    // Обновляются только вершины шлангов, сетки не пересоздаются.
+    const hoseMaterial=new T.MeshStandardMaterial({color:0x1c2024,roughness:.48,metalness:.22});
+    const hoses=machine.legs.map(({hip,knee})=>{
+      const side=Math.sign(hip.position.x)||1;
+      const along=dread?V().set(knee.position.x,0,knee.position.z).normalize():V().set(0,0,1);
+      const across=V().set(along.z*side,0,-along.x*side);
+      const from=across.clone().multiplyScalar(dread?.72:.51).addScaledVector(along,dread?.25:.62);
+      from.y=dread?.12:-.49;
+      const to=across.clone().multiplyScalar(dread?.72:.51).addScaledVector(along,dread?.29:-.85);
+      to.y=dread?-1.03:-.27;
+      const tube=new T.CylinderGeometry(.046,.046,1,6,12,true);
+      const hose=new T.Mesh(tube,hoseMaterial);hose.frustumCulled=false;hip.add(hose);
+      return {tube,knee,from,to,across};
+    });
+    const end=V(),bendHose=V(),p=V(),uAxis=V(),vAxis=V(),tangent=V();
+    function syncDrives(){
+      hydraulics();
+      for(const {tube,knee,from,to,across} of hoses){
+        end.copy(to).applyQuaternion(knee.quaternion).add(knee.position);
+        const span=from.distanceTo(end);
+        bendHose.lerpVectors(from,end,.5).addScaledVector(across,clamp(1.42-.35*span,.35,.93));
+        bendHose.y-=dread?.66:.43;
+        const {position,normal}=tube.attributes;
+        for(let i=0;i<=12;i++){
+          const t=i/12,k=1-t;
+          p.copy(from).multiplyScalar(k*k).addScaledVector(bendHose,2*t*k).addScaledVector(end,t*t);
+          tangent.copy(from).multiplyScalar(-k).addScaledVector(bendHose,k-t).addScaledVector(end,t).normalize();
+          uAxis.crossVectors(tangent,across).normalize();vAxis.crossVectors(uAxis,tangent);
+          for(let j=0;j<=6;j++){
+            const a=j*TAU/6,cos=Math.cos(a),sin=Math.sin(a),idx=i*7+j;
+            const x=cos*uAxis.x+sin*vAxis.x,y=cos*uAxis.y+sin*vAxis.y,z=cos*uAxis.z+sin*vAxis.z;
+            position.setXYZ(idx,p.x+x*.046,p.y+y*.046,p.z+z*.046);normal.setXYZ(idx,x,y,z);
+          }
+        }
+        position.needsUpdate=normal.needsUpdate=true;
+      }
+    }
     const legs=machine.legs.map(({hip,knee,foot},i)=>{
       const home=foot.getWorldPosition(V()), old=knee.position.clone(), tip=foot.position.clone();
       const direction=old.clone().normalize(), lower=tip.clone().normalize();
@@ -630,6 +708,7 @@
       }
     }
     let nextGroup=0,clock=0,duration=.5,index=0,motion=0,stopping=0,braking=false;
+    let previousForward=0,previousSide=0,pitchRate=0,rollRate=0,bank=0,nod=0;
     const goal=V(),dir=V(),normal=V(),bend=V(),toeRot=Q(),inverse=Q();
     const pos=model.position, {elevation}=yard;
     const groundNormal=V(),tilt=Q();
@@ -666,6 +745,7 @@
     const motor=drive(unit,model,play,elevation);
     function stand() {
       clock=motion=nextGroup=index=stopping=0;braking=false;
+      previousForward=previousSide=pitchRate=rollRate=bank=nod=0;
       for(const leg of legs){
         planted(leg.toe.copy(leg.home).applyAxisAngle(up,model.rotation.y).add(pos),leg);
         leg.step=1;leg.angle=model.rotation.y;leg.flying=false;
@@ -714,13 +794,24 @@
       const squat=trial<3?Math.sin(PI*trial/3)**2:0;
       const sway=trial>3&&trial<6?Math.sin(TAU*(trial-3)/3):0;
       const load=sign*Math.sin(PI*phase)*blend+sway;
-      const dip=stopping&&!reduced?.17*Math.sin(PI*Math.sqrt(1-stopping/.66)):0;
+      const dip=stopping&&!reduced?.13*Math.sin(PI*Math.sqrt(1-stopping/.66)):0;
+      // Подрессоренный корпус запаздывает при разгоне и делает короткий
+      // кивок при остановке. На координаты шасси и обратную кинематику это не влияет.
+      const inertial=!air&&!reduced&&dt>0;
+      const a=inertial?clamp((forward-previousForward)/dt,-10,10):0;
+      const b=inertial?clamp((side-previousSide)/dt+turn*forward,-10,10):0;
+      previousForward=forward;previousSide=side;
+      const stiffness=dread?94:126;
+      pitchRate+=dt*(stiffness*(-a*.006-nod)-9*pitchRate);
+      rollRate+=dt*(stiffness*(b*.005-bank)-10*rollRate);
+      nod+=dt*pitchRate;bank+=dt*rollRate;
       // Определяем плоскость под опорами, компенсируем большую часть её наклона
       // независимым ходом ног. В полёте стабилизация плавно отключается.
       let level=0,roll=0,pitch=0;
       for(const leg of legs){
         goal.copy(leg.home).applyAxisAngle(up,yaw).add(pos);
-        const y=elevation(goal.x,goal.z);
+        const contact=leg.step===1&&!leg.flying?leg.toe:goal;
+        const y=elevation(contact.x,contact.z);
         level+=y;roll+=y*leg.home.x;pitch+=y*(leg.home.z+.5);
       }
       const support=1-ramp(state.altitude,0,1.2);
@@ -730,8 +821,11 @@
       body.position.x+=load*(dread?.13:.24);
       body.rotation.x=forward*.005+.014*footfall*blend+dip*.24-pitch*.003*support;
       body.rotation.z=-load*(dread?.031:.055)-side*.004+roll*(dread?.002:.066)*support;
+      body.rotation.x+=nod*support;body.rotation.z+=bank*support;
+      body.position.z+=nod*support*(dread?1.1:.7);
       machine.head.rotation.x=(1-lift)*(dread?.028:.105);
       machine.head.rotation.y=sway*.19;
+      if(input.testOptics&&!reduced)machine.head.rotation.y+=input.testOptics;
       for(const [i,arm] of (machine.arms||[]).entries()){
         if(arm.shoulder)arm.shoulder.rotation.x=(i===0?1:-1)*(sign*Math.cos(phase*PI)*.069*blend+sway*.21)+(1-lift)*.31;
       }
@@ -769,10 +863,10 @@
           const height=clamp(leg.anchor.distanceTo(leg.next)*.23,.09,dread?.75:.85);
           leg.toe.y+=height*16*t*t*(1-t)*(1-t);
           leg.angle=leg.heading+(leg.endHeading-leg.heading)*s;
-          if(t===1){strike=true;yard.stamp(leg,dread)}
+          if(t===1){strike=true;yard.stamp(leg,dread,!reduced&&speed>.35)}
           moving=true;
         }
-        if(landed)yard.stamp(leg,dread);
+        if(landed)yard.stamp(leg,dread,!reduced);
         positionFoot(leg);
       }
       if(strike&&!settle)play(['a','b','c'][index++%3],.29);
@@ -781,7 +875,8 @@
       yard.contact.material.opacity=(dread?.56:.71)/(1+state.altitude*.8);
       yard.sun.target.position.set(pos.x,pos.y*.5,pos.z);
       yard.sun.position.set(pos.x-12,19+pos.y*.5,pos.z+13);
-      state.active=!!(moving||active||motion||stopping||state.prep||air||settle||state.aligning);
+      state.active=!!(moving||active||motion||stopping||state.prep||air||settle||state.aligning||
+        Math.abs(nod)+Math.abs(bank)+Math.abs(rollRate)+Math.abs(pitchRate)>.001);
       return state;
     }
     const show=visible=>{model.visible=visible;for(const leg of legs)leg.shade.visible=visible};
@@ -896,6 +991,10 @@
     const touch=matchMedia('(pointer:coarse)').matches;
     let renderer,scene,camera,world,current,weather,dead=false,sound=false,loading=false;
     const startButton=find('.mx-start'),demoButton=find('.mx-demo'),status=find('.mx-power span');
+    const tourButton=find('.mx-tour');
+    let tour,service,serviceTime=0;
+    const nightButton=find('.mx-night'),headlamps=[];
+    let darkness=0,lag=0,lagSpeed=0,rollLag=0;
     let boot=0,demo=false,trial=0;
     let unit='dread',walk=false,pose='all',width=0,height=0,baseZoom=1,view='chase',lens=1,baseFov=42;
     let fallback=false,frame=0,last=0,sequence=0,tip=0,resize;
@@ -997,12 +1096,71 @@
     }
     function zoom(factor){
       if(!current)return;
+      stopTour();
       if(view==='pilot'){
         lens=clamp(lens*factor,.48,1.14);setupLens();
       }else desired.radius=clamp(desired.radius*factor,unit==='dread'?3.45:2.1,baseZoom*1.8);
       request();
     }
     const legYaw=1.88;
+    function stopTour(){
+      if(!tour)return;
+      tour=null;
+      tourButton.textContent='Облёт';tourButton.setAttribute('aria-pressed','false');
+      find('.mx-label').textContent=unit==='dread'?'DREAD HEXAPOD  /  6 ОПОР':'KAIN  /  2 ОПОРЫ';
+    }
+    // Маршрут задаётся в локальных координатах шасси. Заезд и остановка
+    // у каждого узла остаются привязаны к меху после прогулки по полигону.
+    function nextView(){
+      const next=tour.stops.shift();
+      if(!next){stopTour();return}
+      const from={...eyes};
+      pose=next.pose;fit();
+      const to={...desired,...next.view};
+      if(unit==='dread'&&pose==='legs'){to.x=3.64;to.z=current.centre.z+4.64}
+      to.yaw=from.yaw+deltaAngle(to.yaw-from.yaw);
+      Object.assign(tour,{from,to,t:0});
+      find('.mx-label').textContent=unit.toUpperCase()+'  ·  '+next.title;
+    }
+    function advanceTour(dt){
+      tour.t+=dt;
+      const p=reduced.matches?1:clamp(tour.t/2.1,0,1);
+      const u=p*p*(3-2*p);
+      for(const k of Object.keys(eyes))desired[k]=tour.from[k]+u*(tour.to[k]-tour.from[k]);
+      if(!reduced.matches){
+        const arc=Math.sin(PI*u);
+        desired.radius+=arc*baseZoom*.36;desired.pitch+=arc*.16;
+      }
+      if(tour.t>(reduced.matches?2.4:3.85))nextView();
+    }
+    on(tourButton,'click',()=>{
+      if(walk||loading||!current)return;
+      if(tour){stopTour();return}
+      if(demo)showDemo(false);
+      tour={stops:[
+        {pose:'cab',title:'КАБИНА'},
+        {pose:'legs',title:'ПРИВОДЫ ОПОР'},
+        {pose:'all',title:'УСКОРИТЕЛИ',view:{yaw:PI+.38,pitch:.16,y:current.size.y*.51,radius:baseZoom*.72}},
+        {pose:'all',title:'ШАССИ',view:{yaw:4.97,pitch:.54,radius:baseZoom*.91}},
+        {pose:'all',title:'ОБЩИЙ ВИД'}
+      ]};
+      tourButton.textContent='Стоп';tourButton.setAttribute('aria-pressed','true');
+      last=performance.now();nextView();request();
+    });
+    function illuminate(dt){
+      const focus=!walk&&(pose!=='all'||demo||tour);
+      service.visible=!!focus;
+      if(!focus)return false;
+      const moving=!reduced.matches&&!document.documentElement.classList.contains('paused');
+      if(moving)serviceTime+=dt;
+      const sweep=moving?Math.sin(serviceTime*.76):0;
+      service.target.position.copy(aim);
+      service.position.set(Math.sin(eyes.yaw+sweep*.92)*11,7+2*sweep,Math.cos(eyes.yaw+sweep*.92)*11)
+        .applyQuaternion(current.model.quaternion).add(aim);
+      service.angle=pose==='legs'?.31:.43;
+      service.intensity=pose==='legs'?740:630;
+      return moving;
+    }
     function fit(){
       const {size,centre}=current;
       const dread=unit==='dread';
@@ -1033,8 +1191,10 @@
     }
     let panelKey='';
     function powerStatus(){
-      const stage=boot===0?'Обесточен':boot<.29?'Электроника':boot<.59?'Гидронасосы':boot<1?'Подъём шасси':
+      const stage=boot===0?'Обесточен':boot<.16?'1/5 · Питание':boot<.36?'2/5 · Оптика':
+        boot<.55?'3/5 · Давление':boot<.88?'4/5 · Подъём':boot<1?'5/5 · Фары':
         !demo?'К движению готов':trial<3?'Ход цилиндров':trial<6?'Перенос веса':'Подъём опор';
+      root.style.setProperty('--mx-charge',(boot*100).toFixed(1)+'%');
       const key=stage+Number(demo)+Number(walk);
       if(panelKey===key)return;
       panelKey=key;
@@ -1055,6 +1215,7 @@
       play('start',.26);powerStatus();request();
     }
     function showDemo(value){
+      stopTour();
       demo=value;trial=0;
       current.rest();
       if(demo){
@@ -1065,6 +1226,8 @@
       powerStatus();request();
     }
     function changeMode(value) {
+      stopTour();
+      lag=lagSpeed=rollLag=0;
       if(demo)showDemo(false);
       walk=value;pose='all';unkey();followTime=0;
       if(!walk)current.rest();
@@ -1228,8 +1391,9 @@
       const run=walk&&(sprint||pressed('ShiftLeft')||pressed('ShiftRight'));
       const thrust=walk&&(pressed('Space')||jumpFinger!==null);
       const guided=walk&&follow;
-      const lift=ramp(boot,.53,1);
-      const input={forward,strafe,follow:guided,angle:desired.yaw-PI,run,thrust,lift,trial,reduced:reduced.matches};
+      const lift=ramp(boot,.53,.9);
+      const testOptics=.12*Math.sin(TAU*clamp((boot-.16)/.27,0,1));
+      const input={forward,strafe,follow:guided,angle:desired.yaw-PI,run,thrust,lift,trial,reduced:reduced.matches,testOptics};
       const count=Math.ceil(dt*90);
       let state;
       for(let i=0;i<count;i++){
@@ -1242,7 +1406,8 @@
           desired.yaw-=state.rotation;
         }
       }
-      current.sync(ramp(boot,.02,.28),ramp(boot,.32,.6));
+      current.sync(ramp(boot,.02,.16),ramp(boot,.17,.35));
+      headlights();
       if(runData&&!hud.hidden)updateRoute();
       const {speed,range,active,edge,air,altitude}=state;
       const {model}=current;
@@ -1267,7 +1432,8 @@
       }
       // При обходе крупным планом ведём цель по периметру опор.
       // Фиксированная точка на одной ноге уводит камеру внутрь корпуса.
-      if(unit==='dread'&&!walk&&pose==='legs'){
+      if(tour)advanceTour(elapsed);
+      if(unit==='dread'&&!walk&&pose==='legs'&&!tour){
         const a=desired.yaw-legYaw, c=Math.cos(a),s=Math.sin(a);
         desired.x=3.64*c+4.64*s;
         desired.z=current.centre.z+4.64*c-3.64*s;
@@ -1279,6 +1445,18 @@
         eyes[key]+=move;shift+=Math.abs(d-move);
       }
       const rise=air&&!reduced.matches&&view==='chase'?Math.min(.43,altitude*.04):0;
+      // Пружина только для внешней камеры. В кабине и на карте позиция
+      // остаётся жёстко привязана к шасси. В конце торможения есть короткий отскок.
+      if(walk&&view==='chase'&&!reduced.matches){
+        const target=Math.min(speed*.103,baseZoom*.115);
+        for(let i=0;i<count;i++){
+          lagSpeed+=((target-lag)*34-lagSpeed*7.9)*dt/count;
+          lag+=lagSpeed*dt/count;
+        }
+        rollLag+=(state.side*.046-state.turn*.23-rollLag)*(1-Math.exp(-dt*4));
+      }else lag=lagSpeed=rollLag=0;
+      const coasting=Math.abs(lag)+Math.abs(lagSpeed)+Math.abs(rollLag)>.003;
+      const impact=world.stepFX(dt,!reduced.matches&&view!=='pilot');
       world.landing(model,walk&&!reduced.matches&&state.settle>0?1-state.settle/.36:0,unit==='dread');
       const pitch=Math.min(1.51,eyes.pitch+rise),yaw=eyes.yaw+model.rotation.y;
       aim.set(eyes.x,eyes.y,eyes.z).applyQuaternion(model.quaternion).add(model.position);
@@ -1290,7 +1468,9 @@
         find('.mx-bearing').textContent='КУРС  '+String(bearing).padStart(3,'0')+'°';
         find('.mx-distance').textContent='ДО ПЛОЩАДКИ  '+toPad.toFixed(1).replace('.',',')+' м';
       }else{
-        camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(eyes.radius).add(aim);
+        camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(eyes.radius+lag).add(aim);
+        camera.position.x-=rollLag*Math.cos(yaw);camera.position.z+=rollLag*Math.sin(yaw);
+        camera.position.y+=lag*.22+lagSpeed*.046;
         camera.position.y=Math.max(.35,camera.position.y);
       }
       // На дальних ракурсах отсечь проходящие перед камерой стены и опоры.
@@ -1299,10 +1479,31 @@
       world.clip.constant=(unit==='dread'?10.5:5.5)-world.clip.normal.dot(aim);
       if(!weather){scene.fog.near=radius+1;scene.fog.far=radius+126}
       camera.lookAt(aim);
+      const serviceActive=illuminate(dt);
       const animateWeather=weather?.update(dt,radius);
       if(window.vmRenderModel)window.vmRenderModel(renderer,scene,camera,request,current);
       else renderer.render(scene,camera);
-      if(!runData?.done&&(shift||active||forward||strafe||vapor||demo||(boot>0&&boot<1)||animateWeather||runData?.time))request();
+      if(!runData?.done&&(shift||active||forward||strafe||vapor||demo||tour||coasting||impact||serviceActive||(boot>0&&boot<1)||animateWeather||runData?.time))request();
+    }
+    function lighting(detail){
+      darkness=detail.night;
+      nightButton.setAttribute('aria-pressed',String(darkness>.5));
+      nightButton.title=darkness>.5?'Дневной свет':'Ночная площадка и фары';
+      world.climate(detail);
+      request();
+    }
+    function headlights(){
+      const dread=unit==='dread',{body,model}=current;
+      for(const {beam,flare,side} of headlamps){
+        const power=ramp(boot,side<0?.85:.91,side<0?.92:1);
+        beam.position.set(side*(dread?.425:.56),dread?-.14:.1,dread?5.43:1.55)
+          .applyQuaternion(body.quaternion).add(body.position).applyQuaternion(model.quaternion).add(model.position);
+        beam.target.position.set(side*2.7,.1,dread?17:14).applyQuaternion(model.quaternion).add(model.position);
+        beam.intensity=(12+darkness*780)*power;
+        flare.position.copy(beam.position);flare.visible=power>.01&&view!=='pilot';
+        flare.scale.setScalar((.4+.68*darkness)*power);
+        flare.material.opacity=.68*power;
+      }
     }
     function measure(){
       width=Math.max(1,root.clientWidth);height=Math.max(1,root.clientHeight);
@@ -1324,7 +1525,18 @@
       renderer.outputColorSpace=T.SRGBColorSpace;
       scene=new T.Scene();camera=new T.PerspectiveCamera(42,1,.08,320);aim=new T.Vector3();
       world=yard(T,scene,touch);
-      weather=window.mountSceneWeather?.({T,scene,camera,renderer,ground:0,scale:1,redraw:request,onChange:world.climate});
+      service=new T.SpotLight(0xffe6c6,0,36,.4,.72,2);
+      service.visible=false;scene.add(service,service.target);
+      for(const side of [-1,1]){
+        const beam=new T.SpotLight(0xffebcc,0,33,.37,.63,2);
+        const flare=new T.Sprite(new T.SpriteMaterial({map:world.glow,color:0xffe6c6,blending:T.AdditiveBlending,depthWrite:false}));
+        scene.add(beam,beam.target,flare);headlamps.push({beam,flare,side});
+      }
+      weather=window.mountSceneWeather?.({T,scene,camera,renderer,ground:0,scale:1,redraw:request,onChange:lighting});
+      on(nightButton,'click',()=>{
+        if(window.setSiteNight&&weather)window.setSiteNight(darkness<=.5);
+        else lighting({night:darkness<=.5?1:0,snow:0,wet:0,weather:'clear'});
+      });
       resize=new ResizeObserver(measure);resize.observe(root);measure();
     }catch(error){console.error(error);showFallback();return cleanup}
     on(canvas,'webglcontextlost',e=>{e.preventDefault();showFallback()});
@@ -1347,13 +1559,14 @@
       speakerButton.title=sound?'Выключить звук':'Включить звук';
       if(sound){if(boot>0)play('servo');if(boot===1)play('motor',walk?.095:.046)}else stopAudio();
     });
-    for(const b of all('[data-pose]'))on(b,'click',()=>{if(!current||loading)return;pose=b.dataset.pose;fit()});
+    for(const b of all('[data-pose]'))on(b,'click',()=>{if(!current||loading)return;stopTour();pose=b.dataset.pose;fit()});
     for(const b of all('[data-camera]'))on(b,'click',()=>{if(walk&&!loading&&!fallback)setCamera(b.dataset.camera)});
     for(const b of all('[data-zoom]'))on(b,'click',()=>zoom(Math.pow(.8,+b.dataset.zoom)));
     const pinch=()=>{const [a,b]=pointers.values();return Math.max(12,Math.hypot(a.x-b.x,a.y-b.y))};
     const pointer=e=>({x:e.clientX,y:e.clientY});
     on(canvas,'pointerdown',e=>{
       if(e.button!==0||!current||loading)return;
+      stopTour();
       canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,pointer(e));
     });
     on(canvas,'pointermove',e=>{

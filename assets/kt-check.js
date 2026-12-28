@@ -106,7 +106,8 @@
     const get=s=>panel.querySelector(s), box=get('.ktc-lines'), area=get('textarea');
     const check=get('[data-check]'), edit=get('[data-edit]'), fix=get('[data-fix]'), links=get('.ktc-links');
     const draft=()=>state.drafts[state.index], sample=()=>examples[state.index];
-    let findings=[], lineButtons=[], resetPending=false;
+    let findings=[], lineButtons=[], resetPending=false, scan=0;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
     function report(status,title,detail){
       get('.ktc-status').textContent=status;
@@ -196,17 +197,62 @@
       }
       focusLine(focus);
     }
-    function verify(i=0){
+    function stopScan(){
+      cancelAnimationFrame(scan);scan=0;
+      box.removeAttribute('aria-busy');
+      get('.ktc-report').removeAttribute('aria-busy');
+      panel.style.removeProperty('--checked');
+    }
+    function verify(i=0,animate=true){
       const d=draft();
-      findings=inspect(d.text.split('\n'));
-      Object.assign(d,{issue:i,checked:true,editing:false,line:findings[i]?.spans[0][0]});
+      const finish=()=>{
+        stopScan();
+        Object.assign(d,{issue:i,checked:true,editing:false,line:findings[i]?.spans[0][0]});
+        render();
+      };
       resetPending=false;
+      if(!animate||reduced.matches||document.documentElement.classList.contains('paused')||!d.text.trim()){
+        findings=inspect(d.text.split('\n'));
+        return finish();
+      }
+      Object.assign(d,{issue:undefined,checked:false,editing:false,line:undefined});
       render();
+      const seen=new Set(findings.flatMap(item=>item.spans.map(s=>s[0])));
+      const count=lineButtons.length,started=performance.now(),duration=Math.min(1900,count*175);
+      get('.ktc-report').setAttribute('aria-busy','true');
+      box.setAttribute('aria-busy','true');box.scrollTop=box.scrollLeft=0;
+      check.textContent='К результату';
+      let prev=-1,hits=0,elapsed=0,last=started;
+      function step(now){
+        elapsed+=Math.max(0,Math.min(140,now-last));last=now;
+        const row=Math.min(count-1,Math.floor(count*elapsed/duration));
+        if(row!==prev){
+          lineButtons[prev]?.classList.remove('ktc-current');
+          for(let index=prev+1;index<=row;index++){
+            if(seen.has(index)){hits++;lineButtons[index].classList.add('ktc-flagged')}
+          }
+          const button=lineButtons[row];
+          button.classList.add('ktc-current');
+          if(button.offsetTop+button.offsetHeight>box.scrollTop+box.clientHeight)
+            box.scrollTop=button.offsetTop-box.clientHeight/2;
+          panel.style.setProperty('--checked',((row+1)/count).toString());
+          report('Проверка · '+(row+1)+' / '+count,'Строк с замечаниями · '+hits,'Сверяю алфавит, запись чисел и цели переходов GOTO.');
+          prev=row;
+        }
+        if(elapsed>=duration||reduced.matches||document.documentElement.classList.contains('paused'))finish();
+        else scan=requestAnimationFrame(step);
+      }
+      step(started);
     }
     panel.addEventListener('click',event=>{
       const b=event.target.closest('button');
       if(!b)return;
       const a=b.dataset,d=draft();
+      if(scan){
+        stopScan();
+        if('check' in a)return verify(0,false);
+        render();
+      }
       if('reset' in a){
         if(d.text!==sample().source&&!resetPending){
           resetPending=true; b.textContent='Подтвердить';
@@ -218,7 +264,7 @@
       resetPending=false;
       if('case' in a)state.index=+a.case;
       if('check' in a)return verify();
-      if('next' in a)return verify((d.issue+1)%findings.length);
+      if('next' in a)return verify((d.issue+1)%findings.length,false);
       if('edit' in a){
         d.editing=!d.editing;
         d.checked=false;d.issue=undefined;
@@ -247,6 +293,6 @@
       if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();verify()}
     });
     render();
-    return ()=>panel.remove();
+    return ()=>{stopScan();panel.remove()};
   };
 })();

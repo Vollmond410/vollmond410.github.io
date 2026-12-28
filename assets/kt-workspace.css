@@ -122,7 +122,19 @@
 .kw-info,.kw-file>div,.kw-counts,.kw-ledger{padding:clamp(14px,2.45cqw,24px);min-width:0}
 .kw-view{background:#0e1012;display:flex;flex-direction:column;justify-content:center;min-width:0}
 .kw-photo{position:relative;overflow:hidden;isolation:isolate;aspect-ratio:3/2}
-.kw-photo img{width:100%;height:auto;cursor:crosshair;user-select:none;touch-action:manipulation}
+.kw-photo img{width:100%;height:auto;cursor:crosshair;user-select:none;touch-action:pan-y pinch-zoom}
+.kw-photo .kw-filter{position:absolute;width:0;height:0;pointer-events:none}
+.kw-lit,.kw-beam{position:absolute;inset:0;pointer-events:none}
+.kw-gleam{position:absolute;inset:0;pointer-events:none;mask-image:linear-gradient(103deg,transparent calc(var(--beam) - 25%),black var(--beam),transparent calc(var(--beam) + 25%))}
+.kw-lit{filter:url(#kw-raking) contrast(1.33) brightness(.9)}
+.kw-beam{background:linear-gradient(103deg,#09101d67 calc(var(--beam) - 34%),transparent calc(var(--beam) - 13%),#fff6df39 var(--beam),transparent calc(var(--beam) + 14%),#08101d75 calc(var(--beam) + 36%))}
+.kw-photo:not(.is-lit) :is(.kw-gleam,.kw-beam){display:none}
+.kw-light{display:flex;align-items:center;width:100%;gap:10px;padding:7px 10px 0}
+.kw-light button{display:flex;gap:7px;align-items:center;font-size:16px;border:1px solid var(--kw-line);padding:7px 9px}
+.kw-light input{min-width:0;flex:1;accent-color:var(--kw-accent);height:36px;margin:0;cursor:ew-resize}
+.kw-light output{min-width:5ch;text-align:right;font-size:15px;color:var(--kw-muted)}
+.kw-light+.kw-controls{border:0}
+@container(max-width:365px){.kw-light button{padding:5px;font-size:14px}.kw-light button svg{display:none}}
 @media(prefers-reduced-motion:no-preference){:root:not(.paused) .kw-photo img{transition:transform .32s ease}}
 .kw .kw-spot{position:absolute;width:36px;height:36px;min-height:36px;display:grid;place-items:center;transform:translate(-50%,-50%);border-radius:50%;background:#141719e6;border:2px solid var(--kw-accent);box-shadow:0 0 0 2px #1211109c;color:white}
 .kw .kw-spot[aria-pressed=true],.kw .kw-spot:hover{background:var(--kw-accent);color:#111}

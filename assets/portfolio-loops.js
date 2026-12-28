@@ -5,6 +5,31 @@ window.mountPortfolioLoops=({cover,picture,dialog,reduced,motionAllowed})=>{
   if(!picture.animate)return null;
   const root=document.documentElement;
   const animations=[];
+  const stages={
+    kontur:['Контур','Сканирование','Дефект'],
+    cad:['Подача','Разделение','Выход'],
+    cnc:['Подвод','Выборка паза','Отвод'],
+    docs:['Команда','Траектория','Проверка'],
+    devices:['Питание','Загрузка','Связь'],
+    systems:['Ангар','Выход','Патруль'],
+    world:['Рельеф','Размещение','Освещение'],
+    depth:['Поиск','Проекция','Диалог']
+  };
+  const sequence=document.createElement('span');
+  sequence.className='st-sequence';sequence.setAttribute('aria-hidden','true');
+  cover.append(sequence);
+  function storyboard(key){
+    const rail=document.createElement('i');
+    sequence.append(rail);
+    loop(rail,[[0,{transform:'scaleX(0)'}],[.96,{transform:'scaleX(1)',opacity:1}],[1,{opacity:0}]]);
+    stages[key].forEach((name,i)=>{
+      const step=document.createElement('span');
+      step.textContent=name;sequence.append(step);
+      const a=[0,.24,.72][i],b=[.24,.72,1][i];
+      loop(step,[[0,{opacity:0}],[a,{opacity:0,translate:'-4px 0'}],[a+.04,{opacity:1,translate:'0px 0'}],
+        [b-.04,{opacity:1,translate:'0px 0'}],[b,{opacity:0,translate:'4px 0'}],[1,{opacity:0}]]);
+    });
+  }
   let visible=!window.IntersectionObserver,playing=false,active=null;
   const find=s=>picture.querySelector(s);
   function group(parent,markup){
@@ -226,6 +251,7 @@ window.mountPortfolioLoops=({cover,picture,dialog,reduced,motionAllowed})=>{
   }
   const builders={kontur,cad,cnc,docs,devices,systems,world,depth};
   function clear(){
+    sequence.replaceChildren();
     for(const a of animations)a.cancel();
     animations.length=0;playing=false;active=null;
     picture.classList.remove('portfolio-loop','spinning');
@@ -245,7 +271,7 @@ window.mountPortfolioLoops=({cover,picture,dialog,reduced,motionAllowed})=>{
     picture.dataset.project=key;active=key;
     if(reduced.matches||!motionAllowed())return;
     picture.classList.add('portfolio-loop');
-    builders[key]();sync();
+    builders[key]();storyboard(key);sync();
   }
   if(window.IntersectionObserver)new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;sync();

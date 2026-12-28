@@ -145,6 +145,23 @@
       hint('Vf = fz × z × n. Время t = 60 × L / Vf, с. Съём Q = ap × ae × Vf / 1000, см³/мин. Без учёта разгона и пауз.');
     const sliders=[...root.querySelectorAll('.kt-mode>label input')];
     const bars=root.querySelector('.kt-bars');
+    const metrics=[['Подача','мм/мин'],['Время','с'],['Съём','см³/мин']];
+    bars.innerHTML=metrics.map(([metric,unit])=>
+      `<div class="kt-metric"><span>${metric}<small>${unit}</small></span><div>${['A','B'].map(letter=>
+        `<div class="kt-bar"><b>${letter}</b><div><i></i></div><output aria-live="off"></output></div>`).join('')}</div></div>`).join('');
+    const rows=[...bars.querySelectorAll('.kt-bar')].map(row=>({bar:row.querySelector('i'),label:row.querySelector('output')}));
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let displayed,frame;
+    function paint(values,digits){
+      displayed=values;
+      rows.forEach(({bar,label},index)=>{
+        const metric=Math.floor(index/2),amount=values[index%2][metric];
+        const fraction=amount/Math.max(values[0][metric],values[1][metric]);
+        bar.style.transformOrigin='left';
+        bar.style.transform='scaleX('+fraction+')';
+        label.value=num(amount,digits[metric]);
+      });
+    }
     root.querySelectorAll('.kt-rpm').forEach((el,i)=>{
       const variant=i?'B':'A';
       window.mountRpm(el,{label:variant+' · Обороты',name:'Обороты шпинделя, вариант '+variant,value:settings[i].rpm},value=>{
@@ -165,13 +182,27 @@
       });
       const [a,b]=numbers;
       const feedDigits=numbers.some(values=>!Number.isInteger(values[0]))?2:0;
-      bars.innerHTML=[['Подача','мм/мин',feedDigits],['Время','с',2],['Съём','см³/мин',3]].map(([metric,unit,digits],i)=>
-        `<div class="kt-metric"><span>${metric}<small>${unit}</small></span><div>${numbers.map((arr,index)=>
-          `<div class="kt-bar"><b>${index?'B':'A'}</b><div><i style="width:${100*arr[i]/Math.max(a[i],b[i])}%"></i></div><output>${num(arr[i],digits)}</output></div>`).join('')}</div></div>`).join('');
+      const digits=[feedDigits,2,3],previous=displayed,started=performance.now();
+      cancelAnimationFrame(frame);
+      function transition(now){
+        const progress=Math.max(0,Math.min(1,(now-started)/250));
+        if(!previous||progress===1||reduced.matches||document.documentElement.classList.contains('paused')){
+          paint(numbers,digits);return;
+        }
+        // Пересчитываем все метрики от одной промежуточной подачи.
+        // Так время остаётся обратно пропорционально подаче и в переходе.
+        paint(numbers.map(([target],i)=>{
+          const feed=target+(previous[i][0]-target)*(1-progress)**3;
+          return [feed,6000/feed,feed*.004];
+        }),digits);
+        frame=requestAnimationFrame(transition);
+      }
+      transition(started);
       const delta=(i)=>`${b[i]>a[i]?'+':''}${num((b[i]/a[i]-1)*100,1)}%`;
       root.querySelector('.kt-total').textContent=a[0]===b[0]?'Показатели совпадают':`B к A · съём ${delta(2)} · время ${delta(1)}`;
     }
     update();
+    return ()=>cancelAnimationFrame(frame);
   }
 
   // Условное изометрическое изображение зоны фрезерования, без расчёта траектории.

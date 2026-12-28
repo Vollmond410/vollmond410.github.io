@@ -1,0 +1,134 @@
+.portrait .st-dissolve{position:absolute;inset:0;pointer-events:none;z-index:2}
+.st-spark{display:grid;order:-1;gap:4px;width:min(184px,92%);color:var(--accent-light);margin-top:7px}
+.st-spark svg{width:100%;height:auto;background:linear-gradient(transparent 48%,#767a7b38 50%,transparent 55%)}
+.st-spark span{color:#a6a9ac;font-size:clamp(12px,1vw,15px)}
+.st-tools,.st-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.st-tools button,.st-panel select,.st-graph button {font:inherit;font-size:16px;padding:7px 12px;color:#ddd;border:1px solid #44494d;background:#131618;min-height:37px}
+.st-tools button:is(:hover,[aria-expanded=true]),.st-graph button:is(:hover,[aria-pressed=true]){
+  color:var(--accent-light);border-color:var(--accent-light);background:var(--accent-dark)
+}
+.st-tools .st-color::before{content:'';display:inline-block;background:#46c96a;margin-right:8px;width:10px;height:10px}
+.st-tools .st-color[aria-pressed=true]::before{background:var(--accent-light)}
+.st-tools .st-peak{margin-left:auto;background:none;color:var(--accent-light);border-color:transparent}
+.month-bars .st-record::before{box-shadow:inset 0 3px var(--accent-light)}
+.months .st-record{text-decoration:underline 2px var(--accent-light);text-underline-offset:2px}
+#activity.st-accent :is([data-level="1"],.scale i:nth-child(2)){background:color-mix(in srgb,var(--accent-light) 27%,#131517)}
+#activity.st-accent :is([data-level="2"],.scale i:nth-child(3)){background:color-mix(in srgb,var(--accent-light) 55%,#161616)}
+#activity.st-accent :is([data-level="3"],.scale i:nth-child(4)){background:var(--accent-light)}
+#activity.st-accent :is([data-level="4"],.scale i:nth-child(5)){background:color-mix(in srgb,var(--accent-light) 51%,white)}
+.st-panel{justify-content:center;gap:12px 24px;padding:14px 0;border-block:1px solid var(--line);font-size:17px}
+.st-panel label{display:flex;align-items:center;gap:8px}
+.st-panel canvas{display:block;width:100%;height:clamp(172px,24vw,330px);touch-action:pan-y;cursor:grab}
+.st-panel canvas:active{cursor:grabbing}
+.st-panel output{display:block;text-align:center;width:100%;white-space:pre-wrap;min-height:1.35em}
+.st-panel[hidden],.st-tools button[hidden]{display:none}
+.st-graph{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));width:min(920px,100%)}
+.st-graph svg{grid-column:1/-1;width:100%;touch-action:pan-y}
+.st-graph button{padding:0 1px;border-color:transparent;background:none;font-size:clamp(12px,2.4vw,16px)}
+.st-line-0{color:var(--accent-light)}
+.st-line-1{color:#acd8eb}
+@media(max-width:600px){
+  .st-panel,.st-tools{gap:6px;font-size:15px}
+  .st-tools button,.st-panel select{font-size:14px;padding-inline:6px}
+  .st-tools .st-peak{margin-inline:0;padding:0 4px;min-height:28px}
+  .st-panel label{gap:4px}
+  .st-panel input{width:92px}
+  .st-graph button{min-height:38px;letter-spacing:-.05em}
+}
+.hero-copy{position:relative;isolation:isolate}
+.hero-copy::before{content:"";position:absolute;inset:1% -14% 0 -18%;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse at 38% 46%,#040b13 0%,transparent 71%);
+  opacity:calc(.12 + var(--st-bright,.44) * .55 - var(--darkness,0) * .12);transition:opacity .55s}
+.hero .specialty,.hero .profession,.hero .hero-stats,.hero .masthead a{text-shadow:0 2px 6px rgb(3 8 12 / calc(.29 + var(--st-bright,.4) * .7))}
+.st-blueprint{
+  --cut:calc(var(--split) * var(--factor) * (1 - var(--travel,0)) - var(--start));
+  position:absolute;pointer-events:none;user-select:none;clip-path:inset(0 0 0 var(--cut));
+  text-transform:uppercase;color:#142332; -webkit-text-stroke:1.55px #eaf5ff;
+}
+.st-blueprint svg{position:absolute;inset:0;width:100%;height:100%;color:var(--accent-light);-webkit-text-stroke:0;letter-spacing:0}
+.st-blueprint span{background:repeating-linear-gradient(130deg,#99c2da 0 1px,#142332 1px 5px);
+  background-clip:text;color:transparent;filter:drop-shadow(0 0 3px #0e1e2b)}
+.hero.switch-view .st-blueprint{transition:clip-path .54s cubic-bezier(.22,.74,.18,1)}
+.role-cover{--pan-x:0px;--pan-y:0px}
+.role-cover .art::before{translate:var(--pan-x) var(--pan-y);transition:translate .34s,transform .65s ease,filter .65s}
+.st-depth,.st-embers,.st-visor{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;transition:translate .5s ease}
+.st-depth{background:radial-gradient(ellipse at 60% 90%,#b5d3e61a,transparent 58%);translate:calc(var(--pan-x)*-2) calc(var(--pan-y)*-2)}
+.st-embers{inset:-15%;background:radial-gradient(1.4px 1.4px at 57% 72%,#fff5ceaa,transparent) 0 0/71px 90px,
+  radial-gradient(1.1px 1.1px at 65% 39%,#ffc492bb,transparent) 0 0/89px 62px;opacity:.5;
+  translate:calc(var(--pan-x)*3) calc(var(--pan-y)*3);mask-image:linear-gradient(90deg,transparent 30%,black 64%,#0002)}
+.hobby .st-embers{background:radial-gradient(1px 3px at 50% 40%,#c2deeeaa,transparent) 0 0/72px 100px,
+  radial-gradient(1.2px 2px at 80% 73%,#d1e5ffa3,transparent) 0 0/90px 97px}
+.st-visor{inset:24% auto auto 50%;width:32%;height:44%;opacity:.27;transform:perspective(220px) rotateY(-12deg) rotateZ(18deg);
+  filter:blur(.62px);mask-image:radial-gradient(ellipse,#000 12%,#000b 45%,transparent 72%);translate:var(--pan-x) var(--pan-y)}
+.show-sketch :is(.st-depth,.st-visor,.st-embers){visibility:hidden}
+.project-list button>svg{stroke:var(--etch,var(--accent-light));filter:drop-shadow(0 1.25px #070706) drop-shadow(0 .45px #ebebeb60)}
+.model-pointer span:not(:empty)::before{content:"";display:inline-block;width:15px;height:11px;vertical-align:-1px;margin:0 8px 0 4px;
+  background:linear-gradient(currentColor 0 0) center/100% 1.5px no-repeat,linear-gradient(45deg,transparent 40%,currentColor 40% 60%,transparent 60%) top right /6px 6px no-repeat,linear-gradient(-45deg,transparent 40%,currentColor 40% 60%,transparent 60%) bottom right/6px 6px no-repeat;color:var(--accent-light)}
+.model-pointer.picked span:not(:empty)::before{background:none;border:1px solid currentColor;border-radius:50%;width:9px;height:9px}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.paused):not(:has(#work[open])) .st-live:not(.show-sketch) .st-embers{animation:st-sparks 10s linear infinite}
+  :root:not(.paused):not(:has(#work[open])) .hobby .st-live:not(.show-sketch) .st-embers{animation:st-rain 6s linear infinite}
+  :root:not(.paused) .st-live:not(.show-sketch) .st-spindle{animation:st-spindle 5s ease-in-out infinite}
+  :root:not(.paused) .st-live:not(.show-sketch) .st-cut{animation:st-cut 5s ease-in-out infinite}
+  :root:not(.paused) .model-pointer span::before{animation:st-slide 1.24s ease-in-out infinite alternate}
+  :root:not(.paused) .model-pointer.picked span::before{animation:st-press .9s ease infinite alternate}
+}
+@keyframes st-sparks{to{background-position:0 -90px,0 -62px}}
+@keyframes st-rain{to{background-position:0 100px,0 194px}}
+@keyframes st-spindle{0%,100%{transform:translate(-17px,-9px)}25%{transform:translate(-17px,0)}78%{transform:translate(24px,0)}88%{transform:translate(24px,-9px)}}
+@keyframes st-cut{0%,23%,80%,100%{opacity:0}27%,52%,76%{opacity:1}46%,60%{opacity:.42}}
+@keyframes st-slide{from{transform:translateX(-4px)}to{transform:translateX(4px)}}
+@keyframes st-press{to{transform:scale(.62);box-shadow:0 0 0 4px #ffcf842e}}
+/* Используем встроенную навигацию по списку и семантику поля. */
+:where(body) select{font:inherit;accent-color:var(--accent-light);color-scheme:dark;cursor:pointer}
+@supports (appearance:base-select){
+  body :is(#work,#stats,.vi-bench,.hero) select:not([multiple]),body :is(#work,#stats,.vi-bench,.hero) select:not([multiple])::picker(select){
+    appearance:base-select;font-family:Terminus,monospace;
+  }
+  body select::picker(select){background:#101518;color:#e5e9ec;border:1px solid #525b61;padding:4px;
+    box-shadow:0 12px 35px #000b;border-radius:0;max-width:min(95vw,40ch);max-height:min(46dvh,355px);overflow:auto;font-size:16px}
+  body select::picker-icon{color:var(--accent-light);margin-left:3px;transition:rotate .16s}
+  body select:open::picker-icon{rotate:180deg}
+  body select option{padding:7px 12px 7px 6px;min-height:34px;background:#101518;color:#e3e5e8;border-left:2px solid transparent;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+  body select option:checked{color:var(--accent-light);background:var(--accent-dark);border-left-color:currentColor}
+  body select option:is(:hover,:focus-visible){background:#2b363d}
+  body select option:disabled{opacity:.5}
+  body select option::checkmark{color:var(--accent-light)}
+}
+@media not (forced-colors:active){
+  body :is(#work,#stats,.vi-bench,.hero,.shot-viewer) input[type=range]:not(#month-range){
+    --rule:linear-gradient(to right,var(--accent-light) var(--fill,0%),#434b50 var(--fill,0%)) center/100% 4px no-repeat;
+    accent-color:var(--accent-light);appearance:none;min-height:23px;border:none;padding:0;
+    background:var(--rule);border-radius:0;cursor:ew-resize
+  }
+  body :is(#work,#stats,.vi-bench,.hero) input.st-ticks[type=range]:not(#month-range){
+    background:var(--rule),repeating-linear-gradient(90deg,#d9e3eb80 0 1px,transparent 1px 10%) center/100% 14px no-repeat,
+      repeating-linear-gradient(90deg,#b3bfc860 0 1px,transparent 1px 2%) center/100% 8px no-repeat
+  }
+  body :is(#work,#stats,.vi-bench,.hero) input[type=range]:not(#month-range)::-webkit-slider-thumb{
+    appearance:none;width:13px;height:17px;border-radius:2px;background:var(--accent-light);
+    border:1px solid #171a1c;box-shadow:0 0 0 1px #929aa34d;cursor:grab
+  }
+  body :is(#work,#stats,.vi-bench,.hero) input[type=range]:not(#month-range)::-moz-range-thumb{
+    width:12px;height:16px;border-radius:2px;background:var(--accent-light);border:1px solid #171a1c;cursor:grab
+  }
+  input[type=range]:disabled{opacity:.5}
+}
+#work .work-head .st-clean{display:grid;place-items:center;min-width:32px;color:#c7cfd2}
+#work .st-clean:is([aria-pressed=true],:hover){color:var(--accent-light)}
+#work .st-clean[hidden]{display:none}
+#work.st-compact .work-demo :is(.vm-console,.detail-strip,.ct-menu,.vr-view,.vr-board>:not(.vr-display),.sp-drive,.sp-choose,.cn-drive,.cn-rpm,.cn-tip,.cn-info,.cn-card,.cn-phases,.cn-stock,.cn-tabs,.we-build,.we-controls,.we-status){display:none!important}
+#work.st-compact :is(.ct-body,.vr-board,.cn-lab){grid-template-columns:1fr;grid-template-rows:auto}
+#work.st-compact :is(.ct-column,.vr-display,.cn-view){grid-column:1/-1;grid-row:auto;width:100%}
+#work.st-compact :is(.vm-stage,.ct-view,.vr-stage,.sp-view,.cn-view,.we-scene){min-height:clamp(265px,58dvh,700px)}
+#work.st-compact .vm-device .vm-stage canvas{max-height:68dvh}
+@media(max-width:500px){
+  #work .work-head .st-clean{min-width:27px;padding:2px}
+  #work .work-head:has(.st-clean:not([hidden])){column-gap:4px}
+}
+.st-sequence{position:absolute;display:grid;top:7%;left:0;min-width:9ch;color:#becbd5;font-size:clamp(14px,1.15vw,18px)}
+.st-sequence:empty{display:none}
+.st-sequence>span{grid-area:1/1}
+.st-sequence i{background:var(--accent-light);height:1px;margin-top:4px;grid-area:2/1;transform-origin:left}
+@media(max-width:520px){.st-sequence{top:5%;font-size:13px}}
+/* Оптика, чертёж и общие элементы осмотра. */

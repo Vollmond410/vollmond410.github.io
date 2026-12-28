@@ -41,6 +41,41 @@ window.createCommandView=(host,redraw)=>{
     const tip=[wing(.5),b,wing(-.5)];
     stroke(tip,'#121518',5);stroke(tip,marker,2.4);
   }
+  // Выносные линии уходят от вершины инструмента к нулевой плоскости
+  // каждой оси. Для GSK показываем диаметр на полной ширине сечения.
+  function dimensions([x,y,z],w,h){
+    if(path.program||path.flow||path.spindle||!path.route.length)return;
+    const tip=project([x,y,z]);
+    const axes=lathe?[['Z',x-28,[28,y,z]],['XØ',2*y,[x,-y,z]]]:
+      [['X',x,[0,y,z]],['Y',-z,[x,y,0]],['Z',y,[x,0,z]]];
+    const placed=[],ink='#ace3f4';
+    c.save();c.font='15px Terminus, monospace';c.textBaseline='middle';
+    for(const [name,value,point] of axes){
+      if(Math.abs(value)<.05||(!lathe&&name==='Z'&&path.plane==='XY'&&!path.drill))continue;
+      const base=project(point),dx=tip[0]-base[0],dy=tip[1]-base[1];
+      const length=Math.hypot(dx,dy);
+      if(length<4)continue;
+      const line=(u,v)=>[base[0]+(dx*u-dy*v)/length,base[1]+(dy*u+dx*v)/length];
+      const text=name+' '+value.toFixed(1).replace('.',',');
+      const half=c.measureText(text).width/2+5;
+      for(const gap of [22,-22,41,-41]){
+        const [cx,cy]=line(length/2,gap+Math.sign(gap)*(Math.abs(dy)*half+Math.abs(dx)*13)/length);
+        if(cx<half+2||cx>w-half-2||cy<58||cy>h-44||placed.some(p=>Math.abs(p[0]-cx)<half+p[2]+3&&Math.abs(p[1]-cy)<22))continue;
+        placed.push([cx,cy,half]);
+        const marks=[[line(0,gap),line(length,gap)]];
+        for(const u of [0,length]){
+          marks.push([line(u,Math.sign(gap)*5),line(u,gap+Math.sign(gap)*4)]);
+          const end=u+(u?-1:1)*Math.min(6,length*.35);
+          marks.push([line(end,gap-2),line(u,gap),line(end,gap+2)]);
+        }
+        for(const [color,width] of [['#061723ae',2.8],[ink,1.1]])for(const mark of marks)stroke(mark,color,width);
+        c.fillStyle='#061521ee';c.fillRect(cx-half,cy-10,half*2,20);
+        c.fillStyle=ink;c.fillText(text,cx-half+5,cy);
+        break;
+      }
+    }
+    c.restore();
+  }
   function track(progress,frame){
     for(const g of path.guides){
       const a=project(g.a),b=project(g.b);
@@ -147,6 +182,7 @@ window.createCommandView=(host,redraw)=>{
       };
     }
     track(t,frame);
+    dimensions(frame.point,w,h);
     const showSpin=path.spindle||(lathe&&frame.speed>0);
     if(showSpin||path.motion==='dwell'){
       const x=w-43,y=h-46,r=23;

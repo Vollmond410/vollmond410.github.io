@@ -47,7 +47,7 @@
     pendingFiles.set(id,task);
     return task;
   }
-  async function decode(T,data,screen,onTextures){
+  async function decode(T,data,screen,onTextures,gl){
     const bytes=Uint8Array.from(atob(data.mesh),c=>c.charCodeAt(0));
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const buffer=new DataView(await new Response(stream).arrayBuffer());
@@ -118,8 +118,17 @@
       return {point:area.getCenter(new T.Vector3()),size:area.getSize(new T.Vector3())};
     }
     const display=measure('display'), home=measure('home');
+    let glass;
+    if(gl&&window.vmOpticalGlass){
+      const lcdPart=body.getObjectByName('display');
+      glass=new T.Mesh(lcdPart.geometry,window.vmOpticalGlass(T));
+      glass.position.copy(lcdPart.position);glass.position.z+=.57;
+      glass.raycast=()=>{};glass.renderOrder=5;glass.name='cover';
+      body.add(glass);
+    }
     return {body,display,home,back:body.clone(),dispose(){
-      for(const part of body.children)part.geometry.dispose();
+      for(const part of body.children)if(part!==glass)part.geometry.dispose();
+      glass?.material.dispose();
       for(const item of [...images,...materials,lcd])item.dispose();
     }};
   }
@@ -302,6 +311,7 @@
       const now=performance.now();
       const instant=reduce.matches||!context||document.documentElement.classList.contains('paused');
       glow.intensity=0;
+      let pressure=0;
       for(const k of keys.values()){
         const target=k.held||now<k.until?1:0;
         if(!target&&!k.depth)continue;
@@ -309,6 +319,7 @@
         k.depth=instant?target:target+(k.depth-target)*Math.exp(-dt*(target?46:27));
         if(Math.abs(target-k.depth)<.003)k.depth=target;
         k.back.position.z=k.part.position.z=k.z-k.depth*k.travel;
+        pressure=Math.max(pressure,k.depth);
         k.material.color.copy(k.color).multiplyScalar(1-.38*k.depth);
         if(k.depth>0){
           glow.position.copy(k.center);glow.position.z+=4;
@@ -317,6 +328,11 @@
           glow.intensity=k.depth*.00022;
         }
         if(k.depth!==target||(!k.held&&target))schedule();
+      }
+      if(!instant&&pressure){
+        current.body.rotation.x+=pressure*.017;
+        current.body.rotation.z-=pressure*.006;
+        current.back.rotation.x-=pressure*.017;
       }
     }
     function clear(){
@@ -337,7 +353,7 @@
           progress('геометрия');
           const item=await decode(T,source,screen,()=>{
             if(!dead && generation===seq)progress('текстуры');
-          });
+          },context);
           if(dead||generation!==seq){item.dispose();return false;}
           current=item;
           root.add(item.body,item.back);

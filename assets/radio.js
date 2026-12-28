@@ -14,7 +14,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
       '<div class="vr-view"><button data-cmd="home" title="Home">Общий вид</button><button data-cmd="focus" title="Z">Дисплей</button><button data-cmd="flip" title="F">Оборот</button></div>'+
     '</div>'+
     '<div class="vr-panel">'+
-      '<div class="vr-top"><span class="vr-state">ПРИЁМ</span><span class="vr-strength"></span></div>'+
+      '<div class="vr-top"><span class="vr-state">ПРИЁМ</span><canvas class="vr-scope" width="216" height="46" aria-hidden="true"></canvas><span class="vr-strength"></span></div>'+
       '<form class="vr-freq"><label><input aria-label="Частота в мегагерцах" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="000,00"><span>МГц</span></label><button type="submit">Ввод</button></form>'+
       '<div class="vr-memory" role="group" aria-label="Каналы в памяти"></div>'+
       '<div class="vr-monitor" role="status"><span></span><a hidden></a></div>'+
@@ -34,6 +34,42 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   let live=true,ready=false,timeout,holding=false;
   let view,cleanupB,clearLighting;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  // Индикатор канала веб-симулятора. При PTT показывается модуляция
+  // демонстрационной передачи, доступ к микрофону не запрашивается.
+  const scope=$('.vr-scope').getContext('2d');
+  let packet,scopeFrame=0,lastPaint=-100;
+  function drawSignal(now){
+    scopeFrame=0;
+    if(!live||!packet)return;
+    const {power,tx,rx,level,channel}=packet;
+    const still=reduced.matches||document.documentElement.classList.contains('paused');
+    const active=power&&(tx||rx||holding);
+    if(active&&!still)scopeFrame=requestAnimationFrame(drawSignal);
+    if(active&&!still&&now-lastPaint<40)return;
+    lastPaint=now;
+    scope.clearRect(0,0,216,46);
+    if(!power)return;
+    const t=still?0:now/1000;
+    const strength=channel?Math.min(1,Math.max(0,level/100)):0;
+    if(active){
+      scope.strokeStyle=rx?'#9ae6cb':'#ffc675';
+      scope.lineWidth=2.7;
+      scope.beginPath();
+      for(let x=0;x<=216;x++){
+        const u=x*.031-t*8;
+        const envelope=.17+.83*Math.pow(Math.sin(u*.87)*Math.cos(.57*u),2);
+        const wave=.6*Math.sin(13*u)+.31*Math.sin(23*u)+.09*Math.sin(49*u);
+        scope.lineTo(x,23+wave*21*envelope*(rx?.48+.52*strength:1));
+      }
+      scope.stroke();
+    }else{
+      for(let i=0;i<18;i++){
+        const h=7+i*2;
+        scope.fillStyle=i<Math.round(strength*18)?'#9edaca':'#445154';
+        scope.fillRect(2+i*12,45-h,8,h);
+      }
+    }
+  }
   function handset(){return live&&iframe.contentWindow?.vmHandset}
   function send(key,value){if(ready)handset()?.command(key,value)}
   function setText(el,text){if(el.textContent!==text)el.textContent=text}
@@ -42,6 +78,17 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   function lightKeys({T,root,renderer,scene,keys,sideKeys,redraw,down}){
     const keyLight=scene.children.find(o=>o.isDirectionalLight);
     const previous=scene.onBeforeRender;
+    const after=scene.onAfterRender;
+    const covers=[];
+    if(window.vmOpticalGlass){
+      for(const o of [...root.children]){
+        if(!o.isMesh||Math.abs(o.position.z-28.16)>.01||o.geometry.parameters?.width!==89.8)continue;
+        const pane=new T.Mesh(o.geometry,window.vmOpticalGlass(T));
+        pane.position.copy(o.position);pane.position.z+=.88;
+        pane.quaternion.copy(o.quaternion);pane.renderOrder=5;pane.raycast=()=>{};
+        root.add(pane);covers.push(pane);
+      }
+    }
     const glow=new T.PointLight(0xff9a55,0,44);
     root.add(glow);
     renderer.shadowMap.enabled=true;
@@ -59,6 +106,8 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
     for(const part of keys.values())part.castShadow=true;
     for(const group of sideKeys)for(const [part] of group)part.castShadow=true;
     const pose=new T.Quaternion(),depths=new Map();
+    const rest=new T.Quaternion();
+    let rocked=false;
     function moved(part,value){
       if(depths.get(part)===value)return false;
       depths.set(part,value);return true;
@@ -69,6 +118,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
       pose.copy(root.quaternion);
       glow.intensity=0;
       const instant=reduced.matches||document.documentElement.classList.contains('paused');
+      let pressure=0;
       for(const [name,part] of keys){
         if(instant){
           part.position.z=down(name)?24.63:26.5;
@@ -77,6 +127,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
         }
         dirty=moved(part,part.position.z)||dirty;
         const depth=(26.5-part.position.z)/1.87;
+        pressure=Math.max(pressure,depth);
         if(depth>.01){
           glow.position.copy(part.position);glow.position.z+=11;
           glow.intensity=.92*depth;
@@ -85,17 +136,28 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
       for(const [[part,x]] of sideKeys){
         dirty=moved(part,part.position.x)||dirty;
         const depth=Math.abs(part.position.x-x)*.42;
+        pressure=Math.max(pressure,depth);
         if(depth>.01){
           glow.position.copy(part.position);glow.position.x+=Math.sign(x)*9;
           glow.position.z+=15;glow.intensity=.82*depth;
         }
       }
       if(glow.intensity)glow.updateMatrixWorld();
+      if(!instant&&pressure>.005){
+        rest.copy(root.quaternion);rocked=true;
+        root.rotateX(.013*pressure);root.rotateZ(-.008*pressure);root.updateMatrixWorld(true);
+      }
       if(dirty)renderer.shadowMap.needsUpdate=true;
+    };
+    scene.onAfterRender=function(...args){
+      if(rocked){root.quaternion.copy(rest);root.updateMatrixWorld(true);rocked=false}
+      after?.apply(this,args);
     };
     redraw();
     return ()=>{
       scene.onBeforeRender=previous;
+      scene.onAfterRender=after;
+      for(const pane of covers){root.remove(pane);pane.material.dispose()}
       keyLight.shadow.map?.dispose();
       root.remove(glow);
     };
@@ -127,6 +189,8 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
     inspection(s.panel);
     node.classList.toggle('vr-writing',s.panel);
     const tx=s.tx||holding;
+    packet=s;
+    if(!scopeFrame)drawSignal(performance.now());
     node.classList.toggle('vr-active',tx||s.rx);
     const mode=!s.power?'ОТКЛЮЧЕНО':tx?'ПЕРЕДАЧА':s.rx?'ОТВЕТ':s.locked?'БЛОКИРОВКА':s.busy||s.heading||(s.editing?'НАСТРОЙКА':s.staticOn?'МОНИТОР':'ПРИЁМ');
     setText($('.vr-state'),mode);
@@ -269,6 +333,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   load();
   return ()=>{
     clearTimeout(timeout);abort.abort();end();leaveModel();
+    cancelAnimationFrame(scopeFrame);packet=null;
     const radio=handset();
     live=false;iframe.vmEvent=null;
     radio?.stop();iframe.remove();

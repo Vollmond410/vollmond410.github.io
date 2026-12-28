@@ -1,16 +1,13 @@
 // Учебная проволочная резка. Перемещения показаны относительно неподвижной плиты.
-window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card)=>{
+window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand,machineFinish},card)=>{
   // Верхняя грань остаётся на Y=0. Высота плиты условная, в старой сцене
   // она равна 14. Приводы и опоры сдвигаются без растяжения.
   const depth=14*(card?.thickness??80)/80;
   const tau=Math.PI*2;
-  const steel=metal(0x9ca8b1,.38),rim=metal(0xced5db,.24),dark=metal(0x202c38,.52,.62);
+  const steel=metal(0x9ca8b1,.38),rim=metal(0xced5db,.24).clone(),dark=metal(0x202c38,.52,.62);
   const black=metal(0x0b1118,.58,.34),brass=metal(0xcc8f43,.32),ceramic=metal(0xf6f1dc,.24,.14);
   const top=steel.clone(),wall=metal(0x76828a,.53,.58);
-  const alloy=card?.material==='Латунь'?[0xdeae59,0xb87e38,0xe5bd73]:
-    card?.material==='Алюминий'?[0xd2d8de,0xa5abb2,0xe0e5e8]:null;
   const edge=wall.clone();
-  if(alloy){top.color.setHex(alloy[0]);edge.color.setHex(alloy[1])}
   const data=new Uint8Array(512*256*4);
   let seed=5;
   for(let i=0;i<data.length;i+=4){
@@ -34,7 +31,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card
   finish.magFilter=T.LinearFilter;finish.minFilter=T.LinearMipmapLinearFilter;finish.generateMipmaps=true;
   finish.repeat.set(.022,.0625);finish.needsUpdate=true;
   erosion.map=erosion.bumpMap=erosion.roughnessMap=finish;
-  erosion.color.setHex(alloy?.[2]??0xb9bdba);erosion.roughness=.92;erosion.bumpScale=.067;
+  erosion.color.setHex(0xb9bdba);erosion.roughness=.92;erosion.bumpScale=.067;
   const base=metal(0x080f13,.65,.38);
   box(root,base,450,10,290,0,-94,0);
   const bed=group(root,0,14-depth,0);
@@ -123,6 +120,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card
   }
   append(path[0],outer[0],inner[0]);
   const total=dist[dist.length-1],run=dist[leadEnd+1];
+  const seams=[];
   function bridge(y){
     const xyz=[],uv=[],idx=[];
     sides.forEach(([a,b],i)=>{
@@ -136,10 +134,12 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card
     geo.setIndex(idx);geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
     const mat=top.clone();mat.side=T.DoubleSide;
+    seams.push(mat);
     const o=mesh(root,geo,mat);o.rotation.x=-Math.PI/2;
     return geo;
   }
   const bands=[bridge(0),bridge(-depth)];
+  const appearance=machineFinish('wire',{blank:[top,edge,erosion,rim,...seams],chuck:[top,...seams]});
   // Узкая матовая кайма проявляется только за электродом. После отделения
   // сердцевины на плите остаётся внешняя кромка замкнутого контура.
   const traces=[0,1].map(side=>{
@@ -178,6 +178,13 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card
   mesh(halo,new T.SphereGeometry(.55,10,8),bright);
   const glow=new T.PointLight(0xff982f,65,10,2);
   halo.add(glow);glow.position.y=1.7;
+  const mist=document.createElement('canvas');
+  mist.width=mist.height=64;
+  const brush=mist.getContext('2d'),light=brush.createRadialGradient(32,32,1,32,32,32);
+  for(const [at,color] of [[0,'#fffffd'],[.13,'#fff6b8bf'],[.35,'#ffa64868'],[1,'#ff630000']])light.addColorStop(at,color);
+  brush.fillStyle=light;brush.fillRect(0,0,64,64);
+  const bloom=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(mist),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));
+  halo.add(bloom);bloom.position.y=.6;
   const sparks=Array.from({length:11},()=>cyl(halo,bright,.047,1,0,0,0,'y',5));
   const flush=new T.MeshStandardMaterial({color:0xb3dbf2,transparent:true,depthWrite:false,
     opacity:.23,roughness:.12,metalness:.08,envMapIntensity:1.75});
@@ -186,14 +193,22 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card
   mesh(jets,new T.CylinderGeometry(2.4,1.48,13,20),flush,0,-depth-6.5,0);
   const air=flush.clone();air.opacity=.66;air.color.setHex(0xe4f6ff);
   const bubbles=instances(jets,new T.SphereGeometry(1,7,5),air,38);
+  const water=flush.clone();water.opacity=.14;
+  mesh(jets,new T.CylinderGeometry(11,10,.12,48),water,0,.1,0);
+  const waves=Array.from({length:4},()=>{
+    const ring=mesh(jets,new T.TorusGeometry(1,.018,6,40),air.clone(),0,.22,0);
+    ring.rotation.x=Math.PI/2;
+    return ring;
+  });
   return {
+    spraying:t=>t>.012&&t<.895,
     duration:21,camera:{width:181,pitch:.84,yaw:.33,target:[0,1,0],
       operator:{yaw:.02,pitch:.42,zoom:1.1},
       cut:{yaw:.53,pitch:.52,zoom:4.05,track:true,offset:new T.Vector3(0,3,0)},
       tool:{yaw:-.74,pitch:.83,zoom:2.35,track:true,offset:new T.Vector3(0,4,0)},
       sequence:['operator','tool','cut','wide']},
     phases:[{at:0,name:'Заход'},{at:.085,name:'Рез по контуру'},{at:.83,name:'Замыкание'},{at:.91,name:'Вырез'}],
-    update(t,angle,moving){
+    update(t,angle,moving,settings={alloy:card?.material}){
       const clamp=x=>Math.max(0,Math.min(1,x));
       const d=t<.085?run*(t/.085):run+(total-run)*clamp((t-.085)/.81);
       let i=1;
@@ -202,6 +217,7 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card
       const p=pts[i-1].clone().lerp(pts[i],f);
       if(t<.085)p.y=9+11*t/.085;
       rig.position.set(p.x,0,-p.y);
+      appearance(settings,[p.x,13,-p.y],t*21);
       for(const g of bands)g.setDrawRange((i-1)*6,t>=.895?0:(pts.length-i)*6);
       const cut=t>.012&&t<.895;
       const passed=Math.max(0,i-1-(i>leadEnd?1:0));
@@ -212,11 +228,20 @@ window.createCncWire=({T,root,metal,group,mesh,box,cyl,bolt,instances,rand},card
         o.geometry.setDrawRange(start*6,(passed-start)*6);
       });
       jets.visible=cut;
+      const flash=.5+.3*Math.sin(t*426)+.2*Math.sin(1020*t);
+      glow.intensity=24+110*flash;
+      bloom.scale.setScalar(5+11*flash);
+      bloom.material.opacity=.35+.55*flash;
+      waves.forEach((ring,j)=>{
+        const f=(t*26+j*.25)%1;
+        ring.scale.setScalar(2.2+8.8*f);
+        ring.material.opacity=.49*(1-f)**2;
+      });
       filament.position.x=cut&&moving ? .024*Math.sin(t*1438) : 0;
       if(cut)bubbles.update((o,j)=>{
         const f=(t*(25+j%9)+.618*j)%1,theta=j*2.39+f*.79;
-        const r=1+f*(1.9+j%4);
-        o.position.set(r*Math.cos(theta),.4+f*(4+j%9),r*Math.sin(theta));
+        const r=j%3?1+f*1.1:2.4+f*8.6;
+        o.position.set(r*Math.cos(theta),j%3?12.4-12*f:.36+f*(1-f)*(1+j%7),r*Math.sin(theta));
         o.scale.setScalar((.19+j%5*.076)*Math.sin(Math.PI*f)**.4);
       });
       const lift=clamp((t-.895)/.06);

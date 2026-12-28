@@ -141,6 +141,19 @@
         <div class="ct-column"><div class="ct-view">
           <canvas aria-label="Плеер. Нажми на крышку, клавишу, штекер или кассету. Потяни за корпус для поворота."></canvas>
           <div class="ct-hint" hidden></div>
+          <div class="ct-feed" hidden>
+            <label>Сдвинь кассету вверх или доведи ползунок до конца
+              <input aria-label="Вставить кассету" type="range" min="0" max="100" value="0">
+            </label>
+            <button type="button" class="ct-cancel">Отмена</button>
+          </div>
+          <div class="ct-wind" hidden title="Намотка ленты на приёмную катушку">
+            <svg width="61" height="28" viewBox="0 0 61 28" aria-hidden="true">
+              <g fill="#382616" stroke="#dc9d58" stroke-width="1.25"><circle cx="14" cy="14"/><circle cx="47" cy="14"/></g>
+              <path d="M14 14H47" stroke="#dc9d58"/>
+              <g fill="#1e1a15" stroke="#dcc9a3" stroke-width="2.5" stroke-dasharray="3.1 1.6"><circle cx="14" cy="14" r="4.5"/><circle cx="47" cy="14" r="4.5"/></g>
+            </svg><span></span>
+          </div>
           <div class="ct-buffer" role="status" hidden><span></span><progress class="vm-progress" aria-label="Загрузка плеера"></progress></div>
           <button type="button" data-act="center" title="Вернуть исходный ракурс" aria-label="Сбросить вид">↺</button>
         </div></div>
@@ -154,6 +167,7 @@
           <div class="ct-guide"><span class="ct-mode" role="status"></span><span class="ct-time"></span></div>
           <div class="ct-playlist" aria-label="Песни на стороне"></div>
           <div class="ct-library" id="ct-library" aria-label="Доступные кассеты" hidden></div>
+          <label class="ct-manual" hidden><input type="checkbox"> Вставить вручную</label>
           <div class="ct-tones" role="group" aria-label="Сравнить звучание на одной записи">
             <div class="ct-tones-label">Звучание <span>Сравнить A/B</span></div>
             ${['A','B'].map((slot,i)=>`<div class="ct-preset">
@@ -735,6 +749,7 @@
     }
 
     function clickDeck(action, browse = false) {
+        if(player.feed!=null)return;
         if (!player.visible || !player.ready || player.motion || player.handWinding) return;
         endSeek();
         if(action==='jack'){
@@ -762,6 +777,11 @@
             loadTape(tape);
             deck.label();
             if (player.visible) {
+                if($('.ct-manual input').checked){
+                  player.feed=0;feed.value='0';inspection.reset();deck.center();
+                  updateDisplay();feed.focus({preventScroll:true});
+                  stage.scrollIntoView({block:'center',behavior:'instant'});return;
+                }
                 effect(player.sounds.cassetteInsert);
                 deck.move('insert', 520);
             }
@@ -773,6 +793,33 @@
         updateDisplay();
     }
 
+    const feed=$('.ct-feed input'),screen=$('.ct-feed');
+    let grasp;
+    function feedTape(v){
+      if(player.feed==null)return;
+      feed.value=String(clamp(Math.round(v),0,100));
+      player.feed=feed.valueAsNumber/100;
+      if(player.feed===1){
+        player.feed=null;grasp=null;
+        effect(player.sounds.cassetteInsert);
+        door(false,()=>{updateDisplay();btn('eject').focus({preventScroll:true})});
+        updateDisplay();
+      }
+    }
+    feed.oninput=()=>feedTape(feed.valueAsNumber);
+    screen.onpointerdown=e=>{
+      if(e.target!==screen||e.button!==0||!e.isPrimary)return;
+      screen.setPointerCapture(e.pointerId);
+      grasp={id:e.pointerId,y:e.clientY,start:feed.valueAsNumber};
+    };
+    screen.onpointermove=e=>{
+      if(grasp&&grasp.id===e.pointerId)feedTape(grasp.start+100*(grasp.y-e.clientY)/Math.min(155,screen.clientHeight*.46));
+    };
+    screen.onlostpointercapture=screen.onpointercancel=()=>{grasp=null};
+    $('.ct-cancel').onclick=()=>{
+      player.feed=null;grasp=null;unloadTape();library();
+      list.querySelector('button')?.focus({preventScroll:true});
+    };
     function populateLibrary(){
       for(const tape of catalogue.slice(list.childElementCount)){
         const b=text('button','ct-choice','');
@@ -813,7 +860,17 @@
       const time=$('.ct-time'),value=track&&!player.motion&&list.hidden?
         clock(seconds)+' / '+clock(track.duration):'';
       if(time.textContent!==value)time.textContent=value;
-      $('.ct-progress i').style.transform='scaleX('+clamp(player.progress,0,1)+')';
+      const progress=clamp(player.progress,0,1),wind=$('.ct-wind');
+      $('.ct-progress i').style.transform='scaleX('+progress+')';
+      wind.hidden=!track||!!player.motion||!list.hidden;
+      if(!wind.hidden&&wind.dataset.fraction!==progress.toFixed(4)){
+        wind.dataset.fraction=progress.toFixed(4);
+        const [left,right]=wind.querySelectorAll('circle');
+        // Площадь кольца пропорциональна длине ленты, как в 3D-модели.
+        const radius=x=>Math.sqrt(6**2+(13**2-6**2)*x).toFixed(2);
+        left.setAttribute('r',radius(1-progress));right.setAttribute('r',radius(progress));
+        wind.querySelector('span').textContent=Math.round(progress*100)+'%';
+      }
       Array.from(playlist.children).forEach((el,i)=>el.setAttribute('aria-current',String(i===index)));
     }
     function updateDisplay(){
@@ -821,7 +878,10 @@
       atmosphere.sync(player);
       const {tape,lid,motion,playing,loading,finished,side,track,volume,pauseLocked,error}=player;
       updateBuffer();
-      const blocked=!player.ready||!!motion||player.handWinding;
+      const blocked=!player.ready||!!motion||player.handWinding||player.feed!=null;
+      screen.hidden=player.feed==null;
+      $('.ct-manual').hidden=list.hidden;
+      $('.ct-manual input').disabled=blocked;
       $('.ct-tones').hidden=!list.hidden;
       for(const b of node.querySelectorAll('[data-slot]')){
         const slot=+b.dataset.slot;
@@ -858,7 +918,7 @@
       const mode=$('.ct-mode');
       const moving={remove:'Извлечение…',insert:'Установка…',flip:'Переворот…',lid:lid?'Открытие…':'Закрытие…'};
       const message=!player.ready?'Загрузка плеера…':motion?moving[motion.kind]:error?error:
-        !list.hidden?'Кассеты':!tape?'Выбери кассету':lid?'Крути бобины вручную':finished?
+        player.feed!=null?'Вставь кассету':!list.hidden?'Кассеты':!tape?'Выбери кассету':lid?'Крути бобины вручную':finished?
         (doubleSided()?'Конец стороны. Переверни кассету.':'Конец записи'):
         loading?'Загрузка…':playing?'Играет':player.audio||player.seconds?'Пауза':'Готово';
       if(message!==mode.textContent)mode.textContent=message;
@@ -972,7 +1032,7 @@
       if(!b||b.disabled||!player.visible)return;
       if(skipClick===b&&e.detail){skipClick=null;return;}
       if(b.dataset.act==='center'){inspection.reset();deck.center();return;}
-      if(!player.ready||player.motion||player.handWinding)return;
+      if(!player.ready||player.motion||player.handWinding||player.feed!=null)return;
       if(b.dataset.slot!==undefined)return compare(+b.dataset.slot);
       if(b.dataset.tape){
         const tape=catalogue.find(t=>t.id===b.dataset.tape);

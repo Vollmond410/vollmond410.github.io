@@ -1,5 +1,5 @@
 // Учебная выборка закрытого паза. X вдоль плиты, Y вверх, Z к зрителю.
-window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,rand}) => {
+window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,rand,live,machineFinish,swarfTray}) => {
   const steel=metal(0x889299,.32), iron=metal(0x303b48,.47,.54);
   const dark=metal(0x191f24,.4,.58), black=metal(0x070b10,.75,.22);
   const shine=metal(0xe4e7e9,.22,.85), alloy=metal(0xb8c1c6,.35,.72);
@@ -61,14 +61,14 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,
     return mat;
   }
   const skin=finish(false), floor=finish(true);
-  const flank=metal(0x667684,.39,.68);
+  const flank=metal(0x667684,.39,.68),stockSide=alloy.clone(),boreWall=steel.clone();
   const xMax=65, zMax=30, radius=8, limit=39;
   // Боковая поверхность без крышки. Фаска на наружных рёбрах.
   const outline=[[61,-30],[65,-26],[65,26],[61,30],[-61,30],[-65,26],[-65,-26],[-61,-30]];
   const profile=new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z)));
   const wall=new T.ExtrudeGeometry(profile,{depth:9,bevelEnabled:false});
   wall.rotateX(-Math.PI/2);
-  mesh(root,wall,alloy,0,-19,0);
+  mesh(root,wall,stockSide,0,-19,0);
   const edgePoints=[];
   for(let i=0;i<outline.length;i++){
     const [x,z]=outline[i],[u,v]=outline[(i+1)%outline.length];
@@ -77,7 +77,7 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,
   const edgeGeo=new T.BufferGeometry();
   edgeGeo.setAttribute('position',new T.Float32BufferAttribute(edgePoints,3));
   edgeGeo.computeVertexNormals();
-  mesh(root,edgeGeo,alloy);
+  mesh(root,edgeGeo,stockSide);
 
   // Поля по сторонам от паза с четырьмя предварительно обработанными отверстиями.
   const uvX=x=>x/(2*xMax)+.5,uvZ=z=>z/(2*zMax)+.5;
@@ -91,7 +91,7 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,
       shape.holes.push(hole);
       const bore=new T.LatheGeometry([[4.8,0],[4.4,-.4],[4.4,-2.4],[2.65,-2.4],[2.65,-9.99]]
         .map(p=>new T.Vector2(...p)),48);
-      mesh(root,bore,steel,x,0,z);
+      mesh(root,bore,boreWall,x,0,z);
       cyl(root,black,2.7,.1,x,-9.7,z);
     }
     const cap=new T.ShapeGeometry(shape,24);
@@ -182,9 +182,11 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,
   }
   turned(steel,[[12,43],[12,47],[16,59],[16,62],[23,62],[24,63],[24,67],[22,68],[22,70],[24,71],[24,75],[23,76],[19,76],[19,82]]);
   cyl(spindle,shine,16.25,.84,0,60,0);
-  cyl(spindle,iron,31,48,0,106,0);
-  cyl(spindle,alloy,30,2,0,82,0);
-  cyl(spindle,dark,27,3,0,80,0);
+  const quill=group(root);
+  cyl(quill,iron,31,48,0,106,0);
+  cyl(quill,dark,28,95,0,177,0);
+  cyl(quill,alloy,30,2,0,82,0);
+  cyl(quill,dark,27,3,0,80,0);
 
   // Переменный радиус вдоль дуги зуба даёт винтовую канавку и узкую ленточку.
   const tooth=[[0,8],[.08,8],[.28,7.25],[.52,5.35],[.7,4.9],[.85,5.4],[1,8]];
@@ -214,13 +216,103 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,
     box(toothEnd,nitride,7.7,.32,.82,4,.16,.29,.12);
   }
 
+  // Учебный двухзахватный механизм. Оба инструмента одного диаметра,
+  // с разным покрытием. Магазин подаёт второй инструмент в гнездо слева.
+  const changer=group(root),rack=group(changer,-135,0,0),arm=group(changer,-15,94,0);
+  const secondTool=spindle.clone();
+  root.add(secondTool);
+  const carbide=metal(0x9caeca,.24,.8);
+  secondTool.traverse(o=>{if(o.material===nitride)o.material=carbide});
+  for(const tool of [spindle,secondTool]){
+    cyl(tool,tool===spindle?nitride:carbide,16.3,3,0,33,0);
+    cyl(tool,alloy,12,10,0,85,0);
+  }
+  cyl(rack,iron,92,11,0,116,0,'y',64);
+  cyl(rack,steel,92.4,1.8,0,112,0,'y',64);
+  cyl(rack,dark,31,30,0,121,0);
+  cyl(rack,steel,28,92,0,178,0);
+  cyl(rack,alloy,18,3,0,105,0);
+  for(let i=0;i<6;i++){
+    const socket=group(rack);
+    socket.rotation.y=tau*i/6;
+    cyl(socket,steel,24,9,66,108,0);
+    cyl(socket,black,20,2,66,103,0);
+    if(i){
+      cyl(socket,alloy,19,21,66,93,0);
+      cyl(socket,dark,14,24,66,71,0);
+      cyl(socket,i%2?steel:bronze,4+i%4,19+3*i,66,50-1.5*i,0);
+    }
+  }
+  const safety=metal(0xff8c22,.48,.26);
+  const piston=cyl(changer,iron,13,149,-15,175,0);
+  cyl(arm,steel,17,14,0,0,0);
+  cyl(arm,dark,12,3,0,-8,0);
+  bolt(arm,0,-9,0,6);
+  const grips=sides.map(side=>{
+    const half=group(arm);
+    half.rotation.y=side>0?0:Math.PI;
+    box(half,safety,34,8,14,20,0,0,.8);
+    const grip=group(half,54,0,0);
+    // Дуга обхватывает кольцевой паз оправки с боковой стороны.
+    const collar=new T.TorusGeometry(24.2,2.4,8,36,Math.PI);
+    collar.rotateX(-Math.PI/2);
+    mesh(grip,collar,iron);
+    for(const s of sides)box(grip,steel,4.6,4.6,10,s*24,0,0,.4);
+    return grip;
+  });
+  const smooth=(u,a,b)=>{const k=ramp(u,a,b);return k*k*(3-2*k)};
+  function exchange(u,x,y,angle){
+    const swapping=u>0&&u<1;
+    changer.visible=swapping;
+    if(!swapping){
+      const current=u===1?secondTool:spindle;
+      spindle.visible=current===spindle;
+      secondTool.visible=current===secondTool;
+      current.position.set(x,y,0);
+      current.rotation.y=angle;
+      quill.position.copy(current.position);
+      return;
+    }
+    spindle.visible=secondTool.visible=true;
+    const raised=smooth(u,0,.19)-smooth(u,.81,1);
+    const free=smooth(u,.29,.39)-smooth(u,.61,.71);
+    const swivel=Math.PI*smooth(u,.39,.61);
+    const reach=smooth(u,.19,.29)-smooth(u,.71,.81);
+    const top=y+raised*(25-y);
+    const retreat=(1-raised)*135;
+    quill.position.set(39,top+free*23,0);
+    arm.rotation.y=swivel+(.5*Math.PI)*(1-reach);
+    arm.position.y=94+retreat;
+    piston.position.y=175+retreat;
+    for(const grip of grips)grip.position.z=-6*(1-reach);
+    rack.rotation.y=tau/6*(1-smooth(u,0,.19)-smooth(u,.81,1));
+    rack.position.y=free*23+retreat;
+    const dx=Math.cos(rack.rotation.y)*66-135,dz=-Math.sin(rack.rotation.y)*66;
+    const docked=u<.5?spindle:secondTool,parked=u<.5?secondTool:spindle;
+    if(u<=.39||u>=.61){
+      docked.position.set(39,top,0);
+      parked.position.set(dx,25+retreat,dz);
+    }else{
+      const x=54*Math.cos(swivel),z=-54*Math.sin(swivel);
+      spindle.position.set(-15+x,25,z);
+      secondTool.position.set(-15-x,25,-z);
+    }
+    spindle.rotation.y=secondTool.rotation.y=swivel;
+    return u<.19?'Подача из магазина':u<.29?'Захват':u<.39?'Расфиксация':
+      u<.61?'Обмен оправок':u<.71?'Зажим':u<.81?'Освобождение':'Возврат к пазу';
+  }
+
   // Короткие завитки. Фазы зависят от позиции на шкале, а не от порядка кадров.
   const curl=new T.CatmullRomCurve3(Array.from({length:13},(_,i)=>new T.Vector3(
     Math.sin(i*.65)*.63,i*.15,Math.cos(i*.65)*.63)));
   const curls=new T.TubeGeometry(curl,14,.18,4);
-  const chips=Array.from({length:18},(_,i)=>mesh(root,curls,i%3?shine:steel));
+  const swarf=shine.clone(),fragments=carbide.clone();
+  const chips=Array.from({length:18},(_,i)=>mesh(root,curls,i%3?swarf:fragments));
+  const tray=swarfTray(root,curls,swarf,106,-42);
+  const appearance=machineFinish('mill',{blank:[stockSide,boreWall,flank,skin],
+    polished:[floor],chuck:[skin],shavings:[swarf,fragments]});
   // На обратном проходе порядок осаждения завитков меняется вместе с подачей.
-  const heap=instances(root,curls,shine,154,(o,i,n)=>{
+  const heap=instances(root,curls,swarf,154,(o,i,n)=>{
     const x=limit*(1-2*Math.abs(i*2/n-1)),side=i%2?1:-1;
     o.position.set(x+rand()*11-5.5,.75+rand()*.32,side*(11+rand()*15));
     o.rotation.set(Math.PI/2,rand()*tau,rand()*tau,'YXZ');
@@ -236,40 +328,59 @@ window.createCncMill = ({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,
   });
   let prev=-1;
   const ramp=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
-  const phases=[
+  // Во время смены координаты паза и объём снятого материала постоянны.
+  // Покадровый резервный просмотр сохраняет прежнюю шкалу.
+  const duration=live?30:22,start=.49*22/duration,end=start+(duration-22)/duration;
+  const phases=live?[
+    {at:0,name:'Подвод'},{at:.08*22/duration,name:'Проход 1'},
+    {at:start,preview:start+.2*(end-start),name:'Смена'},{at:end,name:'Проход 2'},{at:1-.10*22/duration,name:'Отвод'}
+  ]:[
     {at:0,name:'Подвод'},
     {at:.08,name:'Первый проход'},
     {at:.49,name:'Второй проход'},
     {at:.90,name:'Отвод'}
   ];
   return {
+    spraying:t=>t>=.08*22/duration&&t<1-.1*22/duration&&!(t>=start&&t<end),
     camera:{target:[0,4,0],width:202,yaw:.29,pitch:.76,
+      tray:tray.camera,
       operator:{yaw:-.12,pitch:.36,zoom:1.14},
       cut:{yaw:.47,pitch:.66,zoom:3.26,track:true,offset:new T.Vector3(2,2,3)},
       tool:{yaw:0,pitch:.9,zoom:2.08,track:true,offset:new T.Vector3(0,6,0)},
-      sequence:['operator','tool','cut','wide']},
-    duration:22, phases,
-    update(t,angle,playing){
+      exchange:{yaw:.49,pitch:.28,zoom:.49,target:[-27,77,0]},
+      sequence:live?['operator','tool','exchange','cut','wide']:['operator','tool','cut','wide']},
+    duration, phases,
+    update(progress,angle,playing,settings={}){
+      const changing=live&&progress>=start&&progress<end;
+      const u=live?ramp(progress,start,end):0;
+      const t=changing ? .49 : (progress*duration-u*8)/22;
       const x1=limit*(2*ramp(t,.14,.49)-1), x2=limit*(1-2*ramp(t,.55,.90));
       const d1=3*ramp(t,.08,.14),d2=3*ramp(t,.49,.55);
       const x=t<.49?x1:x2,y=15*(1-ramp(t,0,.08))-d1-d2+23*ramp(t,.90,.98);
       if(t!==prev){stock(x1,x2,d1,d2);prev=t;}
-      const cut=t>=.08&&t<.90;
+      const cut=!changing&&t>=.08&&t<.90;
       const vibration=playing&&cut ? .056*Math.sin(2012*t) : 0;
-      spindle.position.set(x+vibration,y,vibration*.45);
-      spindle.rotation.y=angle;
+      const operation=exchange(u,x+vibration,y,angle);
       heap.count=Math.round(heap.instanceMatrix.count*(ramp(t,.14,.49)+ramp(t,.55,.9))/2);
-      spray(t,cut,x,.18,8.45);
+      const clear=smooth(u,0,.19)-smooth(u,.81,1);
+      spray(t,cut&&settings.cooling!==false,x+70*clear,.18+28*clear,8.45);
+      appearance(settings,[x,y+28*clear,0],progress*duration,angle);
       chips.forEach((c,i)=>{
-        c.visible=playing&&cut;
+        c.visible=cut;
         if(!c.visible)return;
-        const f=(t*73+i*.618)%1,dir=i*2.4+t*5,r=8.5+f*(7+i%9);
-        c.position.set(x+r*Math.cos(dir),.65+f*(1-f)*(10+i%6*4),r*Math.sin(dir));
+        const age=(t-(t<.49 ? .08 : .49))*56,f=(age+i*.618)%1;
+        const dir=i*2.4+Math.floor(age+i*.618)*1.41,r=7.8+f*(11+i%11);
+        c.visible=age>=f;
+        c.position.set(x+r*Math.cos(dir),.38+f*(1-f)*(19+i%6*5),r*Math.sin(dir));
         c.rotation.set(i*2+f*7,dir+f*8,i-f*4);
+        c.scale.setScalar(Math.min(1.25,f*12,(1-f)*14));
       });
       const turn=ramp(t,.49,.55);
+      const mm3=d1*(16*(x1+39)+Math.PI*64)+d2*(16*(39-x2)+Math.PI*64);
+      tray.update(mm3/(6*(16*78+Math.PI*64)),cut,progress*duration);
       return {point:[x,Math.max(0,y),0],cut,heading:-.98+1.96*turn*turn*(3-2*turn),
-        readout:'Глубина '+(d1+d2).toFixed(1).replace('.',',')+' мм'};
+        operation,changing,sourceTime:t,removed:mm3/1000,
+        readout:changing?'T01 → T02':'Глубина '+(d1+d2).toFixed(1).replace('.',',')+' мм'};
     }
   };
 };

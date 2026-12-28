@@ -20,6 +20,19 @@
 .cn-tabs,.cn-phases{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
 .cn-tabs button,.cn-phases button{border:0;border-bottom:2px solid transparent;min-height:43px;background:#141719}
 .cn-tabs button{font-size:clamp(16px,2.65cqw,20px)}
+.cn-stock{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;gap:8px;border-block-end:1px solid var(--cn-line)}
+.cn-stock>div{display:flex;flex-wrap:wrap;gap:5px}
+.cn-stock button{font-size:15px;min-height:33px;padding:4px 10px}
+.cn-stock button[aria-pressed=true]{background:color-mix(in srgb,var(--cn-tone) 10%,var(--cn-back))}
+.cn-stock button[data-cool]{flex:none;min-width:108px}
+.cn-stock button[data-alloy]::before{content:'';width:14px;height:14px;border-radius:50%;background:linear-gradient(145deg,#0009 12%,#fff9 39%,transparent 57%,#0007 94%),var(--cn-sample);box-shadow:inset 0 0 0 1px #fff3}
+@container(max-width:570px){
+  .cn-stock{padding:5px}
+  .cn-stock>div{flex:1;display:grid;grid-template-columns:repeat(2,1fr)}
+  .cn-stock button{font-size:14px;gap:5px;padding:5px 3px}
+  .cn-stock button[data-cool]{flex-direction:column;min-width:73px;align-self:stretch}
+}
+@container(max-width:305px){.cn-stock button[data-alloy]::before{display:none}}
 .cn-card{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--cn-line);padding:8px 12px}
 .cn-card div{flex:1 1 190px}
 .cn-card small{color:#aeb8c2;font-size:14px}
@@ -38,6 +51,14 @@
 .cn-view canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%;touch-action:none;cursor:grab}
 .cn-view canvas:active{cursor:grabbing}
 .cn-view canvas+canvas{object-fit:contain;touch-action:auto;cursor:default}
+.cn-removed{position:absolute;top:10px;right:10px;background:#0b0f13db;color:#edf6fb;padding:5px 9px;border-left:2px solid var(--cn-tone);font-size:15px;pointer-events:none}
+.cn-glass{position:absolute;isolation:isolate;inset:0;pointer-events:none;overflow:hidden;border:7px solid #293138;box-shadow:inset 0 0 0 3px #090f14,inset 0 0 0 4px #64727c,inset 0 0 30px 7px #03070be6;
+  background:linear-gradient(112deg,#9fdbff13 14%,#e0f6ff20 14.3% 16%,transparent 16.3% 17%,#e0f6ff18 17.3% 23%,transparent 23.3% 69%,#ceedff14 69.3% 72%,transparent 72.3%),#91c3db0b}
+.cn-glass::before,.cn-glass::after{content:'';position:absolute;inset:0 auto 0 0;width:17px;background:radial-gradient(circle,#11171d 0 2px,#7b838c 2.5px 3.5px,#14191e 4px,transparent 5px) center 0 / 100% 33.33%,linear-gradient(90deg,#181d22,#47505a,#1e2329)}
+.cn-glass::after{left:auto;right:0}
+.cn-glass:not([hidden])~.cn-camera{left:25px}
+.cn-glass:not([hidden])~.cn-tools{right:25px}
+.cn-glass:not([hidden])~.cn-removed{right:25px}
 .cn-tools,.cn-camera{position:absolute;bottom:10px;display:flex;gap:4px}
 .cn-tools{right:10px}
 .cn-camera{left:10px;align-items:center;max-width:calc(100% - 155px)}
@@ -62,6 +83,9 @@
   .cn-tabs{grid-template-columns:1fr 1.05fr 1.37fr}
   .cn-tabs button,.cn-phases button{font-size:clamp(13px,4cqw,16px);padding-inline:1px}
   .cn-phases:has(button:nth-child(4)){grid-auto-flow:row;grid-template-columns:1fr 1fr}
+  .cn-phases button:nth-child(5){grid-column:span 2}
+  .cn-glass:not([hidden])~.cn-camera{max-width:calc(100% - 190px)}
+  .cn-view:has(.vi-adjust:not([hidden])) .cn-removed{visibility:hidden}
   .cn-info,.cn-drive,.cn-rpm,.cn-tip{padding:6px 9px}
   .cn-info{gap:4px 10px;font-size:15px}
   .cn-info span{width:100%}

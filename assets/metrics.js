@@ -76,6 +76,9 @@
     function render(){
       const a=from.selectedIndex,b=to.selectedIndex;
       const first=series[a],last=series[b];
+      // Подложка отмечает интервал, даже если период Б раньше периода А.
+      bars.style.setProperty('--start',100*Math.min(a,b)/series.length+'%');
+      bars.style.setProperty('--span',100*(1+Math.abs(a-b))/series.length+'%');
       slider.value=b;
       slider.setAttribute('aria-valuetext',last.label+' · '+num(last.commits));
       [...bars.children].forEach((el,i)=>{
@@ -106,6 +109,16 @@
     }
     function setup(){
       stop();
+      // При укрупнении шкалы отталкиваемся от видимой вершины каждого года.
+      // При обратном переходе все его месяцы стартуют с одной высоты.
+      const previous=new Map();
+      if(!panel.hidden && !reduced.matches && !document.documentElement.classList.contains('paused')){
+        [...bars.children].forEach((el,i)=>{
+          const year=series[i].year;
+          const height=parseFloat(getComputedStyle(el,'::before').height);
+          previous.set(year,Math.max(previous.get(year)||0,height));
+        });
+      }
       series=periods[mode.value];
       const labels=series.map(p=>p.label);
       $('.mx-partial').textContent=labels.at(-1).endsWith('*')?'* По '+date(series.at(-1).end)+' включительно.':'';
@@ -122,6 +135,10 @@
         bar.title=p.label+' · '+num(p.commits);
         bar.setAttribute('aria-label',bar.title);
         bar.style.setProperty('--level',100*p.commits/peak+'%');
+        if(previous.has(p.year)){
+          bar.style.setProperty('--previous',previous.get(p.year)+'px');
+          bar.classList.add('mx-rescale');
+        }
         bar.onclick=()=>choose(i);
         return bar;
       }));
@@ -198,6 +215,9 @@
         .map(id=>[id,id]):data.files.map(({id,label})=>[id,label]);
       rows.sort(([j],[k])=>(b[key][k]||0)-(b[key][j]||0));
       const table=$('.mx-table'),head=node('tr');
+      const oldShares=new Map([...table.tBodies[0].rows].map(tr=>[
+        tr.dataset.id,tr.cells[0].style.getPropertyValue('--share')
+      ]));
       for(const txt of [source?'Язык':'Категория','Файлы','Доля',...(source?['Строки']:[])]){
         const cell=node('th','',txt);
         cell.scope='col';
@@ -217,9 +237,15 @@
         tr.append(title);
         field(tr,n,n-old);
         if(id){
+          tr.dataset.id=id;
           const score=total?100*n/total:0;
           const previous=was?100*old/was:0;
           title.style.setProperty('--share',score+'%');
+          if(!panel.hidden && !reduced.matches && !document.documentElement.classList.contains('paused') &&
+              oldShares.size && oldShares.get(id)!==score+'%'){
+            title.style.setProperty('--previous',oldShares.get(id)||'0%');
+            title.classList.add('mx-rescale');
+          }
           field(tr,score,Math.round((score-previous)*10)/10,' %');
         }else tr.append(node('td','','—'));
         if(source){
@@ -237,21 +263,23 @@
       if(compare){
         const peak=Math.max(1,...history.map(r=>sum(r[key])));
         // Равный шаг по замерам, без интерполяции между днями.
-        if (chart.dataset.key!==key) {
-          chart.dataset.key=key;
-          chart.replaceChildren(...history.map((r,i)=>{
-            const count=sum(r[key]),bar=node('button','mx-sample');
+        if (!chart.childElementCount) {
+          chart.append(...labels.map((label,i)=>{
+            const bar=node('button','mx-sample');
             bar.type='button';
             bar.tabIndex=-1;
-            bar.title=labels[i]+' · '+num(count);
-            bar.setAttribute('aria-label',bar.title);
-            bar.style.setProperty('--level',100*count/peak+'%');
-            bar.append(node('b','',num(count)),node('i'),node('small','',labels[i].slice(0,5)));
+            bar.append(node('b'),node('i'),node('small','',label.slice(0,5)));
             bar.onclick=()=>{to.selectedIndex=i;draw();};
             return bar;
           }));
         }
+        chart.dataset.key=key;
         [...chart.children].forEach((el,i)=>{
+          const count=sum(history[i][key]);
+          el.title=labels[i]+' · '+num(count);
+          el.setAttribute('aria-label',el.title);
+          el.style.setProperty('--level',100*count/peak+'%');
+          el.firstChild.textContent=num(count);
           el.classList.toggle('mx-first',i===from.selectedIndex);
           el.classList.toggle('mx-current',i===to.selectedIndex);
         });
@@ -289,6 +317,9 @@
     panel.id='metrics';
     panel.hidden=true;
     panel.setAttribute('aria-label','Динамика проекта');
+    for(const name of ['animationend','animationcancel']){
+      panel.addEventListener(name,event=>event.target.classList.remove('mx-rescale'));
+    }
     panel.innerHTML=`
       <header class="mx-head">
         <h3>Сравнение периодов</h3>

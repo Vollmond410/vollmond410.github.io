@@ -243,7 +243,7 @@ window.createWorldStage=(host,id)=>{
       const step=Math.min(unit*2,length/d)/d;
       axis.sx=dx*step;axis.sy=dy*step;
       const end={x:clamp(a.x+dx*(1+16/d),20,w-20),y:clamp(a.y+dy*(1+16/d),20,h-20)};
-      button.hidden=!a.visible||!p.visible||a.x<0||a.x>w||a.y<0||a.y>h;move(button,end);
+      button.hidden=!a.visible||!p.visible||a.x<0||a.x>w||a.y<0||a.y>h||end.x<split*w;move(button,end);
     }
   }
   const lamps=Array.from({length:2},()=>{
@@ -282,6 +282,7 @@ window.createWorldStage=(host,id)=>{
     }
   }
   function assemble(spans=0){
+    if(bridge)bridge.root.visible=true;
     build={spans,start:null};
     refresh();
   }
@@ -291,15 +292,19 @@ window.createWorldStage=(host,id)=>{
     build.start??=now;
     const {spans,start}=build;
     const duration=spans?215:355,total=spans||stages.length;
-    const t=finish||reduce.matches?total:Math.min((now-start)/duration,total);
+    const t=finish?total:build.manual??(reduce.matches?total:Math.min((now-start)/duration,total));
     const phase=Math.min(Math.floor(t),total-1);
-    badge.hidden=t>=total;
+    badge.hidden=t>=total||build.manual!=null;
     badge.textContent=(phase+1)+' / '+total+' · '+(spans?'Пролёт':stages[phase]);
-    if(spans)bridge.show(phase+1);
+    if(spans){
+      bridge.root.visible=build.manual!==0;
+      bridge.show(build.manual!=null?Math.max(1,build.manual):phase+1);
+    }
     else{
       const rise=i=>{const f=clamp(t-i,0,1);return f*f*(3-2*f)};
-      soil.position.y=(rise(0)-1)*1.5;
+      soil.position.y=build.manual!=null?0:(rise(0)-1)*1.5;
       forest.scale.y=Math.max(.001,rise(4));forest.visible=t>4;
+      if(build.manual!=null){forest.scale.y=1;forest.visible=t>0}
       for(const obj of objects.values()){
         const f=rise(phases[obj.name]||1);
         obj.visible=f>0;
@@ -307,8 +312,13 @@ window.createWorldStage=(host,id)=>{
       }
       outline.visible=!!selected&&t>=total;
     }
-    if(t>=total)build=null;
+    if(t>=total||build.manual!=null)build=null;
     else refresh();
+  }
+  function step(n,spans=0){
+    build={spans,manual:n,start:null};
+    advance(performance.now());shadows();
+    return spans?(n?'Пролёт '+n:'Берега'):n?stages[n-1]:'Пустая площадка';
   }
   function refresh(){
     if(!raf&&!disposed)raf=requestAnimationFrame(()=>{raf=null;draw()});
@@ -353,6 +363,25 @@ window.createWorldStage=(host,id)=>{
     mark(key);
   }
   const view={};
+  let split=0;
+  // Два прохода с общей камерой и одним состоянием погоды. Слева остаётся
+  // только исходная площадка. Убираем также тени ещё не построенных объектов.
+  function compare(value){split=clamp(value,0,1);refresh()}
+  function drawBaseline(){
+    const hidden=[...objects.values(),bridge?.root,ring,gizmo,outline,ruler,ghost,...lamps].filter(o=>o?.visible);
+    const shadowsOn=renderer.shadowMap.enabled;
+    try{
+      hidden.forEach(o=>o.visible=false);
+      renderer.shadowMap.enabled=false;
+      renderer.setScissor(0,0,Math.round(canvas.width*split),canvas.height);
+      renderer.setScissorTest(true);
+      renderer.render(scene,camera);
+    }finally{
+      renderer.setScissorTest(false);
+      renderer.shadowMap.enabled=shadowsOn;
+      hidden.forEach(o=>o.visible=true);
+    }
+  }
   const reset=()=>{
     view.yaw=river?.39:workshop?.52:.43;
     view.pitch=river?.52:id==='shelter'?.8:workshop?.43:.64;
@@ -384,6 +413,7 @@ window.createWorldStage=(host,id)=>{
     advance(now);drawHelpers(w,h);lightLamps();
     if(weather?.update(dt,distance))refresh();
     renderer.render(scene,camera);
+    if(split)drawBaseline();
   }
   function turn(dx,dy){view.yaw+=dx;view.pitch=clamp(view.pitch+dy,.11,1.563);refresh()}
   function zoom(factor){view.zoom=clamp(view.zoom*factor,.62,3.8);refresh()}
@@ -428,5 +458,5 @@ window.createWorldStage=(host,id)=>{
     bridge?.dispose();kit.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
   }
   return {canvas,view,bridge,draw,refresh,reset,sync,mark,pick,groundAt,cursor,gate,turn,zoom,pan,focus,dispose,
-    axes,preview,nearest,assemble,shadows,finish:()=>advance(performance.now(),true),handles(value){handles=value;refresh()}};
+    axes,preview,nearest,assemble,step,stageCount:stages.length,shadows,compare,finish:()=>advance(performance.now(),true),handles(value){handles=value;refresh()}};
 };

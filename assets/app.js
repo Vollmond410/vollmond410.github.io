@@ -613,6 +613,12 @@
       stamp(sky,1143,186,320,295,.083*power);
       stamp(sky,820,679,278,147,.085*power);
       stamp(sky,1595,692,127,470,.076*power);
+      // Второй, отражённый свет от фасада. Плечо остаётся в тени капюшона.
+      stamp(sky,glowX<800?990:499,344,358,510,.17*power);
+      ctx.globalAlpha=.32*power;
+      const shade=ctx.createRadialGradient(1310,480,22,1310,480,168);
+      shade.addColorStop(0,'#000812');shade.addColorStop(1,'#00081200');
+      ctx.fillStyle=shade;ctx.fillRect(1138,316,344,343);
       ctx.restore();
     }
 
@@ -707,6 +713,13 @@
       const x=pass*34;
       ctx.globalAlpha=.54*depth;
       ctx.drawImage(train,0,0,152,26,x-126,-20,136,24);
+      for(let j=0;j<5;j++){
+        const px=x-118+4.4*j;
+        ctx.fillStyle=j%3?'#ffc582':'#e6f4ff';ctx.globalAlpha=.85*lights;
+        ctx.fillRect(px,-9,2.7,2.2);
+        stamp(warm,px,-8,12,10,.39*lights);
+        stamp(warm,px,6,6,12,.37*lights*(rainMix+sleetMix));
+      }
       ctx.globalAlpha=.53*depth*(rainMix+sleetMix);
       ctx.drawImage(train,0,26,152,14,x-126,4,136,11);
       ctx.globalAlpha=.45*lights;
@@ -736,6 +749,17 @@
     }
     function workshops(t,depth,night) {
       const dusk=night+.15*fogMix+.25*stormMix+.12*blizzardMix;
+      // Две независимые линии над технологическими переходами.
+      for(const [x,y,delay,d] of [[333,484,.15,1],[706,506,.34,-1]]){
+        for(let i=0;i<7;i++){
+          const lit=ramp(clamp01((dusk-delay-i*.033)*8))*depth*(1-powerDrop(t,3,i));
+          if(lit<.01)continue;
+          const u=x+i*d*17,v=y+d*i*.64;
+          stamp(warm,u,v,21,14,.41*lit);
+          stamp(sky,u,v,5,3,.84*lit);
+          stamp(warm,u,v+10,14,23,.18*lit);
+        }
+      }
       for(const [x,y,row,count,pitch] of shops) {
         const circuit=circuits[row],on=dusk>row*.11;
         if(on!==circuit.on){
@@ -1004,14 +1028,15 @@
 
     // Стая над градирнями. Фазы взмаха и короткие отрезки планирования разные.
     function birds(t) {
+      const flight=Math.floor((t+33)/46);
       const age=(t+33)%46;
       const visibility=(1-stormMix)*(1-snowMix)*(1-blizzardMix);
       if(age>13 || visibility<.01 || !inFrame(525,32,1110,207)) return;
       ctx.fillStyle='#121d25';
-      for(let i=0;i<6;i++) {
+      for(let i=0;i<4+flight%4;i++) {
         const s=age-i*.31;
         if(s<0 || s>11.4) continue;
-        const x=538+s*49, y=168-8*s+Math.sin(i*3.6)*17+8*Math.sin(.82*s+i);
+        const x=flight%2?1096-s*49:538+s*49, y=168-8*s+Math.sin(i*3.6+flight)*17+8*Math.sin(.82*s+i);
         const wing=Math.sin(15*s+i)*Math.max(0,Math.sin(2*s+i)) * 4 + 1;
         const span=5+i%3;
         ctx.globalAlpha=.83*Math.min(1,s,11.4-s)*visibility*(1-.55*fogMix);
@@ -1067,6 +1092,7 @@
       const loss=powerDrop(t,3);
       const lights=(.31+.57*night)*depth;
       const pass=(t+1.3)%31;
+      air.sky(t,night,clamp01(1-fogMix-rainMix-snowMix-sleetMix),stamp);
       towerSteam(t);
       lowFog(t,0);
       crane(950,209,.85,t*Math.PI/12+.19,depth,lights*(1-.65*powerDrop(t,1)));
@@ -1083,6 +1109,8 @@
         // Редкий сброс из пары соседних клапанов, с короткой второй струёй.
         vent(t-releaseAt,gust,861,432,1.56);
         vent(t-releaseAt-1.6,gust,823,408,1.24);
+        const release=t-releaseAt;
+        if(release>0&&release<4)stamp(warm,854,430,45,19,.63*Math.sin(release*Math.PI/4)*depth);
         birds(t);
       }
       lowFog(t,2);
@@ -1095,7 +1123,27 @@
           stamp(warm,x,y+7,9,10,.33*backup*(rainMix+sleetMix));
         }
       }
+      if(inFrame(650,520,960,574)){
+        // Редкие проходы дежурного по настилу, подальше от переднего плана.
+        const phase=(t+12)%81;
+        if(phase<34){
+          const x=657+phase*8.46,y=548+(x-656)*.034,step=Math.sin(phase*5.7);
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.globalAlpha=.78*depth*Math.min(1,phase,(34-phase)*.75);
+          ctx.fillStyle=ctx.strokeStyle='#182127';ctx.lineWidth=1.35;
+          ctx.beginPath();ctx.arc(.5,-11+.3*Math.abs(step),1.4,0,Math.PI*2);ctx.fill();
+          ctx.fillRect(-1.45,-9.6,3,5.1);
+          for(const d of [-1,1]){
+            ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(step*2*d,-.5);
+            ctx.moveTo(0,-9);ctx.lineTo(-step*2.15*d,-5.7);ctx.stroke();
+          }
+          ctx.fillStyle='#ffb268';ctx.fillRect(-1.45,-8,3,1);
+          ctx.restore();
+        }
+      }
       searchlight(t,night,lights*(1-loss),1-loss);
+      if(snowMix>.01) snowDrift(t,gust);
 
       // Первая дуга в просвете у труб видна и при портретном кадрировании.
       // Вторая — под настилом моста. У каждой свой местный свет и сноп искр.
@@ -1132,6 +1180,25 @@
     // эти точки остаются на ткани, даже когда мост уже за границей экрана.
     const seams=[[1110,174],[1146,137],[1182,112],[1215,102],[1248,103],[1284,118],
       [1005,493],[1034,467],[1066,448],[1092,423],[1119,404]];
+    function snowDrift(t,gust){
+      const wind=Math.abs(gust),strength=snowMix*clamp01((wind-.25)*1.6+.3*blizzardMix);
+      if(strength<.01)return;
+      ctx.save();
+      for(const [x,y] of [[688,232],[742,230],[854,290],[507,359]]){
+        const a=((t+.23*x)%4)/4;
+        stamp(fog,x+gust*(22+112*a),y-a*29,78+a*113,13+a*38,strength*.52*Math.sin(a*Math.PI));
+      }
+      ctx.translate(-(depthView?.x||0)/scale,-(depthView?.y||0)/scale);
+      ctx.fillStyle='#edf6ff';
+      for(let i=0;i<32;i++){
+        const a=(t+i*.69)%(3+i%4*.9);
+        if(a>1.45)continue;
+        const [x,y]=seams[i%seams.length],r=1+i%3*.65;
+        ctx.globalAlpha=strength*.9*Math.sin(a*2.16);
+        ctx.fillRect(x+gust*a*(44+i)+Math.sin(a*7+i)*4,y+a*(52*a-32-14*wind),r,r);
+      }
+      ctx.restore();
+    }
     function splashes(t) {
       ctx.save();
       ctx.translate(left-(depthView?.x||0),top-(depthView?.y||0));
@@ -1246,8 +1313,8 @@
 
     function glass(t,dt,rainMix,snowMix,sleetMix) {
       const wet=Math.min(1,rainMix+.74*sleetMix);
-      const damp=Math.min(1,wet+fogMix+.78*snowMix);
-      if(mode==='clear' || !damp) return resetGlass();
+      const damp=Math.min(1,Math.max(wet,wetness)+fogMix+.78*snowMix);
+      if(damp<.005) return resetGlass();
       if(!dew) prepareGlass();
       // Стираем только передний план. Слой стекла ограничен мегапикселем,
       // а для размытой маски достаточно одной пятой размера по каждой оси.
@@ -1274,7 +1341,8 @@
         film.globalAlpha=damp*(.44+.18*Math.sin(t*1.6+i*2.39));
         film.drawImage(bead,x,y,size,size*1.14);
       }
-      const count=wet ? Math.min(24,Math.ceil(width/76)+4) : 0;
+      air.refraction(film,t,dt,wet,width,height,left,top,scale);
+      const count=wet ? Math.floor(air.quality*Math.min(20,Math.ceil(width/90)+3)) : 0;
       for(let i=0;i<count;i++) {
         const age=(t+i*6.37+2.6)%(9+i*.31);
         if(age>6) continue;
@@ -1331,13 +1399,14 @@
     // Лёгкое движение камеры в порыв ветра. Фото, дождь и чертёж смещаем
     // синхронно, а граница сравнения и элементы управления остаются на месте.
     const hero=canvas.closest('.hero'), planes=[$('.landscape'),canvas,$('.engraving')];
+    const air=window.vmStudio.environment(hero,ctx,clouds);
     const depthView=window.mountHeroDepth?.(hero);
     let shifted=false,projected=false;
     function camera(t,gust,flash) {
       const active=running&&hero.dataset.view!=='draft'&&!hero.classList.contains('dragging');
       if(!active)depthView?.stop();
-      projected=active&&depthView?.draw({t,gust,width,height,left,top,scale,reflection,flash,
-        force:stormMix+blizzardMix+.35*rainMix+.3*sleetMix});
+      projected=active&&depthView?.draw({t,gust,width,height,left,top,scale,reflection,flash,wet:wetness,
+        force:stormMix+blizzardMix+.35*rainMix+.3*sleetMix,quality:air.quality});
       const power=(stormMix+blizzardMix*.7)*Math.max(0,Math.abs(gust)-.39);
       const moving=active&&power>0;
       if(!moving && !shifted) return;
@@ -1392,7 +1461,7 @@
         }
       }
       const amount=snowMix+.72*wet;
-      const n=Math.floor(flakes.length*(.77+.23*squall-.30*wet));
+      const n=Math.floor(flakes.length*air.quality*(.77+.23*squall-.30*wet));
       ctx.save();
       ctx.lineCap='round';
       ctx.strokeStyle='#e7f2fe';
@@ -1423,15 +1492,23 @@
       ctx.restore();
     }
 
+    let wetness=0;
     function draw(dt) {
       if (!width || !height) return;
       elapsed += dt;
       const storm = mode==='storm';
-      transition=running?Math.min(1,transition+dt/1.85):1;
+      const drying=mode==='clear';
+      transition=running?Math.min(1,transition+dt/(drying?4.8:2.4)):1;
       const mix=transition*transition*(3-2*transition);
-      const blend=i=>blendFrom[i]+(blendTo[i]-blendFrom[i])*mix;
+      const taper=clamp01(transition*1.9);
+      const blend=i=>{
+        const weight=!drying?mix:i===0?mix*mix:taper*taper*(3-2*taper);
+        return blendFrom[i]+(blendTo[i]-blendFrom[i])*weight;
+      };
       fogMix=blend(0);stormMix=blend(1);rainMix=blend(2);
       snowMix=blend(3);sleetMix=blend(4);blizzardMix=blend(5);
+      const water=clamp01(rainMix+sleetMix+stormMix);
+      wetness+= (water-wetness)*(running&&wetness>water?1-Math.exp(-dt*.62):1);
       steam=(steam+dt*(.089+.055*stormMix))%1;
       // Общий фронт ветра для осадков, пара, искр и тумана. Два неравных порыва за цикл.
       const t=elapsed;
@@ -1490,12 +1567,13 @@
       if (rainMix+sleetMix>.001) rainfall(t,dt,gust);
       if (snowMix+sleetMix>.001) snowfall(t,dt,gust);
       if (showGlass) glass(t,dt,rainMix,snowMix,sleetMix);
+      air.frost(width,height,dt,blizzardMix,running);
     }
 
     function rainfall(t,dt,gust) {
       if (running) splashes(t);
       const slope=.17+.17*stormMix+(.12+.09*stormMix)*gust;
-      const count=Math.floor(drops.length*(.58+.42*stormMix-.25*sleetMix));
+      const count=Math.floor(drops.length*air.quality*(.58+.42*stormMix-.25*sleetMix));
       ctx.globalAlpha = (.21+.08*stormMix)*(rainMix+.58*sleetMix);
       ctx.strokeStyle = '#d4e4f0';
       ctx.lineWidth = .74+.14*stormMix;
@@ -1528,6 +1606,7 @@
       frame = requestAnimationFrame(tick);
       const dt = now-last;
       if (dt<(fogMix===1 && mode==='fog'?62:32)) return;
+      if(fogMix<.99)air.sample(dt);
       last = now;
       window.vmChannel?.advanceDay(now);
       draw(Math.min(dt,100)/1000);
@@ -1760,7 +1839,7 @@
     window.addEventListener('hashchange',()=>observe(false,false));
     function refresh() {
       if(work.open && observing)observe(false,false);
-      const active = visible && !away && !document.hidden && !work.open;
+      const active = visible && !away && !document.hidden && !work.open && !$('#shot-viewer[open]');
       if (!active) openPanel(false);
       root.classList.toggle('paused',paused);
       if (!motionAllowed()) {
@@ -1826,7 +1905,7 @@
       next.classList.add('is-current');
       current.classList.remove('is-current');
       // Под уходящим кадром всегда непрозрачный снимок, даже между снегом и солнцем.
-      if(!initial)playEffect(current,[{opacity:1,zIndex:1},{opacity:0,zIndex:1}],1700,0,'ease-in-out');
+      if(!initial)playEffect(current,[{opacity:1,zIndex:1},{opacity:0,zIndex:1}],name==='clear'?4800:2400,0,'ease-in-out');
       hero.dispatchEvent(new Event('scenechange'));
     }
     function select(input,initial=false) {
@@ -1946,6 +2025,7 @@
     }
     new MutationObserver(refresh).observe(work,{attributes:true,attributeFilter:['open','data-example']});
     document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('galleryvisibility',refresh);
     window.addEventListener('pagehide',()=>{ away = true; refresh(); });
     window.addEventListener('pageshow',()=>{ away = false; refresh(); });
   }
@@ -2097,6 +2177,28 @@
 
   function revealDrawing(markProjects) {
     const hero=$('.hero'), grip=$('.split-grip');
+    const section=make('div','survey');
+    section.setAttribute('aria-hidden','true');
+    section.innerHTML='<svg viewBox="0 0 1670 942" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor"><g><path d="M624 433h193m-173-12v32m154-32v32m-155-11 13-16m129 15 13-16 M464 74v351l-57 52H267 M796 433l92-105h71"/><path stroke-dasharray="14 5 2 5" d="M719 147v369 M418 260h617 M955 553H1604"/></g><g><path d="M1383 256l84-78h132 M1476 339l89-31h57 M979 530l-52 57H824 M1468 676l80 64h70"/><circle cx="1383" cy="256" r="4"/><circle cx="979" cy="530" r="4"/><path stroke-dasharray="7 6" d="M1133 292A133 133 0 1 1 1375 265 M1433 462l-62 240"/></g></svg><span></span>';
+    $('.drawing').append(section);
+    const stencil=section.firstChild;
+    for (const [x,y,text] of [[704,425,'А–А'],[860,315,'Б–Б'],[1472,168,'В–В'],[833,577,'Г–Г']]){
+      const label=document.createElementNS(stencil.namespaceURI,'text');
+      label.setAttribute('x',x);
+      label.setAttribute('y',y);
+      label.textContent=text;
+      stencil.append(label);
+    }
+    function fitSurvey(){
+      const width=hero.clientWidth,height=hero.clientHeight;
+      const [x,y]=getComputedStyle($('.engraving')).objectPosition.split(' ').map(parseFloat);
+      const z=Math.max(width/1670,height/942);
+      Object.assign(stencil.style,{width:1670*z+'px',height:942*z+'px',
+        left:(width-1670*z)*x/100+'px',top:(height-942*z)*y/100+'px'});
+    }
+    if(window.ResizeObserver)new ResizeObserver(fitSurvey).observe(hero);
+    fitSurvey();
+    const readout=section.querySelector('span');
     scrollDrawing(hero,grip);
     const start=78;
     let value=start, drag=null;
@@ -2104,6 +2206,8 @@
       value=Math.max(0,Math.min(100,Math.round(valueIn)));
       hero.classList.toggle('switch-view',animate && !root.classList.contains('paused'));
       hero.style.setProperty('--split',value+'%');
+      readout.textContent='X '+String(value).padStart(3,'0')+'%';
+      section.classList.toggle('through',value<58);
       markProjects?.(value);
       if (value===100 || !value) hero.dataset.view=value?'photo':'draft';
       else delete hero.dataset.view;
@@ -2392,13 +2496,15 @@
       ],530,80*i,'ease-out'));
     });
     // Обложка и четыре эскиза. Подсветка мышью не сбрасывает ручной выбор.
-    let pinned=0, shown=0;
+    let pinned=0, shown=0, hoverTimer;
     launch.onclick=()=>{
       pinned=shown;
       cards[pinned-1]?.click();
     };
     function show(index) {
+      clearTimeout(hoverTimer);
       if (shown===index) return;
+      const switching=shown!==0;
       const sign=index<shown ? -1 : 1;
       shown=index;
       playEffect(counter,[{transform:'translateY('+sign*9+'px)',opacity:.25},{transform:'none',opacity:1}],220);
@@ -2410,14 +2516,14 @@
           {transform:'translateX('+(-sign*155)+'%)',opacity:0},
           {opacity:.85,offset:.21},{opacity:.6,offset:.74},
           {transform:'translateX('+(sign*155)+'%)',opacity:0}
-        ],780,0,'ease-in-out');
+        ],switching?270:650,0,'ease-in-out');
         // Линии эскиза наследуют длину штриха. Оси со своим пунктиром остаются на месте.
         playEffect(picture,[
           {strokeDasharray:'4 1400', stroke:'currentColor', opacity:.65},
           {strokeDasharray:'68 1400', opacity:1, offset:.36},
           {strokeDasharray:'280 1400', offset:.69},
           {strokeDasharray:'1400 0'}
-        ],680,cover.classList.contains('show-sketch')?0:80,'linear');
+        ],switching?210:510,switching?0:50,'linear');
       } else {
         loops?.clear();
         effects.get(picture)?.cancel();
@@ -2447,14 +2553,18 @@
     });
     cards.forEach((card,i)=>{
       card.addEventListener('pointerenter',e=>{
-        if(e.pointerType==='mouse') show(i+1);
+        clearTimeout(hoverTimer);
+        if(e.pointerType==='mouse')hoverTimer=setTimeout(()=>show(i+1),85);
       });
+      card.addEventListener('pointerleave',()=>clearTimeout(hoverTimer));
+      card.addEventListener('pointerdown',()=>show(i+1));
       card.addEventListener('focus',()=>{
         if (card.matches(':focus-visible')) show(i+1);
       });
       card.addEventListener('blur',e=>{ if(!$('#work').open && e.relatedTarget!==launch) show(pinned); });
     });
     function restore() {
+      clearTimeout(hoverTimer);
       if($('#work').open) return;
       const focus=cards.findIndex(card=>card.matches(':focus-visible'));
       show(focus>=0?focus+1:pinned);
@@ -2587,6 +2697,23 @@
     node.setAttribute('aria-hidden','true');
     node.innerHTML='<svg viewBox="0 0 300 260" stroke="currentColor" fill="none" stroke-width="1.6"><use/></svg>';
     node.querySelector('use').setAttribute('href','#draft-'+group);
+    // Первый слой — силуэт. Поверх него по очереди проступают узлы и мелкие детали.
+    const symbol=document.getElementById('draft-'+group);
+    if(symbol&&motionAllowed()){
+      const svg=node.firstChild;
+      svg.firstChild.setAttribute('opacity','.17');
+      const parts=[...symbol.children].filter(part=>part.localName!=='defs');
+      parts.forEach((source,index)=>{
+        const part=source.cloneNode(true);
+        part.removeAttribute('id');
+        part.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+        const layer=document.createElementNS(svg.namespaceURI,'g');
+        layer.classList.add('trace-part');
+        layer.style.setProperty('--build-delay',Math.round(index*720/parts.length)+'ms');
+        layer.append(part);
+        svg.append(layer);
+      });
+    }
     return node;
   }
   const builds=new WeakMap();
@@ -2631,8 +2758,9 @@
       if(!motionAllowed() || document.hidden || !canvas.isConnected)stop();
       else {
         canvas.dataset.build='wire';
+        playEffect(canvas,[{clipPath:'inset(0 0 90% 0)'},{clipPath:'inset(0)'}],240,0,'ease-out');
         entry.material=new T.MeshBasicMaterial({wireframe:true,color:0x8db4c5,transparent:true,opacity:.36});
-        timer=setTimeout(advance,190);
+        timer=setTimeout(advance,260);
         const skip=()=>{stop();redraw?.()};
         reduced.addEventListener('change',skip,{signal:events.signal});
         for(const type of ['pointerdown','keydown','wheel'])
@@ -2723,11 +2851,11 @@
     register('auger labelroll pitch','auger.css rpm.css rpm.js three.min.js auger.js inspection.js inspection.css','mountAuger');
     register('rollcad','auger.css auger.js','mountAuger');
     register('docs guide','kt-workspace.css exhibits.css exhibits.js rpm.css rpm.js three.min.js cnc-stage.js command-book.js command-path.js command-tools.js command-view.js command-lab.css command-lab.js','mountCommandLab');
-    register('pda shells','devices.css three.min.js devices.js inspection.js inspection.css','mountDevice');
-    register('radio','radio.css spectr.js radio.js inspection.js inspection.css','mountRadio');
+    register('pda shells','devices.css three.min.js devices.js inspection.js inspection-bench.js inspection.css','mountDevice');
+    register('radio','radio.css three.min.js spectr.js radio.js inspection.js inspection-bench.js inspection.css','mountRadio');
     register('veles','veles.css veles.js','mountVeles');
     register('mech','mech.css three.min.js dread.js mech.js scene-effects.js','mountMech');
-    register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js inspection.js inspection.css','mountCassette');
+    register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js inspection.js inspection-bench.js inspection.css','mountCassette');
     register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js scene-effects.js','mountAirfield');
 
     // Отделяем уже звучащие записи от демо только на время затухания.
@@ -2815,6 +2943,9 @@
       if(dialog.classList.contains('expanded')) {
         e.preventDefault();
         expanded(false);
+      }else if(!e.defaultPrevented&&sourceCard&&motionAllowed()){
+        e.preventDefault();
+        dismiss();
       }
     });
     // На чертеже цель задаёт точка выноски, включая её мобильную раскладку.
@@ -2836,6 +2967,35 @@
         hero.classList.add('camera-in');
         dialog.classList.add('camera-in');
       }
+    }
+    // Отсекаем окно по реальному прямоугольнику обложки, не масштабируя
+    // WebGL-холст и не меняя координаты мыши внутри сцены.
+    function unfold(item,back=false){
+      if(!motionAllowed()||!sourceCard||sourceCard.closest('.drawing-links'))return;
+      const box=dialog.getBoundingClientRect();
+      const cover=item.card.closest('.role').querySelector('.role-cover');
+      let rect=cover.getBoundingClientRect();
+      if(rect.top>=box.bottom||rect.bottom<=box.top)rect=sourceCard.getBoundingClientRect();
+      if(!box.width||rect.bottom<=box.top||rect.top>=box.bottom)return;
+      const pct=v=>Math.min(100,Math.max(0,v*100)).toFixed(2)+'%';
+      const top=pct((rect.top-box.top)/box.height),bottom=pct((rect.bottom-box.top)/box.height);
+      const left=pct((rect.left-box.left)/box.width),right=pct((rect.right-box.left)/box.width);
+      const bevel=pct((rect.right-box.left-.13*rect.width)/box.width);
+      const outline='polygon('+[left+' '+top,right+' '+top,bevel+' '+bottom,left+' '+bottom].join(',')+')';
+      const keys=[{clipPath:outline,opacity:.23},{clipPath:'polygon(0% 0%,100% 0%,100% 100%,0% 100%)',opacity:1}];
+      return playEffect(dialog,back?keys.reverse():keys,back?365:385,0,'cubic-bezier(.36,.03,.19,1)');
+    }
+    let closing=false;
+    function dismiss(){
+      if(closing)return;
+      closing=true;
+      requestId++;
+      const out=unfold(current,true);
+      if(!out)return dialog.close();
+      lastView=demo.getBoundingClientRect();
+      fly(current,true);
+      const finish=()=>{if(closing&&dialog.open)dialog.close()};
+      out.finished.then(finish,finish);
     }
     function stopFlight() {
       if(!flight) return;
@@ -2859,7 +3019,7 @@
         ? cover.querySelector('.sketch svg') : null;
       const dot=sourceCard?.querySelector('.drawing-links i');
       const radioOrigin=radio&&(sketch?.querySelector('.draft-radio-part')||tab);
-      const target=dot||radioOrigin||sketch||item.card.querySelector('svg');
+      const target=dot||radioOrigin||sketch||(back?cover.querySelector('.sketch'):null)||item.card.querySelector('svg');
       let from=target.getBoundingClientRect();
       if((from.bottom<0 || from.top>innerHeight)&&sourceCard) from=sourceCard.getBoundingClientRect();
       if(from.bottom<0 || from.top>innerHeight) return;
@@ -2894,7 +3054,7 @@
       thumb.classList.add('draft-flight');
       thumb.style.width=size+'px';
       thumb.style.height=size+'px';
-      (back?document.body:dialog).append(thumb);
+      (back&&!dialog.open?document.body:dialog).append(thumb);
       flight=thumb;
       const start=(radio?from.height*300/260:Math.min(from.width,from.height*300/260))/size;
       const frame=(box,scale,opacity,angle=0,cut=0)=>({
@@ -2902,9 +3062,9 @@
         opacity,clipPath:'inset(0 0 0 '+cut+'%)'
       });
       const turn=radio?0:item.group==='cad'?8:item.group==='devices'?6:0;
-      const frames=back?[frame(bounds,1,0,turn,72),{...frame(bounds,.95,.94,turn),offset:.30},frame(from,start,.2)]
+      const frames=back?[frame(bounds,1,.6,turn,42),{...frame(bounds,.95,.94,turn),offset:.18},frame(from,start,.15)]
         :[frame(from,start,1),{...frame(bounds,1,1,turn),offset:.54},frame(bounds,1.02,0,turn,100)];
-      const move=playEffect(thumb,frames,back?410:740,0,'cubic-bezier(.43,.06,.24,1)');
+      const move=playEffect(thumb,frames,back?340:665,0,'cubic-bezier(.43,.06,.24,1)');
       if(!back){
         if(item.group==='cad')surface.dispatchEvent(new Event('sketch-arrival'));
         lastView=bounds;
@@ -2962,13 +3122,14 @@
       const primary=modes.querySelector('[data-mode="'+(kt?keys[0]:item.id)+'"]');
       choose([...modes.querySelectorAll('[data-mode]')],primary);
       submodes.hidden=!kt||keys.length===1;
-      submodes.replaceChildren();
+      const sameSubmenu=kt&&keys.includes(current?.id)&&submodes.childElementCount===keys.length;
+      if(!sameSubmenu) submodes.replaceChildren();
       if(!kt)return primary;
       const menu=modes.querySelector('.kt-menu');
       menu.textContent=primary.textContent;
       menu.setAttribute('aria-expanded','false');
       if(!submodes.hidden){
-        submodes.append(...keys.map(k=>modeButton(k,k==='diagnostics'?'Проверка':byId.get(k).tab)));
+        if(!sameSubmenu)submodes.append(...keys.map(k=>modeButton(k,k==='diagnostics'?'Проверка':byId.get(k).tab)));
         const selected=submodes.querySelector('[data-mode="'+item.id+'"]');
         choose([...submodes.children],selected);
         if(keys.includes(current?.id))return selected;
@@ -2976,6 +3137,13 @@
       return dialog.classList.contains('mobile-work')?menu:primary;
     }
     let current, cleanup, generation=0;
+    // Учитываем реальный отступ. Во время анимации мобильный диалог
+    // не должен на один кадр становиться шире окна.
+    function shift(dir,limit){
+      const box=dialog.getBoundingClientRect(),area=demo.getBoundingClientRect();
+      const room=dir>0?box.right-area.right:area.left-box.left;
+      return dir*Math.max(0,Math.min(limit,room-3))+'px 0';
+    }
     async function showDemo(id,entering=false,direction=0) {
       const ticket=++generation;
       if(direction&&current.group==='devices'&&motionAllowed())demo.dataset.swap=direction;
@@ -3042,9 +3210,9 @@
         }
         if(direction) {
           playEffect(demo,[
-            {opacity:.48,clipPath:direction>0?'inset(0 16% 0 0)':'inset(0 0 0 16%)'},
-            {opacity:1,clipPath:'inset(0)'}
-          ],320);
+            {opacity:.22,translate:shift(direction,32),clipPath:direction>0?'inset(0 12% 0 0)':'inset(0 0 0 12%)'},
+            {opacity:1,translate:'0px 0',clipPath:'inset(0)'}
+          ],255);
         } else if(entering&&flight) {
           playEffect(demo,[{clipPath:'inset(0 100% 0 0)',opacity:.4},{clipPath:'inset(0 0 0 0)',opacity:1}],390,245);
         } else playEffect(demo,[{opacity:.3},{opacity:1}],420);
@@ -3086,20 +3254,32 @@
       cleanup=null;
       demo.replaceChildren();
     }
-    let requestId=0;
-    function open(id, focusTab=false,arriving=false) {
+    let requestId=0,pending=null;
+    function open(id,focusTab=false,arriving=false,direction=0) {
       const item=byId.get(id);
-      if(!item)return;
+      if(!item||closing)return;
       const request=++requestId;
+      pending=null;
       if(dialog.open && current===item){
+        effects.get(demo)?.cancel();
         modes.querySelector('.kt-menu')?.setAttribute('aria-expanded','false');
         return;
       }
       if(!arriving&&motionAllowed()&&dialog.open&&current?.group==='devices'&&item.group==='devices'){
         const group=sections.get(item.section);
-        const flight=window.leaveDevice?.(demo,group.indexOf(item)<group.indexOf(current)?-1:1);
+        const flight=window.leaveDevice?.(demo,direction||(group.indexOf(item)<group.indexOf(current)?-1:1));
         if(flight){
-          flight.then(()=>{if(request===requestId&&dialog.open)open(id,focusTab,true)});
+          pending=item;
+          flight.then(()=>{if(request===requestId&&dialog.open)open(id,focusTab,true,direction)});
+          return;
+        }
+      }
+      if(!arriving&&direction&&motionAllowed()&&dialog.open){
+        const out=playEffect(demo,[{opacity:1,translate:'0px 0'},{opacity:.04,translate:shift(-direction,40)}],115,0,'ease-in');
+        if(out){
+          pending=item;
+          const next=()=>{if(request===requestId&&dialog.open)open(id,focusTab,true,direction)};
+          out.finished.then(next,next);
           return;
         }
       }
@@ -3123,7 +3303,7 @@
       nextButton.querySelector('.next-title').textContent=following.title;
       nextButton.title='Далее · '+following.title;
       const active=selectMode(item);
-      const step=dialog.open && n<seq.indexOf(current) ? -1 : 1;
+      const step=direction||(dialog.open && n<seq.indexOf(current) ? -1 : 1);
       const related=dialog.open && current?.group===item.group;
       playEffect($('#work-number'),[
         {transform:'translateY('+step*12+'px)',opacity:.25},{transform:'none',opacity:1}
@@ -3133,15 +3313,16 @@
       if(entering) {
         approach(item);
         dialog.showModal();
+        unfold(item);
       }
-      playEffect($('.work-copy'),[{opacity:.4,transform:'translateX('+step*15+'px)'},{opacity:1,transform:'none'}],300);
+      playEffect($('.work-copy'),[{opacity:.4,transform:'translateX('+step*(dialog.clientWidth<760?6:15)+'px)'},{opacity:1,transform:'none'}],300);
       (focusTab ? active : $('#close-work')).focus({preventScroll:true});
       dialog.scrollTop=0;
-      showDemo(id,entering,related?step:0);
+      showDemo(id,entering,related||direction?step:0);
     }
     function cycle(dir) {
       const seq=sections.get(current.section);
-      open(seq[(seq.indexOf(current)+dir+seq.length)%seq.length].id);
+      open(seq[(seq.indexOf(pending||current)+dir+seq.length)%seq.length].id,false,false,dir);
     }
     for(const card of cards) card.onclick=()=>{
       sourceCard=card;
@@ -3150,16 +3331,25 @@
     };
     $('#prev-work').onclick=()=>cycle(-1);
     $('#next-work').onclick=()=>cycle(1);
-    $('#close-work').onclick=()=>dialog.close();
+    window.addEventListener('vm-device',e=>{
+      if(dialog.open&&current?.group==='devices'&&byId.get(e.detail)?.group==='devices')open(e.detail,true);
+    });
+    $('#close-work').onclick=dismiss;
     dialog.addEventListener('click',e=>{
       if(e.target!==dialog)return;
       const r=dialog.getBoundingClientRect();
-      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();
     });
     dialog.addEventListener('close',()=>{
       if(dialog.open)return;
+      const returned=closing&&sourceCard&&!sourceCard.closest('.drawing-links');
+      closing=false;
+      pending=null;
+      requestId++;
+      effects.get(dialog)?.cancel();
       resetCamera();
-      fly(current,true);
+      if(returned)stopFlight();
+      else fly(current,true);
       sourceCard=null;
       expanded(false);
       teardown();
@@ -3266,6 +3456,7 @@
       chart.style.setProperty('--n',months.length);
       track.replaceChildren(...months.map((m,i)=>{
         const bar=make('i');
+        bar.classList.toggle('st-record',m.count===peak);
         bar.style.setProperty('--height',m.count/peak*100+'%');
         if(!i || months[i-1].year!==m.year) {
           bar.dataset.year=m.year;
@@ -3364,6 +3555,7 @@
     const group = $('#years');
     const timeline=monthTimeline(stamp=>{
       if(pending) render(years);
+      finishReveal();
       select(grid.querySelector('[data-date="'+stamp+'"]'));
     }, formatCommits, siteCommits&&siteTotals);
     const filters = [null, ...years].map(entry => {
@@ -3371,28 +3563,38 @@
       button.type = 'button';
       group.append(button);
       button.addEventListener('click', () => {
+        if(!pending && button.getAttribute('aria-pressed')==='true') return;
         choose(filters, button);
         render(entry ? [entry] : years);
       });
       return button;
     });
     let pending=true;
-    // У месяца может быть граница внутри недели. Одна ступенчатая маска
-    // на год открывает только нужные ячейки, без анимации каждой кнопки.
+    // Сверху остаётся свежий год, но свет проходит от первой недели 2023-го
+    // к последней дате снимка. Одна маска на год, клики доступны сразу.
+    function finishReveal() {
+      for (const heat of grid.querySelectorAll('.heat')) effects.get(heat)?.cancel();
+    }
     function reveal() {
       if(pending || !motionAllowed()) return;
-      [...grid.children].forEach((row,i)=>{
-        const heat=row.querySelector('.heat');
-        const weeks=Number(heat.parentElement.style.getPropertyValue('--weeks'));
-        const frames=[...row.querySelectorAll('[data-month]')].map(label=>{
-          const d=new Date(label.dataset.month+'-01').getUTCDay();
-          const w=Number(label.style.gridColumnStart)-1;
-          const x=w*100/weeks, next=(w+1)*100/weeks, y=d*100/7;
-          return {clipPath:'polygon(0 0,'+next+'% 0,'+next+'% '+y+'%,'+x+'% '+y+'%,'+x+'% 100%,0 100%)'};
-        });
-        frames.push({clipPath:'inset(0)'});
-        playEffect(heat,frames,Math.min(940,frames.length*80),i*60,'steps('+(frames.length-1)+', end)');
-      });
+      const rows=[...grid.querySelectorAll('.heat')].sort((a,b)=>
+        a.lastElementChild.dataset.date.localeCompare(b.lastElementChild.dataset.date));
+      const sweep={maskImage:'linear-gradient(90deg,black 48%,#0004 52%)',maskSize:'210% 100%'};
+      const duration=Math.min(560,1600/rows.length);
+      let delay=0;
+      for(const row of rows) {
+        const weeks=Number(row.parentElement.style.getPropertyValue('--weeks'));
+        const fraction=Math.ceil(row.childElementCount/7)/weeks;
+        const elapsed=Math.max(110,duration*fraction);
+        playEffect(row,[{...sweep,maskPosition:'100% 0'},
+          {...sweep,maskPosition:(88*(1-fraction))+'% 0'}],elapsed,delay,'linear');
+        delay+=elapsed;
+      }
+    }
+    grid.addEventListener('pointerdown',finishReveal);
+    picker.addEventListener('input',finishReveal);
+    for(const name of ['animationend','animationcancel']){
+      $('.month-bars').addEventListener(name,event=>event.target.classList.remove('month-rescale'));
     }
     function render(entries, reserve=false) {
       pending=reserve;
@@ -3401,8 +3603,19 @@
       const period = entries.length === 1 ? entries[0].year : '';
       $('#period').textContent = formatCommits(countAll(all), period) + ' · ' + activeDays(active);
       $('#period').classList.toggle('all-years',!period);
+      const previous=!reserve && grid.classList.contains('in-view') && motionAllowed()
+        ? $$('.month-bars i').map(bar=>getComputedStyle(bar,'::before').height) : [];
       timeline.populate(entries);
-      for (const heat of grid.querySelectorAll('.heat')) effects.get(heat)?.cancel();
+      if(previous.length) {
+        const next=$$('.month-bars i');
+        // Выбор года растягивает шкалу. Берём высоту в той же точке старой шкалы.
+        next.forEach((bar,i)=>{
+          const index=Math.floor((i+.5)*previous.length/next.length);
+          bar.style.setProperty('--from-height',previous[index]);
+          bar.classList.add('month-rescale');
+        });
+      }
+      finishReveal();
       grid.replaceChildren(...entries.map(entry=>yearRow(entry,reserve,formatCommits)));
       picker.min = Math.min(...entries.map(y => y.year)) + '-01-01';
       const last = Math.max(...entries.map(y => y.year)) + '-12-31';
@@ -3454,7 +3667,7 @@
     });
     grid.addEventListener('focusin', e => {
       if(e.target.matches('button')) {
-        effects.get(e.target.parentElement)?.cancel();
+        finishReveal();
         select(e.target);
       }
     });
@@ -3485,16 +3698,95 @@
     const total=sum(values,'count'), maximum=Math.max(0,...values.map(v=>v.count));
     const target=$('#language-bars'), scale=make('p','language-scale');
     target.before(scale);
+    // У снимка общие итоги выбранных ресурсов Ashes World. Связи с демо
+    // указаны по исходникам, без распределения чисел между проектами.
+    const uses=new Map([
+      ['Lua', ['Логика устройств и игровых систем','radio','mech','world','depth']],
+      ['JavaScript', ['Управление и отрисовка интерфейсов','cassette','mech','ui','depth']],
+      ['CSS / SCSS', ['Стили экранов и панелей','pda','mech','ui','depth']],
+      ['HTML', ['Разметка экранов и панелей','radio','mech','ui','depth']],
+      ['Python', ['Подготовка моделей и графики','shells','camp']],
+      ['PowerShell', ['Сборка и проверка ресурсов','pda','ui','depth']],
+      ['SQL', ['Хранение данных КПК','pda']],
+      ['C#', ['Анализ файлов моделей для редактора мира','camp']],
+      ['Vue', ['Гонки и голосовая связь. Эти примеры пока не представлены в портфолио.']],
+      ['TypeScript', ['Гонки и меню паузы. Эти примеры пока не представлены в портфолио.']]
+    ]);
+    const tab=$('#languages'),cards=$$('#hobby [data-work]');
+    const work=JSON.parse($('#project-info').textContent);
+    const matches=new Set();
+    const markCards=()=>cards.forEach(card=>card.classList.toggle('language-match',!tab.hidden&&matches.has(card)));
+    new MutationObserver(markCards).observe(tab,{attributeFilter:['hidden']});
+    const related=make('div','language-projects'),summary=make('p'),examples=make('div');
+    related.id='language-projects';
+    summary.setAttribute('role','status');
+    related.append(summary,examples);
+    target.after(related);
+    let active;
+    function showProjects(i) {
+      if(i===active)return;
+      active=i;
+      const name=values[i]?.name;
+      const [detail,...ids]=uses.get(name)??[name?'Связанных примеров пока нет.':'Выбери язык, чтобы увидеть связанные проекты.'];
+      summary.replaceChildren(make('strong','',name||'Ashes World'),' '+detail);
+      examples.replaceChildren();
+      matches.clear();
+      for(const card of cards){
+        const demo=work[card.dataset.work].find(([id])=>ids.includes(id));
+        if(!demo)continue;
+        matches.add(card);
+        const link=make('a','',demo[1]+' ↗');
+        link.href='#demo-'+demo[0];
+        link.setAttribute('aria-haspopup','dialog');
+        examples.append(link);
+      }
+      markCards();
+    }
+    examples.addEventListener('click',event=>{
+      // Обычная ссылка поддерживает новую вкладку. Возвращаемся к диаграмме
+      // при закрытии открытого здесь примера, как после клика по карточке.
+      if(event.target.tagName!=='A'||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      location.hash=event.target.hash;
+      try {history.replaceState({gallery:true},'',location.href);} catch {}
+    });
+    let pinned=-1;
     // В количестве верхняя граница — самый большой набор, в долях — вся база.
     // При смене масштаба оставляем строки в DOM и меняем только длину и подпись.
-    const bars=values.map(({name,count})=>{
-      const row=make('div','bar'),track=make('div','bar-track');
+    const bars=values.map(({name,count},i)=>{
+      const row=make('button','bar'),track=make('span','bar-track');
+      row.type='button';
+      row.setAttribute('aria-controls',related.id);
+      row.setAttribute('aria-pressed','false');
+      row.addEventListener('pointerenter',event=>{
+        if(event.pointerType!=='touch'&&pinned===-1)showProjects(i);
+      });
+      row.addEventListener('focus',()=>{if(pinned===-1)showProjects(i);});
+      row.onclick=()=>{
+        pinned=pinned===i?-1:i;
+        choose([...target.children],target.children[pinned]);
+        // После выбора Tab ведёт к примерам. Стрелки остаются внутри диаграммы.
+        [...target.children].forEach((el,k)=>el.tabIndex=pinned===-1||k===pinned?0:-1);
+        showProjects(pinned);
+      };
       const fill=make('i'),label=make('b');
       track.append(fill);
       row.append(make('span','',name),track,label);
       target.append(row);
       return {fill,label,count};
     });
+    target.addEventListener('keydown',event=>{
+      const i=[...target.children].indexOf(event.target);
+      const steps={ArrowDown:(i+1)%bars.length,ArrowUp:(i+bars.length-1)%bars.length,Home:0,End:bars.length-1};
+      if(event.key==='Escape'&&pinned!==-1)target.children[pinned].click();
+      if(steps[event.key]!==undefined){
+        event.preventDefault();
+        const next=target.children[steps[event.key]];
+        if(pinned!==-1 && pinned!==steps[event.key])next.click();
+        next.focus();
+      }
+    });
+    showProjects(-1);
     const units=$$('#languages [data-unit]');
     function update(button,animate) {
       const share=button.dataset.unit==='share';
@@ -3512,7 +3804,8 @@
       if(button.getAttribute('aria-pressed')!=='true') update(button,true);
     });
     update(units[0],false);
-    window.mountMetalChart?.({values,target,scale,units,number,percent,make,choose,motionAllowed,reduced});
+    window.mountMetalChart?.({values,target,scale,units,number,percent,make,choose,motionAllowed,reduced,
+      showProjects,barSelection:()=>pinned});
   }
 
   // Карта строится по числу файлов. Режем вдоль длинной стороны,
@@ -3661,18 +3954,23 @@
 
     const fine=make('canvas');
     fine.width=fine.height=size;
-    const pointCloud=[];
+    const pointCloud=[],letters=make('canvas');
+    letters.width=letters.height=size;
+    let reverse=false;
     function assemble(c,progress){
       c.fillStyle='#141519';c.fillRect(0,0,size,size);
+      if(progress<.7){
+        c.globalAlpha=1-progress/.7;
+        c.drawImage(letters,0,0);
+      }
       c.fillStyle='#fff';
       for(const p of pointCloud){
         const u=Math.min(1,Math.max(0,progress*1.35-p.delay));
         const t=u*u*(3-2*u),f=1-t;
-        const a=p.angle+f*1.65;
-        const scale=1/(1+p.z*f/size),r=p.r*scale;
-        const x=(t*p.x+f*Math.cos(a)*p.orbit)*scale;
-        const y=(t*p.y+f*Math.sin(a)*p.orbit)*scale;
-        c.globalAlpha=p.alpha*(.42+.58*t);
+        const arc=4*t*f,scale=1/(1+p.z*arc),r=p.r*scale;
+        const x=(t*p.x+f*p.column+p.dx*arc)*scale;
+        const y=(t*p.y+f*p.row+p.dy*arc)*scale;
+        c.globalAlpha=p.alpha*Math.min(1,u*2.7);
         c.fillRect(size/2+x-r/2,size/2+y-r/2,r,r);
       }
       c.globalAlpha=1;
@@ -3696,10 +3994,12 @@
         if(!pointCloud.length)for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
           const v=light[y*cols+x];
           if(v<.05)continue;
-          pointCloud.push({x:(x+.5)*w-size/2,y:(y+.5)*h-size/2,r:w*(.32+.67*Math.sqrt(v)),
-            alpha:Math.min(1,.19+v*1.43),angle:Math.random()*Math.PI*2,
-            orbit:Math.sqrt(Math.random())*size*.48,z:(Math.random()-.45)*size*.62,
-            delay:.2*y/rows+.15*Math.random()});
+          // У каждой точки есть свой символ-источник. Обратный ход повторяет те же траектории.
+          const px=(x+.5)*w,py=(y+.5)*h;
+          pointCloud.push({x:px-size/2,y:py-size/2,r:w*(.32+.67*Math.sqrt(v)),
+            column:Math.floor(px/10)*10+5-size/2,row:Math.floor(py/16)*16+8-size/2,
+            alpha:Math.min(1,.19+v*1.43),dx:Math.sin(x*11+y)*6,dy:Math.cos(x+7*y)*10,
+            z:(.45-v)*.18,delay:.2*y/rows+.15*x/cols});
         }
         assemble(ink,1);
         return;
@@ -3747,17 +4047,44 @@
     }
 
     let visible=!window.IntersectionObserver, frame, timer, origin=0, last=0, sweep=-Infinity, ripple=-Infinity;
-    const active=()=>visible && !document.hidden && motionAllowed();
+    const enlarge=$('.portrait-expand'),viewer=make('dialog','portrait-viewer');
+    const close=make('button','portrait-close','Закрыть ×');
+    viewer.setAttribute('aria-label','Портрет Vollmond');
+    const anchor=document.createComment('portrait'),switches=document.createComment('portrait modes');
+    close.type='button';
+    close.onclick=()=>viewer.close();
+    viewer.append(close);
+    document.body.append(viewer);
+    enlarge.onclick=()=>{
+      portrait.replaceWith(anchor);
+      modes.replaceWith(switches);
+      viewer.append(portrait,modes);
+      viewer.showModal();
+      sync();
+    };
+    viewer.addEventListener('click',e=>{
+      if(e.target!==viewer)return;
+      const box=viewer.getBoundingClientRect();
+      if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)viewer.close();
+    });
+    viewer.addEventListener('close',()=>{
+      anchor.replaceWith(portrait);
+      switches.replaceWith(modes);
+      enlarge.focus({preventScroll:true});
+      sync();
+    });
+    const active=()=>(visible||viewer.open) && !document.hidden && motionAllowed();
     const wake=()=>{if(!frame) frame=requestAnimationFrame(draw);};
     function draw(now) {
       frame=0;
       if(!active()) return sync();
       if(now-last<32) return wake();
       last=now;
-      if(portrait.dataset.mode==='cloud'){
-        const progress=Math.min(1,(now-cloudStart)/1900);
-        assemble(ctx,progress);
+      if(portrait.dataset.mode==='cloud'||reverse){
+        const progress=Math.min(1,(now-cloudStart)/1120);
+        assemble(ctx,reverse?1-progress:progress);
         if(progress<1)wake();
+        else reverse=false;
         return;
       }
       if(portrait.dataset.mode==='ascii'&&(inside||detail)){
@@ -3792,7 +4119,8 @@
       }
       wake();
     }
-    function sync() {
+    function sync(back=false) {
+      reverse=back===true;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
       frame=0;
@@ -3800,7 +4128,10 @@
       inside=false;detail=0;leave();
       ctx.drawImage(base,0,0);
       if(!active()) return;
-      if(portrait.dataset.mode==='ascii') {
+      if(reverse){
+        cloudStart=performance.now();
+        wake();
+      }else if(portrait.dataset.mode==='ascii') {
         sweep=performance.now();
         wake();
         timer=setTimeout(()=>{if(!inside)sync()},13000);
@@ -3823,26 +4154,39 @@
         if(mode==='cloud')sync();
         return;
       }
+      const back=mode==='ascii'&&portrait.dataset.mode==='cloud';
+      portrait.querySelector('.st-dissolve')?.remove();
+      if(active()&&!back&&mode!=='cloud'){
+        const veil=make('canvas','st-dissolve');
+        veil.width=veil.height=size;
+        veil.getContext('2d').drawImage(canvas,0,0);
+        veil.setAttribute('aria-hidden','true');
+        portrait.append(veil);
+        const tween=playEffect(veil,[{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(2px)'}],460);
+        if(tween)tween.finished.then(()=>veil.remove(),()=>veil.remove());
+        else veil.remove();
+      }
       compose(mode);
       portrait.dataset.mode=mode;
       for(const button of keys) button.setAttribute('aria-pressed',String(key===button));
       portrait.setAttribute('aria-label','Портрет Vollmond · '+key.textContent+'. Следующий вид');
       portrait.title=mode==='ascii'?'Наведи или удерживай палец для детализации. Нажми для смены вида.':'Следующий вид портрета';
-      sync();
+      sync(back);
     }
     whenNear(portrait,200,async()=>{
       image.src=canvas.dataset.src;
       try {
         await Promise.all([image.decode(),document.fonts.ready]);
         compose('ascii',fine.getContext('2d',{willReadFrequently:true}),true);
-        select(keys[0]);
+        compose('ascii',letters.getContext('2d',{willReadFrequently:true}));
+        select(keys.find(key=>key.dataset.portraitMode==='original'));
       } catch {
         // При отсутствии картинки или запрете чтения canvas остаётся встроенный SVG.
         return;
       }
       portrait.querySelector('svg').setAttribute('hidden','');
       portrait.disabled=false;
-      canvas.hidden=modes.hidden=false;
+      canvas.hidden=modes.hidden=enlarge.hidden=false;
       keys.forEach(key=>key.addEventListener('click',()=>select(key)));
       let touchStart=0,ignoreTap=false;
       portrait.addEventListener('click',e=>{
@@ -3950,6 +4294,7 @@
     const line=make('span','selection-line');
     tabs[0].append(line);
     calendar(data);
+    window.vmStudio.stats(data);
     tabs.forEach(tab => tab.addEventListener('click', () => {
       const old=tabs.find(t=>t.getAttribute('aria-pressed')==='true');
       if(tab===old) return;
@@ -3971,9 +4316,76 @@
     fileChart(data);
   }
 
+  function sectionNavigation(){
+    const rail=make('nav','page-gauge');
+    rail.setAttribute('aria-label','Позиция на странице');
+    const points=[$('.hero'),$('#portfolio'),$('#gallery'),$('#stats'),$('#about')];
+    const links=points.map(section=>{
+      const link=make('a');
+      link.href='#'+(section.id||'top');
+      link.setAttribute('aria-label',section.id?$('#navigation a[href="#'+section.id+'"]').textContent:'Наверх');
+      rail.append(link);
+      return link;
+    });
+    document.body.append(rail);
+    let frame=0;
+    function render(){
+      frame=0;
+      const pos=points.map(el=>el.hidden?null:el.getBoundingClientRect().top);
+      const h=innerHeight,atEnd=scrollY+h>=document.documentElement.scrollHeight-3;
+      const fixed=atEnd?points.length-1:pos.reduce((i,y,k)=>y!==null&&y<h*.4?k:i,0);
+      const visible=pos.flatMap((y,i)=>y===null?[]:[i]);
+      const active=visible.indexOf(fixed),next=visible[active+1];
+      const between=next===undefined?0:Math.min(1,Math.max(0,(h*.4-pos[fixed])/Math.max(1,pos[next]-pos[fixed])));
+      rail.hidden=scrollY<Math.min(h*.42,344)&&!rail.contains(document.activeElement);
+      rail.style.setProperty('--read',(active+between)/(visible.length-1));
+      links.forEach((link,i)=>{
+        link.hidden=pos[i]===null;
+        if(fixed===i)link.setAttribute('aria-current','location');
+        else link.removeAttribute('aria-current');
+        if(!i||link.hidden)return;
+        const progress=motionAllowed()?Math.min(1,Math.max(0,(h-pos[i])/(h*.58))):1;
+        points[i].style.setProperty('--trace',progress.toFixed(3));
+      });
+    }
+    const queue=()=>{if(!frame)frame=requestAnimationFrame(render)};
+    for(const event of ['scroll','resize','pageshow'])window.addEventListener(event,queue,{passive:true});
+    rail.addEventListener('focusout',queue);
+    new MutationObserver(queue).observe(root,{attributes:true,attributeFilter:['class']});
+    if(window.ResizeObserver)new ResizeObserver(queue).observe($('main'));
+    render();
+
+    const fine=matchMedia('(pointer:fine)');
+    for(const key of $$('.action,.project-list button,#next-work,.contacts a')){
+      key.addEventListener('pointermove',e=>{
+        if(!fine.matches||e.pointerType!=='mouse'||!motionAllowed())return;
+        const r=key.getBoundingClientRect();
+        key.style.setProperty('--mx',((e.clientX-r.left)/r.width*8-4).toFixed(2)+'px');
+        key.style.setProperty('--my',((e.clientY-r.top)/r.height*5-2.5).toFixed(2)+'px');
+      },{passive:true});
+      key.addEventListener('pointerleave',()=>{
+        key.style.removeProperty('--mx'); key.style.removeProperty('--my');
+      });
+    }
+    const footer=$('footer'),logo=$('.brand svg').cloneNode(true);
+    logo.classList.add('maker-mark');
+    logo.querySelectorAll('path').forEach(path=>path.setAttribute('pathLength','1'));
+    const link=footer.querySelector('a');
+    link.before(logo);
+    whenNear(footer,0,()=>{
+      const marks=logo.querySelectorAll('path');
+      marks.forEach((path,i)=>playEffect(path,[
+        {strokeDasharray:'0 1',fillOpacity:0},
+        {strokeDasharray:'1 1',fillOpacity:0,offset:.71},
+        {strokeDasharray:'1 1',fillOpacity:1}
+      ],840,i*165,'ease-in-out'));
+      playEffect(link,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],590,235);
+    });
+  }
   atmosphere();
   animatePortrait();
   if(motionAllowed() && (!location.hash || location.hash==='#top')) root.classList.add('opening');
+  sectionNavigation();
   millLogo();
   brandWireframe();
   navigation();

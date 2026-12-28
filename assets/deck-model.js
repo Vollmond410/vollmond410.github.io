@@ -2658,8 +2658,10 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             moving = motor;
             const age = Math.min(now - kickAt, 400);
             const kick = animate && age < 400 ? (1 - age / 400) ** 2 : 0;
+            const pressed=animate&&(down?.key||pulse?.action||shownKey);
+            const weight=pressed?.009:0;
             body.position.x = 0.003 * kick * Math.sin(age * 0.08);
-            body.rotation.z = 0.002 * kick * Math.sin(age * 0.067);
+            body.rotation.z = 0.002 * kick * Math.sin(age * 0.067)+weight;
             if (pulse && now > pulse.until) pulse = null;
             if(animateKeys(keys, state, down?.key || pulse?.action, dt, now)){
                 renderer.shadowMap.needsUpdate=true;
@@ -2677,7 +2679,11 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             if (tape.visible) {
                 const side = state.side === 'B' ? 1 : 0;
                 let turn = side, lift = 0, slide = 0;
-                if (m?.kind === 'flip') {
+                if (state.feed!=null) {
+                    const f=1-state.feed;
+                    lift=.76*smooth(clamp(f*3,0,1));
+                    slide=.59*smooth(clamp((f-.25)/.75,0,1));
+                } else if (m?.kind === 'flip') {
                     const f = smooth(clamp((t - 0.24) / 0.52, 0, 1));
                     turn = side ? f : 1 - f;
                     lift = 0.96 * smooth(clamp(Math.min(t, 1 - t) / 0.31, 0, 1));
@@ -2690,7 +2696,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
                 tape.position.z = -0.19889 + slide;
                 tape.rotation.z = Math.PI * turn;
                 const sway = animate && (m?.kind === 'insert' || m?.kind === 'remove') ? lift * Math.sin(t * 2 * Math.PI) : 0;
-                tape.rotation.x = 0.085 * sway;
+                tape.rotation.x = 0.085 * sway+(state.feed!=null?.21*lift:0);
                 tape.rotation.y = -0.054 * sway;
                 speed = wind.tick(dt, now);
             }
@@ -3082,7 +3088,10 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
       function cassette(now){
         const m=state.motion, t=m?clamp((now-m.start)/m.ms,0,1):1;
         let back=state.side==='B', lift=0, slide=0, turn=1;
-        if(m?.kind==='flip'){
+        if(state.feed!=null){
+          const f=1-state.feed;
+          lift=smooth(Math.min(1,f*3));slide=.28*smooth(clamp((f-.25)/.75,0,1));
+        }else if(m?.kind==='flip'){
           const u=smooth(clamp((t-.24)/.52,0,1)); if(u<.5)back=!back;
           turn=Math.abs(Math.cos(pi*u));lift=smooth(Math.min(1,Math.min(t,1-t)/.31));
         }else if(m?.kind==='insert'||m?.kind==='remove'){
@@ -3226,7 +3235,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         if(move&&now-move.start>=move.ms){
           state.motion=null;move.done?.();refresh();
         }
-        const active=state.motion||state.playing||grip||press||pulse||speed||now<state.seekUntil+350||now<heatStart+1400;
+        const active=state.feed!=null||state.motion||state.playing||grip||press||pulse||speed||now<state.seekUntil+350||now<heatStart+1400;
         if(active||now-stamp>=100)render(now);
         frameId=requestAnimationFrame(tick);
       }

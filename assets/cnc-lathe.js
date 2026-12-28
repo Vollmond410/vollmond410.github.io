@@ -1,6 +1,6 @@
 'use strict';
 // Три продольных прохода. Ось шпинделя X, резец подаётся со стороны +Z.
-window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,rand})=>{
+window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,rand,machineFinish,swarfTray})=>{
   const tau=Math.PI*2;
   const steel=metal(0xb9c4cb,.32), edge=metal(0xe4edf0,.23), iron=metal(0x67717b,.37);
   const graphite=metal(0x323d46,.42,.55), dark=metal(0x10161c,.51,.4), bed=metal(0x253139,.52,.34);
@@ -63,7 +63,8 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,r
   // Оснастка. Выточки на торце патрона, ключевые гнёзда и радиальные пазы.
   cyl(root,graphite,36,80,-132,0,0,'x',96);
   surface(rotor,iron,[[-98,0],[-98,38],[-96,40],[-90,40],[-89.5,39.6],[-89,40],[-86,40],[-86,0]]);
-  surface(rotor,steel,[[-86,0],[-86,40],[-84.7,41.3],[-81,41.3],[-80.6,40.5],
+  const chuck=steel.clone();
+  surface(rotor,chuck,[[-86,0],[-86,40],[-84.7,41.3],[-81,41.3],[-80.6,40.5],
     [-80,41.3],[-64,41.3],[-63.5,40.7],[-63,41.3],[-60.5,41.3],[-59,39.8],
     [-59,38.2],[-59.5,38],[-59,37.8],[-59,29],[-59.6,28.7],[-59,28.4],[-59,24],[-60,23],[-60,18]]);
   cyl(rotor,dark,23,2,-60.6,0,0,'x',96);
@@ -189,6 +190,9 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,r
   }).items;
   const removed=pass=>(66-pass.x)*((pass.r+4)**2-pass.r**2);
   const volume=passes.reduce((sum,p)=>sum+removed(p),0);
+  const tray=swarfTray(root,chips[2].geometry,chips[2].material,112,-57);
+  const appearance=machineFinish('lathe',{polished:[finish],chuck:[chuck],
+    shavings:[spiral,...chips].map(part=>part.material)});
   let radius;
   const spray=coolant(tip,[[22,17,9],[33,24,20],[32,20,42],[23,5,46]],(o,i,f)=>{
     // Струйки огибают шейку в направлении вращения и срываются вниз.
@@ -199,13 +203,15 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,r
   const clamp=x=>Math.max(0,Math.min(x,1));
   const lerp=(a,b,f)=>a+(b-a)*clamp(f);
   return {
+    spraying:t=>passes.some(p=>t>=p.start&&t<=p.end),
     guard,camera:{target:[-9,-3,0],width:201,yaw:.41,pitch:.38,
+      tray:tray.camera,
       operator:{yaw:.06,pitch:.23,zoom:1.08},
       cut:{yaw:.39,pitch:.58,zoom:3.15,track:true,offset:new T.Vector3(2,2,0)},
       tool:{yaw:.09,pitch:.93,zoom:2,track:true,offset:new T.Vector3(5,0,5)},
       sequence:['operator','tool','cut']},duration:24,
     phases:[{at:0,name:'Ø32 мм'},{at:.47,name:'Ø24 мм'},{at:.77,name:'Ø16 мм'}],
-    update(t,angle,moving){
+    update(t,angle,moving,settings={}){
       rotor.rotation.x=angle;
       let dirty=false,amount=0;
       for(const p of passes){
@@ -232,19 +238,24 @@ window.createCncLathe=({T,root,metal,box,cyl,mesh,group,bolt,coolant,instances,r
       }
       const vibration=moving&&cut ? .048*Math.sin(t*1850) : 0;
       tip.position.set(x,vibration,z+vibration*.45);
-      radius=p.r;spray(t,cut,0,0,0);
+      radius=p.r;spray(t,cut&&settings.cooling!==false,0,0,0);
+      appearance(settings,[x,0,z],t*24,angle);
+      tray.update(amount/volume,cut,t*24);
       carriage.position.x=x;
       spiral.visible=cut;
+      // Лента вырастает от кромки, отламывается и падает на суппорт.
+      const age=Math.max(0,t-p.start);
+      spiral.geometry.setDrawRange(0,6*Math.floor(54*Math.min(1,(age*36%1)*1.12)));
       spiral.rotation.z=.92+.18*Math.sin(t*331);
       spiral.rotation.x=-.26+.2*Math.cos(t*429);
       chips.forEach((chip,i)=>{
-        const f=(t*12+i*.381)%1;
-        chip.visible=cut&&moving;
-        chip.position.set(1+f*(2+i*1.7),2+f*20-f*f*28,2+f*(7+3*i));
+        const f=(age*6+i/6)%1;
+        chip.visible=cut&&age*6>f+.001;
+        chip.position.set(3.6+f*(3+i*1.7),4+f*12-f*f*59,3+f*(7+3*i));
         chip.rotation.set(i+f*8,f*13,i*.92+f*5);
-        chip.scale.setScalar(Math.min(1,f*12,(1-f)*9));
+        chip.scale.setScalar(Math.min(1.25,(1-f)*9));
       });
-      return {point:[x,0,z],cut,operation:t<p.start?'Подвод':'Отвод',
+      return {point:[x,0,z],cut,removed:Math.PI*amount/1000,operation:t<p.start?'Подвод':'Отвод',
         readout:t===1?'3 ступени':t<passes[0].start?'Заготовка Ø40 мм':'Ø'+2*p.r+' мм · L '+Math.round(66-p.wall[0])+' мм'};
     }
   };

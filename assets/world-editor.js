@@ -4,6 +4,10 @@ window.mountWorldEditor=(host,id,state)=>{
   lab.className='we-lab';
   lab.innerHTML=`
     <div class="we-scene">
+      <div class="we-divider" hidden>
+        <span>До</span><span>После</span>
+        <button type="button" role="slider" aria-label="Разделитель до и после" aria-valuemin="8" aria-valuemax="92" aria-valuenow="50">↔</button>
+      </div>
       <div class="we-top"><span></span><output></output></div>
       <button class="we-night" type="button" data-do="night" aria-label="Ночное освещение" aria-pressed="false">Ночь</button>
       <div class="we-tools">
@@ -17,7 +21,16 @@ window.mountWorldEditor=(host,id,state)=>{
         </button>
       </div>
     </div>
-    <div class="we-status"><span></span><output></output></div>
+    <div class="we-status"><span></span><output></output>
+      <button type="button" data-do="stages" aria-pressed="false" hidden>По шагам</button>
+      <button type="button" data-do="compare" aria-pressed="false">До и после</button></div>
+    <div class="we-build" hidden>
+      <output aria-live="polite"></output>
+      <button type="button" data-do="prev-step" aria-label="Предыдущий этап">←</button>
+      <input type="range" min="0" step="1" value="0" aria-label="Этап строительства">
+      <button type="button" data-do="next-step" aria-label="Следующий этап">→</button>
+      <button type="button" data-do="run-build">Показать</button>
+    </div>
     <div class="we-controls"></div>`;
   host.append(lab);
   const q=s=>lab.querySelector(s),stage=window.createWorldStage(q('.we-scene'),id);
@@ -26,6 +39,49 @@ window.mountWorldEditor=(host,id,state)=>{
     return;
   }
   const {canvas}=stage,controls=q('.we-controls');
+  const stages=q('[data-do=stages]'),panel=q('.we-build'),stepper=q('.we-build input'),play=q('[data-do=run-build]');
+  stages.hidden=id!=='camp'&&id!=='world';
+  let autoBuild=0;
+  function pauseBuild(){
+    clearInterval(autoBuild);autoBuild=0;play.textContent='Показать';
+  }
+  function showStep(n){
+    const total=id==='world'?state.n:stage.stageCount;
+    stepper.max=total;stepper.value=n;
+    const i=stepper.valueAsNumber,caption=stage.step(i,id==='world'?state.n:0);
+    q('.we-build output').textContent=i+' / '+total+' · '+caption;
+    stepper.setAttribute('aria-valuetext',caption);
+    q('[data-do=prev-step]').disabled=i<=0;
+    q('[data-do=next-step]').disabled=i>=total;
+    if(i===total)pauseBuild();
+  }
+  function sequence(on){
+    pauseBuild();
+    if(placement)place(false);
+    stages.setAttribute('aria-pressed',String(on));
+    panel.hidden=!on;controls.hidden=on;
+    if(on)showStep(0);
+    else showStep(+stepper.max);
+  }
+  stepper.oninput=()=>{pauseBuild();showStep(stepper.valueAsNumber)};
+  const divider=q('.we-divider'),grip=divider.querySelector('button');
+  let splitPercent=50;
+  function setSplit(p){
+    splitPercent=Math.min(92,Math.max(8,Math.round(p)));
+    divider.style.left=splitPercent+'%';
+    grip.setAttribute('aria-valuenow',splitPercent);
+    stage.compare(divider.hidden?0:splitPercent/100);
+  }
+  grip.onpointerdown=e=>{if(e.isPrimary&&e.button===0)grip.setPointerCapture(e.pointerId)};
+  grip.onpointermove=e=>{
+    if(!grip.hasPointerCapture(e.pointerId))return;
+    const r=canvas.getBoundingClientRect();
+    setSplit(100*(e.clientX-r.left)/r.width);
+  };
+  grip.onkeydown=e=>{
+    const p={ArrowLeft:splitPercent-2,ArrowRight:splitPercent+2,Home:8,End:92}[e.key];
+    if(p!==undefined){e.preventDefault();e.stopPropagation();setSplit(p)}
+  };
   const area=['camp','ui','brush'].includes(id),workshop=['shelter','hideouts'].includes(id);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const names={garage:'Гараж',container:'Контейнер',barn:'Сарай',tent:'Палатка',truck:'Пикап',tower:'Вышка',
@@ -181,6 +237,21 @@ window.mountWorldEditor=(host,id,state)=>{
     if(!button||!button.dataset.do)return;
     const k=button.dataset.do,obj=current();
     switch(k){
+      case 'stages':
+        if(!divider.hidden)q('[data-do=compare]').click();
+        return sequence(panel.hidden);
+      case 'prev-step':case 'next-step':pauseBuild();return showStep(stepper.valueAsNumber+(k==='prev-step'?-1:1));
+      case 'run-build':
+        if(autoBuild)return pauseBuild();
+        if(stepper.valueAsNumber===+stepper.max)showStep(0);
+        play.textContent='Пауза';
+        autoBuild=setInterval(()=>{if(!document.hidden)showStep(stepper.valueAsNumber+1)},1150);
+        return;
+      case 'compare':
+        if(!panel.hidden)sequence(false);
+        divider.hidden=!divider.hidden;
+        button.setAttribute('aria-pressed',String(!divider.hidden));
+        setSplit(splitPercent);return;
       case 'night':return;
       case 'place':return place(true);
       case 'cancel':return place(false);
@@ -285,6 +356,7 @@ window.mountWorldEditor=(host,id,state)=>{
     stage.finish();
     const p=stage.groundAt(e);
     let kind=e.shiftKey||e.button===1?'pan':e.button===2?'orbit':mode;
+    if(!panel.hidden||(!divider.hidden&&e.clientX<divider.getBoundingClientRect().left))kind='orbit';
     if(placement&&kind==='move'){kind='place';preview(p)}
     if(kind==='move'){
       const key=stage.pick(e);
@@ -336,5 +408,5 @@ window.mountWorldEditor=(host,id,state)=>{
   };
   q('.we-top span').textContent=titles[id];
   renderControls();sync();assemble();stage.draw();
-  return ()=>{cancelAnimationFrame(doorFrame);stage.dispose()};
+  return ()=>{pauseBuild();cancelAnimationFrame(doorFrame);stage.dispose()};
 };

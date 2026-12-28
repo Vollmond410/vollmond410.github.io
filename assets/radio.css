@@ -91,3 +91,5 @@
   .vr-tools{grid-template-columns:46px 1.4fr 1fr}
 }
 @media(pointer:coarse){.vm-spectrum button{min-height:44px}}
+
+.vr-top .vr-scope{width:0;min-width:30px;flex:1;height:22px;display:block;margin-inline:8px}

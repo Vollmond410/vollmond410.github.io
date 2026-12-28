@@ -203,14 +203,17 @@ img, canvas { display: block }
   @supports (background-clip:text) {
     /* Один блик на гранях букв при загрузке. В покое остаётся обычный текст. */
     .opening .hero h1 {
-      animation:metal 1.15s .07s cubic-bezier(.36,.03,.24,1);
+      animation:metal 1.65s .07s cubic-bezier(.36,.03,.24,1);
       background-clip:text;
     }
     @keyframes metal {
       from,to {
         color:transparent;
-        background-image:linear-gradient(112deg,#f8f8f5 38%,#fff 42%,var(--accent-light) 45%,#fff 46%,#f8f8f5 55%);
-        background-size:300% 100%;
+        background-image:linear-gradient(112deg,transparent 37%,#ffffffb0 42%,var(--accent-light) 45%,#fff 46%,transparent 55%),
+          repeating-linear-gradient(169deg,transparent 0 2px,#414b521a 2px 3px,transparent 3px 7px),
+          linear-gradient(#90979c 6%,#fff 23%,#d1d6da 52%,#fff 54%,#929aa2 96%);
+        background-size:300% 100%,100% 100%,100% 100%;
+        -webkit-text-stroke:.6px #ffffffc9;
       }
       from {background-position:100% center}
       to {background-position:0 center}
@@ -623,6 +626,20 @@ img, canvas { display: block }
 .bar-track{background:#242424;height:13px}
 .bar-track i{display:block;width:var(--value);background:var(--accent-light);height:100%}
 .bar b{text-align:right}
+#language-bars .bar {width:100%;text-align:left;min-height:44px;touch-action:manipulation}
+#language-bars .bar:is(:focus-visible,:hover,[aria-pressed=true]) {color:var(--accent-light)}
+#language-bars .bar[aria-pressed=true] .bar-track {outline:1px solid var(--accent-light);outline-offset:3px}
+.language-projects {border-top:1px solid var(--line);margin-top:12px;padding-top:16px;line-height:1.35;font-size:18px}
+.language-projects strong {display:inline-block;margin-right:1em;color:var(--accent-light)}
+.language-projects>div {display:flex;flex-wrap:wrap;gap:0 22px;align-items:center}
+.language-projects a {display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--accent-light)}
+.language-projects a:is(:hover,:focus-visible) {color:var(--accent-light)}
+.project-list button.language-match {background:linear-gradient(90deg,transparent 0,var(--accent-dark) 40%);box-shadow:inset -2px 0 var(--accent-light)}
+.project-list button.language-match strong {color:var(--accent-light)}
+@media(max-width:640px) {
+  .language-projects {font-size:16px}
+  .language-projects>div {gap:0 16px}
+}
 .about {
   padding:clamp(54px,6.6vw,114px) 0;
   background:linear-gradient(115deg,#16191c,#101113 70%);
@@ -725,7 +742,7 @@ img, canvas { display: block }
   .file-row ul {font-size:16px;gap:3px 14px}
 }
 footer { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px 28px;padding-block:46px;color:#bdbdbd;font-size:17px }
-footer>a:first-child {color:white;font-size:26px;margin-right:auto;letter-spacing:.065em}
+footer>a:first-of-type {color:white;font-size:26px;margin-right:auto;letter-spacing:.065em}
 body:has(dialog[open]) { overflow:hidden }
 dialog { width:min(1130px,calc(100% - var(--gutter)*2)); padding:0; color:var(--ink); background:#101010; border:1px solid color-mix(in srgb, var(--accent-light) 37%, #323337);max-height:90vh;max-height:90dvh;overscroll-behavior: contain }
 dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
@@ -868,7 +885,7 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 }
 
 /* Просмотр проекта */
-#work{width:min(1210px,96vw);max-width:96vw;max-height:96dvh}
+#work{width:min(1210px,96vw);max-width:96vw;max-height:96dvh;overflow-x:hidden}
 #work .work-body{grid-template-columns:minmax(0,.61fr) minmax(0,1.3fr);gap:clamp(20px,3vw,44px);padding:clamp(20px,2.4vw,36px)}
 #work .work-demo{width:100%;min-width:0}
 #work .work-head,#work .work-nav{padding:5px clamp(16px,2.4vw,36px)}
@@ -988,6 +1005,10 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 @media(prefers-reduced-motion:no-preference) {
   :root:not(.paused) #language-bars .bar-track i {transition:transform .47s cubic-bezier(.22,.74,.24,1)}
   :root:not(.paused) .month-bars i::before {transition:background .16s}
+  :root:not(.paused) .month-bars .month-rescale::before {
+    animation:month-rescale .4s cubic-bezier(.22,.74,.24,1) backwards;
+  }
+  @keyframes month-rescale {from {height:var(--from-height)}}
 }
 /* Легенда сохраняет полноразмерные кнопки даже для самых маленьких областей. */
 .file-views {margin-bottom:20px}
@@ -1252,4 +1273,73 @@ dialog::backdrop {background:#060606de;backdrop-filter:blur(8px)}
 }
 @media(max-width:380px){
   .scene-presets button,.scene-presets select{font-size:14px;padding-inline:4px}
+}
+
+/* Выноски привязаны к той же системе координат, что и штриховка. */
+.survey,.survey svg{position:absolute;inset:0;pointer-events:none}
+.survey {opacity:0;transition:opacity .26s}
+.survey svg {stroke-width:1.55}
+.survey text {font:18px Terminus,monospace;fill:currentColor;stroke:none}
+.survey svg g:first-child {opacity:.26}
+.survey.through svg g:first-child {opacity:1}
+.survey span {position:absolute;left:calc(var(--split) + 18px);top:66%;white-space:nowrap;
+  padding:.12em .55em;background:#08121dd9;font-size:16px;border-inline-start:1px solid}
+.hero:is(.dragging,:has(.split-grip:focus-visible)) .survey {opacity:.92}
+.hero[data-weather=clear] .mist {transition-duration:4.8s;opacity:.14}
+
+/* Непрерывная шкала на свободном поле, короткая координатная линия под заголовком. */
+.page-gauge {position:fixed;left:clamp(0px,1.56vw - 20px,32px);top:50%;transform:translateY(-50%);
+  z-index:8;display:flex;flex-direction:column;color:var(--accent-light)}
+.page-gauge::before,.page-gauge::after {position:absolute;content:'';inset:20px auto 20px 50%;background:#c9d5de45;width:1px}
+.page-gauge::after {background:currentColor;transform:scaleY(var(--read,0));transform-origin:top}
+.page-gauge a {width:40px;height:40px;position:relative;display:grid;place-items:center;z-index:1}
+.page-gauge a::before {content:'';width:8px;height:8px;border:1px solid #878a8b;background:var(--bg);transform:rotate(45deg)}
+.page-gauge a[aria-current]::before,.page-gauge a:is(:hover,:focus-visible)::before {background:currentColor;border-color:currentColor}
+.page-gauge a::after {content:attr(aria-label);position:absolute;left:90%;font-size:16px;color:var(--ink);
+  white-space:nowrap;padding:.2em .6em;background:#101316ed;border-inline-start:1px solid var(--accent-light);visibility:hidden}
+.page-gauge a:is(:hover,:focus-visible)::after {visibility:visible}
+@media(max-width:1239px),(max-height:440px){.page-gauge{display:none}}
+.watching .page-gauge,body:has(dialog[open]) .page-gauge {display:none}
+:is(.section-title,.identity) h2 {position:relative}
+.section-title h2::before {content:'';position:absolute;bottom:-.16em;right:100%;width:min(var(--gutter)*.57,34px);
+  height:1.5em;pointer-events:none;transform-origin:top;transform:scaleY(var(--trace,1));
+  background:linear-gradient(transparent,var(--accent-light)) left top / 1px 100% no-repeat,
+    linear-gradient(var(--accent-light),var(--accent-light)) left bottom / 100% 1px no-repeat}
+:is(.section-title,.identity) h2::after {content:'';position:absolute;inset:auto 0 -.16em 0;height:1px;
+  background:linear-gradient(90deg,var(--accent-light) 0 18%,color-mix(in srgb,var(--accent-light) 38%,transparent) 18% 98%,var(--accent-light) 98%);
+  transform-origin:left;transform:scaleX(var(--trace,1))}
+.maker-mark {width:34px;height:auto;stroke:var(--accent-light);stroke-width:.7;overflow:visible;margin-right:-14px}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.paused) :is(.action-arrow svg,.project-list button::after,#next-work i,.contacts .out){
+    translate:var(--mx,0px) var(--my,0px);transition:translate .16s ease,transform .28s ease,background-color .2s}
+  :root:not(.paused) .action:hover::before {background:radial-gradient(circle at calc(50% + var(--mx,0px)*9) calc(50% + var(--my,0px)*7),#fff5,transparent 48%),var(--accent-light)}
+  :root:not(.paused) .scene-sketch .trace-part {animation:part-cut .46s var(--build-delay) ease-out backwards}
+  @keyframes part-cut {from {opacity:0;stroke-dasharray:0 800}to {opacity:1;stroke-dasharray:800 0}}
+}
+@media(min-width:981px) {
+  #work:not(.mobile-work){scroll-padding-block:60px 66px}
+  #work:not(.mobile-work) .work-nav{position:sticky;bottom:0;z-index:9;box-shadow:0 -4px 16px #0004}
+}
+@media(min-width:981px) and (max-height:900px){
+  #work:not(.mobile-work,.expanded,.is-kontur) .work-body{padding-block:14px}
+  #work:not(.mobile-work,.expanded,.is-kontur) .work-modes{padding-block:7px}
+  #work:not(.mobile-work,.expanded) .vm-device .vm-stage canvas:not(.vm-flat){
+    max-height:clamp(265px,calc(96dvh - 367px),488px)}
+}
+
+.portrait {border-radius:8%}
+.portrait canvas {display:block}
+.portrait-expand,.portrait-close {color:var(--accent-light);font-size:16px;margin-top:8px;min-height:36px}
+.portrait-expand {margin-top:14px}
+.portrait-expand:is(:hover,:focus-visible),.portrait-close:hover {text-decoration:underline}
+.portrait-viewer {width:min(94vw,calc(78dvh + 36px),720px);max-width:96vw;max-height:96dvh;padding:0 16px 16px}
+.portrait-viewer[open] {display:grid;gap:12px}
+.portrait-viewer .portrait-close {justify-self:end}
+.portrait-viewer .portrait {grid-row:auto;width:100%;border-radius:0}
+.portrait-viewer .portrait-modes {grid-column:1/-1}
+.portrait-viewer .portrait-modes button {flex:1 0 auto;min-height:42px}
+@media(max-height:520px) and (orientation:landscape) {
+  .portrait-viewer[open] {width:min(96vw,calc(78dvh + 280px));grid-template-columns:min(78dvh,54vw) minmax(0,1fr);padding:10px}
+  .portrait-viewer .portrait {grid-area:1/1/3/2}
+  .portrait-viewer .portrait-modes {grid-column:2}
 }

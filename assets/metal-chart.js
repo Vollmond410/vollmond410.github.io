@@ -184,7 +184,7 @@
     }};
   }
 
-  window.mountMetalChart=({values,target,scale,units,number,percent,make,choose,motionAllowed,reduced})=>{
+  window.mountMetalChart=({values,target,scale,units,number,percent,make,choose,motionAllowed,reduced,showProjects,barSelection})=>{
     const data=window.VOLLMOND_STATS,snapshot=data?.metrics?.at(-1);
     // Не приписываем строкам данные из другого замера и не подменяем их числом файлов.
     if(!snapshot?.lines||snapshot.date!==data.asOf||values.length<2||!window.Path2D||
@@ -227,10 +227,14 @@
       if(moving)redraw();
     }
     function redraw(){if(!frame)frame=requestAnimationFrame(draw)}
-    function highlight(i){if(graphic.highlight(i))redraw()}
+    function highlight(i){
+      if(graphic.highlight(i))redraw();
+      if(i>=0 && selected<0)showProjects(i);
+    }
     const keys=items.map(({name,lines,tag},i)=>{
       const b=make('button');
       b.type='button';
+      b.setAttribute('aria-controls','language-projects');
       b.append(make('i','',tag),make('span','',name),make('b','',number(lines)));
       b.setAttribute('aria-label',name+' · Непустых строк '+number(lines));
       b.onclick=()=>select(i);
@@ -244,6 +248,7 @@
     function select(i){
       selected=selected===i?-1:i;
       const item=items[selected];
+      if(!panel.hidden)showProjects(selected);
       choose(keys,keys[selected]);
       const name=item?item.tag+' / '+item.name:'Все языки';
       const stat=(title,n,total)=>make('span','',title+' '+number(n)+(item&&total?' · '+percent.format(n/total):''));
@@ -266,6 +271,7 @@
       b.type='button';b.dataset.chart=i?'metal':'bars';
       b.onclick=()=>{
         choose(views,b);panel.hidden=!i;target.hidden=scale.hidden=toolbar.hidden=!!i;
+        showProjects(i?selected:barSelection());
         if(i)redraw();
       };
       modes.append(b);return b;

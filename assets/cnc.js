@@ -18,18 +18,25 @@ window.mountCnc=function(root,id,state={},open){
   const ctl=(key,label,d)=>'<button type="button" data-'+key+' aria-label="'+label+'" title="'+label+'">'+icon(d)+'</button>';
   root.innerHTML=`<section class="cn-lab" aria-label="Мини-симуляторы обработки металла">
     <div class="cn-tabs" role="group" aria-label="Вид обработки">${tabs.map((tab,i)=>'<button type="button" data-scene="'+i+'">'+tab.label+'</button>').join('')}</div>
+    <div class="cn-stock" hidden>
+      <div role="group" aria-label="Материал заготовки"></div>
+      <button type="button" data-cool aria-label="Подача СОЖ" title="Подача СОЖ в учебной сцене">${icon('M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0C19 10 14 6 12 2M8 14a4 4 0 0 0 4 4')}<span></span></button>
+    </div>
     <div class="cn-card" hidden>
       <span class="cn-section" aria-hidden="true"></span>
       <div><small>Учебная карта · DK7755</small><strong></strong></div>
       <button type="button" data-wire-card></button>
     </div>
     <div class="cn-view">
+      <div class="cn-glass" hidden aria-hidden="true"><canvas></canvas></div>
+      <output class="cn-removed" aria-live="off" hidden></output>
       <div class="cn-tools">${ctl('out','Отдалить','M5 12h14')}${ctl('in','Приблизить','M5 12h14M12 5v14')}${ctl('home','Исходный ракурс','M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M8 12h8M12 8v8')}</div>
       <label class="cn-camera">
         ${icon('M4 6h10v12H4zM14 10l6-3v10l-6-3')}
         <select aria-label="Камера">
-          <option value="wide">Общий план</option><option value="operator">От оператора</option>
+          <option value="wide">Общий план</option><option value="operator">За стеклом</option>
           <option value="cut">Зона резания</option><option value="tool">За инструментом</option>
+          <option value="tray">Поддон</option>
           <option value="auto">Автообзор</option><option value="free">Свободная</option>
         </select>
       </label>
@@ -49,6 +56,55 @@ window.mountCnc=function(root,id,state={},open){
   </section>`;
   const q=s=>root.querySelector(s),lab=q('.cn-lab'),host=q('.cn-view');
   const stage=window.createCncStage(T,host),canvas=stage.canvas;
+  const stock=q('.cn-stock'),cool=q('[data-cool]');
+  const metalKeys=Object.entries(stage.alloys).map(([name,spec])=>{
+    const b=document.createElement('button');
+    b.type='button';b.textContent=name;b.dataset.alloy=name;
+    b.style.setProperty('--cn-sample','#'+spec.color.toString(16).padStart(6,'0'));
+    b.onclick=()=>{tab.alloy=name;refreshStock();draw()};
+    stock.firstElementChild.append(b);
+    return b;
+  });
+  function refreshStock(){
+    stock.hidden=flat||(!tab.rpm&&!!card);
+    cool.hidden=!tab.rpm;
+    cool.setAttribute('aria-pressed',String(tab.cooling));
+    cool.querySelector('span').textContent=tab.cooling?'СОЖ вкл.':'СОЖ выкл.';
+    metalKeys.forEach(b=>b.setAttribute('aria-pressed',String(tab.alloy===b.dataset.alloy)));
+    cameraMode.querySelector('option[value=tray]').hidden=!tab.rpm;
+  }
+  cool.onclick=()=>{tab.cooling=!tab.cooling;refreshStock();draw()};
+  const glass=q('.cn-glass'),pane=glass.firstElementChild,pen=pane.getContext('2d'),removed=q('.cn-removed');
+  // Координаты брызг заданы в плоскости двери. При перемотке возвращаются
+  // те же капли, при остановке шкалы стекание тоже останавливается.
+  const drops=Array.from({length:440},(_,i)=>({
+    at:(i+.3)/440,x:.5+.475*Math.sin(i*7.31),y:.07+.68*(i*.68233%1),
+    r:1.1+4.8*(i*.87269%1)**3,life:1.7+3.1*(i*.69133%1)
+  }));
+  const bead=document.createElement('canvas');
+  bead.width=bead.height=32;
+  const brush=bead.getContext('2d'),fill=brush.createRadialGradient(14,9,1,16,16,15);
+  for(const [at,color] of [[0,'#fafdfeb9'],[.24,'#c7e4f03e'],[.56,'#09162231'],[.85,'#020a149a'],[1,'#d7f0ffc9']])fill.addColorStop(at,color);
+  brush.fillStyle=fill;brush.beginPath();brush.arc(16,16,15,0,tau);brush.fill();
+  function wetWindow(t){
+    if(pane.width!==width||pane.height!==height){pane.width=width;pane.height=height}
+    pen.clearRect(0,0,width,height);
+    for(const drop of drops){
+      const {at,r,life}=drop,age=(t-at)*model.duration;
+      if(age<=0||age>=life||!model.spraying(at))continue;
+      const x=width*drop.x,y=height*drop.y;
+      const fall=Math.max(0,age-.37)**1.4*Math.max(0,r-2)*7;
+      const drift=1.3*Math.sin(fall*.085);
+      pen.globalAlpha=Math.min(1,age*10,(life-age)*1.24);
+      if(fall>1){
+        const trail=pen.createLinearGradient(x,y,x,y+fall);
+        trail.addColorStop(0,'#b7d5e400');trail.addColorStop(1,'#d6ecff50');
+        pen.lineWidth=r*.76;pen.strokeStyle=trail;
+        pen.beginPath();pen.moveTo(x,y);pen.quadraticCurveTo(x-drift,y+.65*fall,x+drift,y+fall);pen.stroke();
+      }
+      pen.drawImage(bead,x+drift-r,y+fall-r,2*r,r*(fall>1?2.45:2));
+    }
+  }
   const cameraMode=q('.cn-camera select'),play=q('[data-play]'),seek=q('.cn-drive input'),rate=q('.cn-drive select');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)'),aim=new T.Vector3();
   const sceneButtons=[...lab.querySelectorAll('[data-scene]')];
@@ -79,6 +135,7 @@ window.mountCnc=function(root,id,state={},open){
   }
   function showFlat(){
     flat=true;
+    stock.hidden=true;
     view.transition=null;
     canvas.hidden=q('.cn-camera').hidden=q('.cn-tools').hidden=true;
     if(!flatCanvas){
@@ -111,7 +168,7 @@ window.mountCnc=function(root,id,state={},open){
   function frameShot(data,phase){
     if(view.mode==='free')return;
     const config=model.camera,auto=view.mode==='auto';
-    const shot=auto?(tab.t>=1?'wide':config.sequence[phase]):view.mode;
+    const shot=data.changing&&view.mode!=='tray'?'exchange':auto?(tab.t>=1?'wide':config.sequence[phase]):view.mode;
     const pose=config[shot]||config;
     const now=performance.now();
     if(view.shot!==shot){
@@ -123,7 +180,7 @@ window.mountCnc=function(root,id,state={},open){
     if(from){from.elapsed+=Math.min(80,now-from.time);from.time=now}
     const t=from&&!reduced.matches?Math.min(from.elapsed/(auto?900:540),1):1;
     const ease=t*t*(3-2*t);
-    const target=pose.track?data.point:config.target;
+    const target=pose.track?data.point:pose.target||config.target;
     aim.fromArray(target);
     if(pose.offset)aim.add(pose.offset);
     const yaw=pose.yaw+(shot==='tool'?(data.heading||0):0);
@@ -139,14 +196,21 @@ window.mountCnc=function(root,id,state={},open){
     if(dead||!width||!height)return;
     const t=tab.t;
     const idx=model.phases.reduce((v,phase,i)=>t>=phase.at?i:v,0);
-    const data=model.update(t,tab.angle,tab.playing&&!reduced.matches);
+    const data=model.update(t,tab.angle,tab.playing&&!reduced.matches,tab);
     if(!flat){
       frameShot(data,idx);
       stage.render(model,view,view.aim,width,height);
     }else if(tab.sheet.naturalWidth){
-      const n=Math.round(t*39);
+      const n=Math.round((data.sourceTime??t)*39);
       ctx.drawImage(tab.sheet,(n%5)*630,Math.floor(n/5)*300,630,300,0,0,630,300);
     }
+    glass.hidden=flat||!(view.mode==='operator'||(view.mode==='auto'&&view.shot==='operator'));
+    if(!glass.hidden){
+      if(tab.cooling)wetWindow(t);
+      else pen.clearRect(0,0,pane.width,pane.height);
+    }
+    removed.hidden=data.removed==null;
+    if(!removed.hidden)changeText(removed,'Снято '+data.removed.toFixed(2).replace('.',',')+' см³');
     if(tab.phase!==idx){
       phaseButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===idx)));
       tab.phase=idx;
@@ -197,18 +261,21 @@ window.mountCnc=function(root,id,state={},open){
     if(!tab.model){
       tab.model=stage.build(tab.create);
       tab.t=0;tab.angle=0;tab.rate=1;
+      tab.alloy=index===2&&card?card.material:'Сталь';
+      tab.cooling=true;
       const {yaw,pitch,target}=tab.model.camera;
       tab.view={yaw,pitch,zoom:1,mode:'wide',shot:'wide',aim:new T.Vector3(...target)};
       tab.playing=!reduced.matches&&!document.documentElement.classList.contains('paused');
     }
     model=tab.model;view=tab.view;tab.phase=-1;
+    refreshStock();
     lab.dataset.machine=index;
     wire.hidden=index!==2||(!card&&back.hidden);
     sceneButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
     q('.cn-info span').textContent=tab.machine+' · '+tab.part;
     phaseButtons=model.phases.map((phase,i)=>{
       const b=document.createElement('button');b.type='button';
-      b.textContent=phase.name;b.onclick=()=>position(phase.at);
+      b.textContent=phase.name;b.onclick=()=>position(phase.preview??phase.at);
       return b;
     });
     q('.cn-phases').replaceChildren(...phaseButtons);
@@ -216,12 +283,12 @@ window.mountCnc=function(root,id,state={},open){
     if(flat)showFlat();
     else{
       cameraMode.value=view.mode;
-      q('.cn-tip').textContent=tab.rpm?'Вращение замедлено в '+tab.slow+' раз. Обороты меняют только вращение, подача задана сценарием.':'Старт из отверстия. Ширина реза и свечение увеличены. После замыкания вырезанная часть скрывается.'+wireTip();
+      q('.cn-tip').textContent=tab.rpm?'Вращение замедлено в '+tab.slow+' раз. Подача задана сценарием. Цвет стружки условно показывает влияние оборотов и охлаждения.':'Старт из отверстия. Ширина реза и свечение увеличены. После замыкания вырезанная часть скрывается.'+wireTip();
     }
     const rpm=q('.cn-rpm');
     rpm.hidden=flat||!tab.rpm;
     rpm.replaceChildren();
-    if(!rpm.hidden)window.mountRpm(rpm,{label:index?'Обороты фрезы':'Обороты заготовки',value:tab.rpm},value=>{tab.rpm=value});
+    if(!rpm.hidden)window.mountRpm(rpm,{label:index?'Обороты фрезы':'Обороты заготовки',value:tab.rpm},value=>{tab.rpm=value;draw()});
     canvas.setAttribute('aria-label',tab.part+'. Потяни для поворота. Клавиши со стрелками вращают камеру, плюс и минус меняют масштаб, 0 возвращает исходный вид.');
     setPlay(tab.playing);
     if(!flat){

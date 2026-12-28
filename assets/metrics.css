@@ -19,10 +19,14 @@
 .mx-graph {margin-top:24px}
 .mx-peak {position:absolute;bottom:calc(100% + 3px);right:0;font-size:15px;color:var(--ash)}
 .mx-bars {display:flex;height:100%;width:100%}
+.mx-bars::before {
+  content:"";position:absolute;inset:0 auto 0 var(--start);width:var(--span);
+  pointer-events:none;background:color-mix(in srgb,var(--accent-light) 9%,transparent)
+}
 .mx-point {flex:1;min-width:0;position:relative;height:100%;touch-action:manipulation}
 .mx-point::before,.mx-week i::before {
   content:"";position:absolute;bottom:0;left:8%;width:84%;height:var(--level);min-height:2px;
-  background:#717170;transition:height .25s,background-color .2s
+  background:#717170
 }
 .mx-first::before {background:var(--ink)}
 .mx-point:hover::before,.mx-current::before,.mx-week .mx-high i::before {background:var(--accent-light)}
@@ -61,7 +65,11 @@
 .mx-table {width:100%;border-collapse:collapse;text-align:right;font-size:18px;margin:14px 0}
 .mx-table :is(th,td) {padding:9px 0 9px 6px;font-weight:400;border-bottom:1px solid var(--line);white-space:nowrap}
 .mx-table th:first-child {text-align:left;padding-left:0}
-.mx-table tbody th {background:linear-gradient(to right,var(--accent-light) var(--share),transparent var(--share)) left bottom / 100% 2px no-repeat}
+.mx-table tbody th {position:relative}
+.mx-table tbody th::after {
+  content:"";position:absolute;left:0;bottom:0;height:2px;
+  width:var(--share);background:var(--accent-light)
+}
 .mx-table thead,.mx-table small {color:var(--ash)}
 .mx-table small {display:block;font-size:15px}
 .mx-table tfoot,.mx-diff {color:var(--accent-light)}
@@ -87,6 +95,21 @@
   .mx-results strong {font-size:20px}
   .mx-table :is(th,td) {padding-left:3px}
 }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.paused) .mx-bars::before {transition:left .28s ease-out,width .28s ease-out}
+  :root:not(.paused) .mx-point::before,
+  :root:not(.paused) .mx-week i::before,
+  :root:not(.paused) .mx-sample i {
+    transition:height .36s cubic-bezier(.22,.74,.24,1),background-color .2s
+  }
+  :root:not(.paused) .mx-point.mx-rescale::before {
+    animation:mx-height .4s cubic-bezier(.22,.74,.24,1)
+  }
+  :root:not(.paused) .mx-table .mx-rescale::after {animation:mx-width .38s ease-out}
+  @keyframes mx-height {from {height:var(--previous)}}
+  @keyframes mx-width {from {width:var(--previous)}}
+}
+:root.paused .mx * {transition:none!important}
 @media (prefers-reduced-motion:reduce) {
   .mx *,.mx *::before {transition:none!important}
 }
