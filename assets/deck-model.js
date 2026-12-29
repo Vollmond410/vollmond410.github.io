@@ -1,17 +1,32 @@
 // Ashes World. Плеер встраивается в пример, без загрузки игрового клиента.
+(() => {
 window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
+    return prepareDeck(window.THREE, state, {canvas,onClick,refresh,point,api});
+};
+
+// На верстаке используем тот же корпус, кассету и приборы без второго WebGL-контекста.
+window.vmDeckModel=async function(THREE) {
+    return prepareDeck(THREE, {
+        tape:{id:'mix',name:'Сборник Vollmond'}, side:'A', track:{sideIndex:1},
+        seconds:0, progress:0, playing:false, battery:100
+    });
+};
+
+function prepareDeck(THREE,state,viewOptions) {
     'use strict';
+    const bench=!viewOptions;
+    let {canvas,onClick,refresh,point,api={}}=viewOptions||{};
     const {atmosphere,clock,windSide,remember,seek,effect,paused,signal}=api;
-    const THREE=window.THREE, packet=window.deckParts;
+    const packet=window.deckParts;
     const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
     const bytes=raw=>Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
-    const read=decodeLevels(bytes(packet.vu).buffer);
+    const read=bench?null:decodeLevels(bytes(packet.vu).buffer);
     function levels(st){
         if(!st.track || !st.playing || st.audio?.muted || st.audio?.seeking) return [0,0];
         return [0,1].map(c=>clamp(read(st.track.id,st.seconds,st.volume,c)/(.19*vuHeadroom),0,1));
     }
     const prints=new Map();
-    const lettering=Promise.all(Object.entries(packet.labels).map(async ([name,url])=>{
+    const lettering=Promise.all(Object.entries(bench?{}:packet.labels).map(async ([name,url])=>{
         const img=new Image();
         img.src=url;
         try{await img.decode(); prints.set(name,img);} catch {}
@@ -2471,6 +2486,10 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
 
         const reels = makeReels(scene, model, tape);
         const wind = makeWinding(tape, reels, state);
+        if (bench) {
+            wind.tick(0, 0);
+            return;
+        }
         const mechanism = makeMechanism(scene, model, tape, reels);
         let pencil;
         function tool(index, angle) {
@@ -2494,6 +2513,51 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         ports.name = 'changeButton';
         tape.add(ports);
         return {tape, shell, back, ports, wind, mechanism, label, tool};
+    }
+
+    function assembleDeck(body, model, state, parts) {
+        model.position.set(0.65, 0, -0.2);
+        model.scale.setScalar(15);
+        body.add(model);
+        model.updateMatrixWorld(true);
+        model.traverse(part => {
+            if (!part.isMesh) return;
+            part.receiveShadow=true;
+            parts?.push(part);
+        });
+        const door = model.getObjectByName('ejectButton');
+        dressHousing(model, door);
+        const closed = door.quaternion.clone();
+        const glass = makeLidGlass(door);
+        const keys = makeKeys(model);
+        for(const [part,key] of keys){
+            part.castShadow=true;
+            key.center=part.geometry.boundingBox.getCenter(new THREE.Vector3());
+        }
+        const cassette = makeTape(body, model, state);
+        parts?.push(glass, cassette.back, cassette.ports, cassette.mechanism.key, cassette.mechanism.bed);
+        const meters = makeMeters(body);
+        return {door,closed,glass,keys,cassette,meters};
+    }
+
+    async function benchModel() {
+        const model=await unpackDeck();
+        const body=new THREE.Group();
+        try {
+            const {glass, meters}=assembleDeck(body, model, state);
+            meters(state,0,1);
+            glass.material.uniforms.light.value=.7;
+            // Система координат верстака. Лицевая панель смотрит по +Z, клавиши внизу.
+            body.rotation.x=Math.PI/2;
+            body.position.sub(new THREE.Box3().setFromObject(body).getCenter(new THREE.Vector3()));
+            const root=new THREE.Group();
+            root.add(body);
+            root.updateMatrixWorld(true);
+            return root;
+        } catch(error) {
+            release(body);
+            throw error;
+        }
     }
 
     function createDeck(canvas, state, onClick, refresh, failed) {
@@ -2546,28 +2610,8 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
             Promise.all([unpackDeck(),lettering]).then(([model])=>{
                 if(disposed){release(model);return;}
                 loading = false;
-                model.position.set(0.65, 0, -0.2);
-                model.scale.setScalar(15);
-                body.add(model);
-                model.updateMatrixWorld(true);
-                model.traverse(part => {
-                    if (!part.isMesh) return;
-                    parts.push(part);
-                });
-                door = model.getObjectByName('ejectButton');
-                dressHousing(model, door);
-                closed = door.quaternion.clone();
-                glass = makeLidGlass(door);
-                keys = makeKeys(model);
-                for(const part of parts)part.receiveShadow=true;
-                for(const [part,key] of keys){
-                    part.castShadow=true;
-                    key.center=part.geometry.boundingBox.getCenter(new THREE.Vector3());
-                }
+                ({door,closed,glass,keys,cassette,meters}=assembleDeck(body, model, state, parts));
                 renderer.shadowMap.needsUpdate=true;
-                cassette = makeTape(body, model, state);
-                parts.push(glass, cassette.back, cassette.ports, cassette.mechanism.key, cassette.mechanism.bed);
-                meters = makeMeters(body);
                 jack = api.makeJack?.(body, parts);
                 state.ready = true;
                 if (state.visible) show();
@@ -3343,6 +3387,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
       };
     }
 
+    if (bench) return benchModel();
     let view, dead=false, zoom=[0,0];
     function useFlat(error) {
         if(dead || signal.aborted || canvas.dataset.view==='flat')return;
@@ -3379,4 +3424,5 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         move(kind,ms,done){view.move(kind,paused()?1:ms,done);},
         dispose(){dead=true;clearKeys();view?.dispose();view=null;finishCache.clear();}
     };
-};
+}
+})();

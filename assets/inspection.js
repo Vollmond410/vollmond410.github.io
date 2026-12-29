@@ -70,7 +70,7 @@
       dialog.style.setProperty('--cast',(50-x)*.35+'px');
     };
     dialog.showModal();
-    window.createVollmondBench?.({T,dialog,names,art:benchArt,motion,open(id){
+    window.createVollmondBench?.({T,dialog,names,motion,open(id){
       dialog.close();window.dispatchEvent(new CustomEvent('vm-device',{detail:id}));
     }});
     return dialog;

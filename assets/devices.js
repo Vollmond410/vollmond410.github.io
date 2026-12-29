@@ -508,6 +508,22 @@
     fill(0,0,540,960,gloss);
   }
   const views=new Map();
+  let mounted;
+  // Тот же корпус и экран в общей сцене, без второго холста WebGL и обработчиков КПК.
+  window.vmPdaModel=async T=>{
+    const st={power:true,page:0,theme:0,...(mounted?.st||views.get('pda')),boot:0};
+    const id=mounted?.shells?st.shell+1:0;
+    const source=await asset(id);
+    const panel=document.createElement('canvas');panel.width=540;panel.height=960;
+    display(panel,st);
+    const screen=new T.CanvasTexture(panel);
+    screen.colorSpace=T.SRGBColorSpace;screen.anisotropy=4;
+    try{
+      const item=await decode(T,source,screen,()=>{},true);
+      item.body.userData.example=id?'shells':'pda';
+      return item.body;
+    }catch(error){screen.dispose();throw error}
+  };
   window.mountDevice=(container,id,mediaTail,inspectModel,loadAsset,loadingSketch)=>{
     const node=document.createElement('div'),shells=id==='shells';
     node.className='vm-device';
@@ -525,6 +541,7 @@
     const panel=document.createElement('canvas');panel.width=540;panel.height=960;
     const hint='Потяни, чтобы повернуть';
     const st={power:true,boot:0,page:shells?1:0,shell:0,theme:0,angle:-21,pitch:7,dual:node.clientWidth>455,...views.get(id)};
+    mounted={st,shells};
     let world=null,killed=false,frame=0,lastScreen='',drag=null,timer,signalTimer;
     // Светодиод отклика работает и без звука. Новое касание продлевает импульс.
     function signal(){
@@ -735,6 +752,7 @@
     return ()=>{
       const {page,shell,theme,angle,pitch,dual}=st;
       views.set(id,{page,shell,theme,angle,pitch,dual});
+      if(mounted?.st===st)mounted=null;
       events.abort();inspection?.dispose();
       killed=true;
       delete view.hitHint;

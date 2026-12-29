@@ -43,6 +43,10 @@ background:radial-gradient(ellipse 52% 96% at var(--beam,44%) 12%,#f7cd9070,#ba8
 .vi-viewport{position:relative;background:#141616;overflow:hidden}
 .vi-viewport canvas{display:block;width:100%;height:clamp(195px,min(53vw,58dvh),525px);touch-action:none;cursor:grab}
 .vi-viewport canvas:active{cursor:grabbing!important}
+.vi-zoom{position:absolute;top:10px;right:10px}
+.vi-zoom:not([hidden]){display:flex;gap:4px}
+.vi-space .vi-zoom button{font-size:22px;width:40px;padding:0;background:#111719cc}
+.vi-space button:disabled{opacity:.52;cursor:default}
 .vi-tip{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;color:#f7e8d1;background:#0a1012c9;padding:5px 9px;font-size:16px}
 .vi-take,.vi-gear{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid #474849}
 .vi-space button{font:inherit;min-height:40px;padding:6px 12px;color:#e3e1dc;background:#1a1c1e;border:1px solid #4d5053;cursor:pointer}
@@ -52,4 +56,5 @@ background:radial-gradient(ellipse 52% 96% at var(--beam,44%) 12%,#f7cd9070,#ba8
 .vi-take .vi-return{margin-left:auto}
 .vi-gear label{padding:0 6px;gap:8px;flex:1;min-width:132px}
 .vi-gear label input{width:50px}
+@media(max-width:670px) and (orientation:portrait){.vi-viewport canvas{height:clamp(265px,47dvh,445px)}}
 @media(max-width:670px){.vi-tip{font-size:14px;white-space:normal;width:max-content;max-width:95%;text-align:center}.vi-take,.vi-gear{padding:6px;gap:4px}.vi-space button{font-size:16px;padding:5px;flex:1}.vi-gear label{flex:1 1 43%;font-size:16px}.vi-take button[data-lift]{flex-basis:30%}}

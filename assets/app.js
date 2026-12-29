@@ -2834,6 +2834,11 @@
       cache.set(name,task);
       return task;
     }
+    // Верстак использует тот же кэш, что и отдельные демонстрации.
+    window.vmBenchAssets=part=>{
+      const files=part==='pda'?['devices.js']:['deck.js','deck-model.js'];
+      return template?Promise.all(files.map(load)):Promise.resolve();
+    };
     const modules=new Map();
     function register(ids, assets, mount) {
       const files=assets.split(' ');
