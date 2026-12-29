@@ -56,5 +56,14 @@ background:radial-gradient(ellipse 52% 96% at var(--beam,44%) 12%,#f7cd9070,#ba8
 .vi-take .vi-return{margin-left:auto}
 .vi-gear label{padding:0 6px;gap:8px;flex:1;min-width:132px}
 .vi-gear label input{width:50px}
+.vi-links{display:flex;gap:6px;margin-left:auto}
+.vi-links button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.vi-links button::before{content:"";height:8px;width:8px;border:1px solid #93999b;border-radius:50%}
+.vi-links button[data-plug=radio]::before{border-color:var(--accent)}
+.vi-links button[aria-pressed=true]::before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 7px var(--accent)}
+.vi-dock{width:32px;height:32px;position:absolute;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 5px #0e10138a,inset 0 0 0 4px #0e10138a;transform:translate(-50%,-50%);pointer-events:none}
+.vi-dock.ready{background:#ffbc6766;border-color:white}
+@media(max-width:800px){.vi-links{flex:1 1 100%;gap:4px}.vi-links button{flex:1;min-width:0}}
+@media(max-width:355px){.vi-links button{font-size:14px!important}}
 @media(max-width:670px) and (orientation:portrait){.vi-viewport canvas{height:clamp(265px,47dvh,445px)}}
 @media(max-width:670px){.vi-tip{font-size:14px;white-space:normal;width:max-content;max-width:95%;text-align:center}.vi-take,.vi-gear{padding:6px;gap:4px}.vi-space button{font-size:16px;padding:5px;flex:1}.vi-gear label{flex:1 1 43%;font-size:16px}.vi-take button[data-lift]{flex-basis:30%}}

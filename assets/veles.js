@@ -94,7 +94,7 @@
 
   function fitCanvas(canvas, ctx) {
     const { width:w, height:h } = canvas.getBoundingClientRect();
-    const scale = Math.min(2, window.devicePixelRatio || 1);
+    const scale = window.vmQuality?.resolution(canvas,2)??Math.min(2, window.devicePixelRatio || 1);
     const W=Math.round(w*scale), H=Math.round(h*scale);
     if (canvas.width!==W || canvas.height!==H) { canvas.width=W; canvas.height=H; }
     ctx.setTransform(scale,0,0,scale,0,0);
@@ -319,9 +319,11 @@
       }
     }
 
+    const allowFrame=window.vmQuality?.gate(view,false)??(()=>true);
     function draw(now) {
       frame=0;
       if(gone || !root.isConnected) return;
+      if(!allowFrame(now)){queue();return}
       if(mode==='scan') {
         const paused=document.documentElement.classList.contains('paused');
         progress=(paused || reduced.matches) ? 1 : clamp((now-started)/1700,0,1);
@@ -421,6 +423,7 @@
     });
     on(profile,'blur',()=>{cursor=null; queue('profile');});
     const observer=typeof ResizeObserver==='function' ? new ResizeObserver(queue) : null;
+    on(window,'vm-quality',queue);
     if(observer) { observer.observe(view); observer.observe(profile); }
     else on(window,'resize',queue);
     document.fonts?.ready.then(queue);
@@ -735,8 +738,10 @@
     function queue(){
       if(!gone&&!map.hidden&&!frame)frame=requestAnimationFrame(draw);
     }
+    const allowFrame=window.vmQuality?.gate(canvas,false)??(()=>true);
     function draw(now){
       frame=0;if(gone||map.hidden)return;
+      if(!allowFrame(now)){queue();return}
       const {w,h}=fitCanvas(canvas,ctx);
       if(!w||!h)return;
       scanTime??=now;
@@ -1163,7 +1168,9 @@
     };
     const observer=new ResizeObserver(queue);
     observer.observe(canvas);sync();
+    window.addEventListener('vm-quality',queue);
     return ()=>{
+      window.removeEventListener('vm-quality',queue);
       gone=true;clearInterval(timer);clearTimeout(fadeTimer);observer.disconnect();cancelAnimationFrame(frame);
       disposeSection?.();
       if(mediaTail)mediaTail.leave(null,[touchSound,buttonSound]);

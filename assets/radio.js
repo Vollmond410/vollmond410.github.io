@@ -37,7 +37,8 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
   // Индикатор канала веб-симулятора. При PTT показывается модуляция
   // демонстрационной передачи, доступ к микрофону не запрашивается.
   const scope=$('.vr-scope').getContext('2d');
-  let packet,scopeFrame=0,lastPaint=-100;
+  let packet,scopeFrame=0;
+  const scopeReady=window.vmQuality?.gate(scope.canvas,false)??(()=>true);
   function drawSignal(now){
     scopeFrame=0;
     if(!live||!packet)return;
@@ -45,8 +46,7 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
     const still=reduced.matches||document.documentElement.classList.contains('paused');
     const active=power&&(tx||rx||holding);
     if(active&&!still)scopeFrame=requestAnimationFrame(drawSignal);
-    if(active&&!still&&now-lastPaint<40)return;
-    lastPaint=now;
+    if(active&&!still&&!scopeReady(now))return;
     scope.clearRect(0,0,216,46);
     if(!power)return;
     const t=still?0:now/1000;
@@ -153,8 +153,15 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
       if(rocked){root.quaternion.copy(rest);root.updateMatrixWorld(true);rocked=false}
       after?.apply(this,args);
     };
-    redraw();
+    function scaleBuffer(){
+      const scale=window.vmQuality?.resolution(renderer.domElement,2);
+      if(scale && scale!==renderer.getPixelRatio())renderer.setPixelRatio(scale);
+      redraw();
+    }
+    scaleBuffer();
+    window.addEventListener('vm-quality',scaleBuffer);
     return ()=>{
+      window.removeEventListener('vm-quality',scaleBuffer);
       scene.onBeforeRender=previous;
       scene.onAfterRender=after;
       for(const pane of covers){root.remove(pane);pane.material.dispose()}
@@ -319,7 +326,16 @@ window.mountRadio=function mountRadio(host,id,mediaTail,inspectModel,loadAsset,l
     wait.hidden=false;
     wait.replaceChildren(loadingSketch('radio'),'Подготовка рации…',meter);
     const bridge=document.createElement('script');
-    bridge.textContent=`if(!station.flat)window.vmHandset.model={
+    // Ограничиваем только цикл нашей модели в srcdoc, без подмены requestAnimationFrame.
+    iframe.vmFrameReady=window.vmQuality?.gate(iframe);
+    bridge.textContent=`if(!station.flat&&window.frameElement?.vmFrameReady){
+      const renderHandset=frame;
+      frame=time=>{
+        if(window.frameElement?.vmFrameReady(time)===false){queued=false;request();return}
+        renderHandset(time);
+      };
+    }
+    if(!station.flat)window.vmHandset.model={
       T,root,renderer,scene,camera,redraw:request,keys:pressed,sideKeys,keyboardKeys,pressKey,
       down:key=>pointer?.key===key&&!pointer.moved||(keyTimes.get(key)||0)>performance.now()||
         Array.from(keyboardKeys.values()).includes(key)

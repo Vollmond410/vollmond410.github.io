@@ -229,7 +229,8 @@ window.mountHeroDepth=hero=>{
         current=photo;
       }
       if(reflection&&!mask){upload(2,reflection);mask=true}
-      const ratio=Math.min(1.6,devicePixelRatio||1,Math.sqrt(1760000*quality/(width*height)));
+      const cap=window.vmQuality?.resolution('hero',1.6)??Math.min(1.6,devicePixelRatio||1);
+      const ratio=Math.min(cap,Math.sqrt(1760000*quality/(width*height)));
       const w=Math.round(width*ratio),h=Math.round(height*ratio);
       if(layer.width!==w||layer.height!==h){
         layer.width=w;layer.height=h;gl.viewport(0,0,w,h);
@@ -278,7 +279,8 @@ window.mountHeroDepth=hero=>{
       tension+=step*((breeze-strap)*91-tension*14);
       strap+=tension*step;
     }
-    if(!layer.hidden&&!flash&&t-lastFrame<(compact.matches?.046:.028)&&t>lastFrame)return true;
+    // На сайте лимит общий для погоды и слоя глубины. Отдельный просмотр сохраняет свой бюджет.
+    if(!window.vmQuality&&!layer.hidden&&!flash&&t-lastFrame<(compact.matches?.046:.028)&&t>lastFrame)return true;
     try{
       scene ||= create();
       if(!scene){failed=true;return false}

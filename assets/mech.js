@@ -1371,8 +1371,10 @@
       }
       beginCourse();
     });
+    const allowFrame=window.vmQuality?.gate(canvas)??(()=>true);
     function tick(now){
       frame=0;if(!current||loading||dead||fallback||document.hidden)return;
+      if(!allowFrame(now)){request();return}
       // Короткие подшаги не дают опорам проскочить касание на слабом GPU.
       const elapsed=clamp((now-last)*.001,.001,.25);
       const dt=Math.min(.085,elapsed);last=now;
@@ -1505,10 +1507,14 @@
         flare.material.opacity=.68*power;
       }
     }
+    function scaleBuffer(){
+      const scale=window.vmQuality?.resolution(canvas,1.8)??Math.min(devicePixelRatio||1,1.8);
+      renderer.setPixelRatio(Math.min(scale,Math.sqrt(2350000/(width*height))));
+      renderer.setSize(width,height,false);
+    }
     function measure(){
       width=Math.max(1,root.clientWidth);height=Math.max(1,root.clientHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2350000/(width*height))));
-      renderer.setSize(width,height,false);
+      scaleBuffer();
       camera.aspect=width/height;
       baseFov=2*Math.atan(Math.tan(21*PI/180)*clamp(1.05/camera.aspect,1,2.22))*180/PI;
       setupLens();
@@ -1538,6 +1544,7 @@
         else lighting({night:darkness<=.5?1:0,snow:0,wet:0,weather:'clear'});
       });
       resize=new ResizeObserver(measure);resize.observe(root);measure();
+      on(window,'vm-quality',()=>{if(!dead&&!fallback){scaleBuffer();request()}});
     }catch(error){console.error(error);showFallback();return cleanup}
     on(canvas,'webglcontextlost',e=>{e.preventDefault();showFallback()});
     on(canvas,'webglcontextrestored',()=>load(unit));

@@ -320,8 +320,9 @@ window.createWorldStage=(host,id)=>{
     advance(performance.now());shadows();
     return spans?(n?'Пролёт '+n:'Берега'):n?stages[n-1]:'Пустая площадка';
   }
+  const allowFrame=window.vmQuality?.gate(canvas)??(()=>true);
   function refresh(){
-    if(!raf&&!disposed)raf=requestAnimationFrame(()=>{raf=null;draw()});
+    if(!raf&&!disposed)raf=requestAnimationFrame(now=>{raf=null;if(allowFrame(now))draw();else refresh()});
   }
   function shadows(){
     renderer.shadowMap.needsUpdate=true;refresh();
@@ -392,8 +393,8 @@ window.createWorldStage=(host,id)=>{
   function draw(){
     const w=host.clientWidth,h=host.clientHeight;
     if(!w||!h||disposed)return;
-    const maxRatio=Math.min(1.7,devicePixelRatio||1,Math.sqrt(1500000/w/h));
-    const ratio=window.vmStudio?.resolution(canvas,maxRatio)??maxRatio;
+    const maxRatio=Math.min(1.7,Math.sqrt(1500000/w/h));
+    const ratio=window.vmStudio?.resolution(canvas,maxRatio)??Math.min(maxRatio,devicePixelRatio||1);
     if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio))renderer.setSize(Math.round(w*ratio),Math.round(h*ratio),false);
     camera.aspect=w/h;
     const span=river?53:id==='shelter'?24:workshop?31:39;
@@ -453,7 +454,9 @@ window.createWorldStage=(host,id)=>{
   }
   const observer=new ResizeObserver(refresh);
   observer.observe(host);reset();
+  window.addEventListener('vm-quality',refresh);
   function dispose(){
+    window.removeEventListener('vm-quality',refresh);
     disposed=true;cancelAnimationFrame(raf);observer.disconnect();weather?.dispose();
     for(const item of owned)item.dispose();
     bridge?.dispose();kit.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();

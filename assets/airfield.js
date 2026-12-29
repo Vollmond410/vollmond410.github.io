@@ -168,9 +168,11 @@
       turn.setAttribute('aria-valuetext',Math.round(angle)+'°');
     }
     function request(){if(!frame&&!dead&&!raw&&!document.hidden)frame=requestAnimationFrame(draw);}
+    const allowFrame=window.vmQuality?.gate(canvas)??(()=>true);
     function draw(now){
       frame=0;
       if(dead||raw||document.hidden)return;
+      if(!allowFrame(now)){request();return}
       const dt=Math.max(0,Math.min(.06,(now-previous)/1000));
       previous=now;
       if(move){
@@ -197,13 +199,14 @@
     }
     function resize(){
       const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65));
+      renderer.setPixelRatio(window.vmQuality?.resolution(canvas,1.65)??Math.min(window.devicePixelRatio||1,1.65));
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
       camera.fov=Math.max(49,2*Math.atan(.84/camera.aspect)/radians);
       camera.updateProjectionMatrix();request();
     }
     const observer=new ResizeObserver(resize);observer.observe(canvas);
+    window.addEventListener('vm-quality',resize,{signal:off.signal});
     function change(nextR,nextAngle){
       move=null;r=clamp(nextR,2.2,6);angle=wrap(nextAngle);ui();request();
     }

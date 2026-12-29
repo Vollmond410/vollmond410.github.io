@@ -1,0 +1,69 @@
+/* Настройки доступны с главной и прямо из демонстраций. */
+#weather-panel .vmq-open,
+#work .work-head .vmq-open,
+.vi-bench header .vmq-open {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  min-width:40px;
+  padding:0;
+  color:#c7cfd2;
+  background:none;
+  border:none;
+  cursor:pointer;
+}
+#weather-panel .vmq-open {
+  gap:10px;
+  width:100%;
+  border-bottom:1px solid var(--line);
+  font:inherit;
+  font-size:17px;
+  margin-bottom:6px;
+}
+#weather-panel .vmq-open span {margin-left:auto;color:var(--accent-light);font-size:16px}
+.vi-bench header .vmq-open {margin-left:auto}
+.vi-bench header button[aria-label="Закрыть стол"] {order:1}
+#weather-panel .vmq-open:hover,
+#work .work-head .vmq-open:hover,
+.vi-bench header .vmq-open:hover,
+#vm-quality header button:hover {color:var(--accent-light)}
+#vm-quality {
+  width:min(440px,100% - 24px);
+  background:linear-gradient(122deg,#182024,#0a0d10 84%);
+  border:1px solid #bbc6cb47;
+  border-top:2px solid var(--accent-light);
+  padding:0 clamp(12px,4vw,22px) 20px;
+  overflow:auto;
+  font-size:18px;
+}
+#vm-quality::backdrop {background:#060809ba;backdrop-filter:blur(4px)}
+#vm-quality header {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+#vm-quality h2 {margin:0;font:inherit;font-size:22px;color:var(--accent-light)}
+#vm-quality header button {font:inherit;font-size:16px;color:inherit;min-height:48px;cursor:pointer;background:none;padding:0;border:0}
+#vm-quality fieldset {border:0;min-width:0;padding:0;margin:18px 0 0}
+#vm-quality legend {float:none;margin:0 0 8px;padding:0}
+#vm-quality fieldset div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#vm-quality .vmq-levels label:first-child {grid-column:1/-1}
+#vm-quality fieldset .vmq-fps {grid-template-columns:repeat(3,minmax(0,1fr))}
+#vm-quality label {display:block;position:relative;cursor:pointer}
+#vm-quality input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+#vm-quality label span {
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid #c0d0d642;
+  min-height:43px;
+  font-size:clamp(15px,4vw,17px);
+  color:#d5dde0;
+  background:#101517;
+}
+#vm-quality label:hover span {border-color:var(--accent-light)}
+#vm-quality :checked+span {border-color:var(--accent-light);color:var(--accent-light);background:color-mix(in srgb,var(--accent) 15%,#101517)}
+#vm-quality input:focus-visible+span {outline:2px solid var(--ink);outline-offset:1px}
+#vm-quality p {margin:10px 0 0;color:#afbdc1;font-size:16px;line-height:1.28}
+@media (max-width:680px) {
+  #work #work-label {min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #work .work-head button {flex-shrink:0}
+  #work.mobile-work .work-head .vmq-open {min-width:34px}
+  .vi-bench header:has(.vmq-open) {gap:5px;padding-inline:10px}
+}
+@media (forced-colors:active) {#vm-quality :checked+span {border:2px solid Highlight}}

@@ -221,9 +221,11 @@ window.mountCnc=function(root,id,state={},open){
     seek.value=Math.round(t*1000);
     seek.setAttribute('aria-valuetext',model.phases[idx].name+' · '+Math.round(100*t)+'%');
   }
+  const allowFrame=window.vmQuality?.gate(canvas)??(()=>true);
   function tick(now){
     frame=0;
     if(dead||!visible||document.hidden)return;
+    if(!allowFrame(now)){frame=requestAnimationFrame(tick);return}
     const delta=last===null||!tab.playing?0:Math.min(.25,(now-last)/1000)*tab.rate;
     last=now;tab.t=Math.min(1,tab.t+delta/model.duration);
     if(tab.rpm)tab.angle=(tab.angle+tau*delta*tab.rpm/(60*tab.slow))%tau;
@@ -341,12 +343,14 @@ window.mountCnc=function(root,id,state={},open){
   select(startWire?2:0);
   const size=new ResizeObserver(()=>{width=host.clientWidth;height=host.clientHeight;draw()});
   size.observe(host);
+  window.addEventListener('vm-quality',draw);
   const visibility=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()});
   visibility.observe(host);
   const stop=()=>{if(reduced.matches)setPlay(false)};
   document.addEventListener('visibilitychange',schedule);
   reduced.addEventListener('change',stop);
   return ()=>{
+    window.removeEventListener('vm-quality',draw);
     dead=true;cancelAnimationFrame(frame);size.disconnect();visibility.disconnect();
     document.removeEventListener('visibilitychange',schedule);reduced.removeEventListener('change',stop);
     releaseTools();stage.dispose();

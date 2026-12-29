@@ -284,7 +284,9 @@
     }
     function stop(){cancelAnimationFrame(request);request=0;labels()}
     function seek(value){t=value;stop();render()}
+    const allowFrame=window.vmQuality?.gate(lab,false)??(()=>true);
     function tick(now){
+      if(!allowFrame(now)){request=requestAnimationFrame(tick);return}
       t=Math.min(total,t+Math.max(0,now-last)*rate);last=now;
       if(t>=total)stop();else request=requestAnimationFrame(tick);
       render();

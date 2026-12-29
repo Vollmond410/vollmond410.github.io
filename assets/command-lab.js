@@ -350,8 +350,10 @@ window.mountCommandLab=el=>{
     scrub.setAttribute('aria-valuetext',stepText+' · '+Math.round(t*100)+'%');
     next.disabled=t>=1;
   }
+  const allowFrame=window.vmQuality?.gate(work)??(()=>true);
   function tick(now){
     if(!playing||dead||document.hidden)return;
+    if(!allowFrame(now)){raf=requestAnimationFrame(tick);return}
     const previous=t;
     const duration=paired?Math.max(plan.duration,peer.plan.duration):plan.duration;
     if(last!=null)t=Math.min(1,t+Math.min(150,now-last)*Number(speed.value)/(duration*1000));
@@ -407,10 +409,12 @@ window.mountCommandLab=el=>{
     projection(!view.available);
   }
   const visibility=()=>{if(playing)setPlaying(true)};
+  window.addEventListener('vm-quality',draw);
   document.addEventListener('visibilitychange',visibility);
   switchUnit('fanuc','G02');
   return ()=>{
     dead=true;cancelAnimationFrame(raf);
+    window.removeEventListener('vm-quality',draw);
     document.removeEventListener('visibilitychange',visibility);
     for(const lane of lanes)lane.view?.dispose();
   };

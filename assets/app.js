@@ -1430,7 +1430,7 @@
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       if (!width || !height) return;
-      const ratio = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(2300000/(width*height)));
+      const ratio = Math.min(window.vmQuality?.resolution('hero',1.5) ?? Math.min(1.5,window.devicePixelRatio||1), Math.sqrt(2300000/(width*height)));
       canvas.width = Math.round(width*ratio);
       canvas.height = Math.round(height*ratio);
       ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
@@ -1602,15 +1602,16 @@
         bolt=lightning();
       }
     }
+    const weatherFrame=window.vmQuality?.gate('hero')??(()=>true);
     function tick(now) {
       frame = requestAnimationFrame(tick);
+      if (now<last || !weatherFrame(now)) return;
       const dt = now-last;
-      if (dt<(fogMix===1 && mode==='fog'?62:32)) return;
-      if(fogMix<.99)air.sample(dt);
       last = now;
       window.vmChannel?.advanceDay(now);
       draw(Math.min(dt,100)/1000);
     }
+    window.addEventListener('vm-quality',e=>{if(e.detail?.scope!=='scene')resize()});
     if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
     else {
       resize();
@@ -2813,12 +2814,13 @@
       const url=node.getAttribute('src') || node.getAttribute('href');
       urls.set(url.split('/').pop().split('?')[0],url);
     }
-    function load(name) {
+    function load(name,lowPriority=false) {
       if(cache.has(name)) return cache.get(name);
       const url=urls.get(name);
       if(!url) throw new Error('В списке ресурсов нет '+name);
       const css=name.endsWith('.css');
       const tag=document.createElement(css?'link':'script');
+      if(lowPriority) tag.fetchPriority='low';
       if(css) { tag.rel='stylesheet'; tag.href=url; }
       else tag.src=url;
       const task=new Promise((resolve,reject)=>{
@@ -2837,7 +2839,7 @@
     // Верстак использует тот же кэш, что и отдельные демонстрации.
     window.vmBenchAssets=part=>{
       const files=part==='pda'?['devices.js']:['deck.js','deck-model.js'];
-      return template?Promise.all(files.map(load)):Promise.resolve();
+      return template?Promise.all(files.map(name=>load(name))):Promise.resolve();
     };
     const modules=new Map();
     function register(ids, assets, mount) {
@@ -2862,6 +2864,51 @@
     register('mech','mech.css three.min.js dread.js mech.js scene-effects.js','mountMech');
     register('cassette','cassette.css three.min.js deck.js deck-model.js cassette.js inspection.js inspection-bench.js inspection.css','mountCassette');
     register('depth','airfield.css three.min.js hangar.js mechanic.js airfield.js scene-effects.js','mountAirfield');
+
+    // Указатель должен задержаться на конкретном проекте. Загрузка идёт
+    // через тот же кэш, что и при клике. Модели не декодируем и не рисуем.
+    if(template){
+      const hints='[data-work],.sketch-open,.work-modes [data-mode],.kt-submodes [data-mode],a[href^="#demo-"],.vm-shells [data-do],#work [data-model="kain"]';
+      const allowed=()=>{
+        const c=navigator.connection;
+        return !document.hidden&&navigator.onLine!==false&&!c?.saveData&&!['slow-2g','2g','3g'].includes(c?.effectiveType);
+      };
+      async function prepare(node){
+        if(!allowed()||!node.isConnected)return;
+        if(node.dataset.model==='kain')return load('mech-kain.js',true);
+        if(node.matches('.vm-shells [data-do]'))return window.vmWarmPda?.(true,Number(node.dataset.do));
+        const group=node.dataset.work||node.closest('.role-cover')?.querySelector('.draft-lines')?.dataset.project;
+        const id=node.dataset.mode||node.hash?.slice(6)||work[group]?.[0]?.[0];
+        const files=modules.get(id)?.files;
+        if(!files?.includes('three.min.js')&&id!=='veles')return;
+        if(id===dialog.dataset.example&&dialog.open)return;
+        const tasks=files.filter(name=>name.endsWith('.js')).map(name=>load(name,true));
+        if(id==='pda'||id==='shells'){
+          tasks.push(load('devices.js',true).then(()=>allowed()&&window.vmWarmPda(id==='shells')));
+        }
+        await Promise.all(tasks);
+      }
+      let candidate,timer;
+      function cancel(){
+        clearTimeout(timer);
+        candidate=null;
+      }
+      function watch(e){
+        if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return;
+        const node=e.target.closest?.(hints);
+        if(!node||node===candidate||!allowed())return;
+        if(e.type==='focusin'&&!node.matches(':focus-visible'))return;
+        cancel();candidate=node;
+        // Сбой фоновой загрузки не блокирует обычную попытку открытия.
+        timer=setTimeout(()=>prepare(node).catch(()=>{}),360);
+      }
+      for(const type of ['pointerover','focusin'])document.addEventListener(type,watch);
+      for(const type of ['pointerout','focusout'])document.addEventListener(type,e=>{
+        if(candidate?.contains(e.target)&&!candidate.contains(e.relatedTarget))cancel();
+      });
+      document.addEventListener('pointerdown',cancel,true);
+      document.addEventListener('visibilitychange',cancel);
+    }
 
     // Отделяем уже звучащие записи от демо только на время затухания.
     const mediaTail=(()=>{
@@ -2918,7 +2965,7 @@
 
     const resetPointer=modelPointer(dialog,demo);
     const expand=$('#expand-work'), nextButton=$('#next-work');
-    let ownsFullscreen=false, flight, sourceCard, lastView;
+    let ownsFullscreen=false, flight, sourceCard, lastView, skillOrigin;
     dialog.addEventListener('beforetoggle',e=>{ if(e.newState==='closed') lastView=demo.getBoundingClientRect(); });
     function expanded(on) {
       dialog.classList.toggle('expanded',on);
@@ -3361,6 +3408,22 @@
       // Текст введённых для проверки программ и отметки хранятся только в открытом портфолио.
       ktState.check={};ktState.sim={};ktState.work={};ktState.calc={};
       worldState={};
+      // При возврате к #about браузер может снова прокрутить к началу раздела.
+      // Сохраняем положение ссылки и при смене размера окна в полноэкранном режиме.
+      if(skillOrigin){
+        const {link,top,hash}=skillOrigin;
+        skillOrigin=null;
+        const restore=()=>requestAnimationFrame(()=>{
+          if(dialog.open||location.hash!==hash||!link.isConnected)return;
+          const box=link.getBoundingClientRect();
+          const target=Math.max(0,Math.min(top,innerHeight-box.height));
+          window.scrollBy({top:box.top-target,behavior:'instant'});
+          link.focus({preventScroll:true});
+        });
+        if(history.state?.gallery&&location.hash.startsWith('#demo-')){
+          window.addEventListener('hashchange',restore,{once:true});
+        }else restore();
+      }
       if(!location.hash.startsWith('#demo-'))return;
       if(history.state?.gallery) history.back();
       else location.hash='portfolio';
@@ -3374,6 +3437,12 @@
       }
       else if(dialog.open) dialog.close();
     }
+    window.mountSkills?.(byId,(id,link)=>{
+      skillOrigin={link,top:link.getBoundingClientRect().top,hash:location.hash};
+      sourceCard=link;
+      lastView=null;
+      open(id);
+    });
     window.addEventListener('hashchange',linkedExample);
     // При входе по прямой ссылке надписи на 3D-текстурах рисуются один раз.
     const startHash=location.hash;
@@ -4318,6 +4387,7 @@
       ],325);
     }));
     languageChart(languages);
+    window.vmActivityInsights?.(data);
     fileChart(data);
   }
 

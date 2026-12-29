@@ -5,8 +5,9 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
   stage.className='vi-space';
   stage.innerHTML=`
     <div class="vi-viewport">
-      <canvas tabindex="0" aria-label="Стол в 3D. Выбери прибор или поверни вид перетаскиванием или стрелками. Масштаб прибора — плюс и минус, прямой вид — Home."></canvas>
+      <canvas tabindex="0" aria-label="Стол в 3D. Нажми на прибор для осмотра, потяни его для толчка. Потяни за коврик или нажми стрелку для поворота. Перетащи штекер на прибор или выбери подключение кнопкой. Масштаб прибора — плюс и минус, прямой вид — Home."></canvas>
       <span class="vi-tip" role="status">Загрузка моделей…</span>
+      <span class="vi-dock" hidden aria-hidden="true"></span>
       <div class="vi-zoom" hidden>
         <button type="button" data-zoom="-1" aria-label="Отдалить">−</button>
         <button type="button" data-zoom="1" aria-label="Приблизить">+</button>
@@ -16,6 +17,10 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
       ${Object.entries(names).map(([id,name])=>'<button type="button" aria-pressed="false" data-lift="'+id+'">'+name+'</button>').join('')}
       <button type="button" class="vi-return" hidden>Вернуть</button>
       <button type="button" class="vi-open" hidden>Открыть →</button>
+      <div class="vi-links" role="group" aria-label="Подключение кабелей">
+        <button type="button" data-plug="cassette" aria-pressed="false" disabled>Аудио · Плеер</button>
+        <button type="button" data-plug="radio" aria-pressed="false" disabled>9 В · Рация</button>
+      </div>
     </div>
     <div class="vi-gear">
       <label>Лампа<input type="range" min="-12" max="12" value="-8" aria-label="Положение лампы"></label>
@@ -105,6 +110,7 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
   sheet(scene,0,0,0,66,44,plastic(0xffffff,.07,.87,mat));
   const tools=group(scene),cables=group(scene),note=group(scene,-8.5,9.3,.03);
   const props={tools,cables,note};
+  const links={};
   note.rotation.z=-.115;
   const paper=painted(530,378,(c,w,h)=>{
     c.fillStyle='#ccbb96';c.fillRect(0,0,w,h);c.fillStyle='#7d8f8e55';
@@ -250,14 +256,13 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
       const turns=Array.from({length:85},(_,i)=>new T.Vector3(.112*Math.sin(i*pi/4),-.562+i*.0171,.112*Math.cos(i*pi/4)));
       part(fastener,new T.TubeGeometry(new T.CatmullRomCurve3(turns),84,.028,4,false),chrome);
     }
-    // У обоих кабелей свободные окончания. Поднятие прибора не отрывает шнур от корпуса.
+    // До изгиба на коврике участок неподвижен. Далее строим гибкую часть до штекера.
     function cord(points,r,m){
       const curve=new T.CatmullRomCurve3(points.map(([x,y,z=r+.006])=>new T.Vector3(x,y,z)));
       part(cables,new T.TubeGeometry(curve,Math.ceil(curve.getLength()*3),r,9,false),m);
     }
-    cord([[-116,-7,-.02],[-66,0,-.02],[-39,-3,-.02],[-35,-6,-.019],[-33,-6.5],[-23,-6.5],[-18,-9.6],[-14,-9.89],[-10,-9.14],[-7,-8.7],[-5.64,-8.53,.168],[-4.31,-8.46,.361]],.124,grip);
-    const jack=group(cables,-4.31,-8.46,.366);
-    jack.rotation.z=-pi/2+.033;
+    cord([[-116,-7,-.02],[-66,0,-.02],[-39,-3,-.02],[-35,-6,-.019],[-33,-6.5],[-23,-6.5],[-18,-9.6],[-14,-9.89]],.124,grip);
+    const jack=new T.Group();
     profile(jack,black,[[-.16,.132],[.08,.181],[.85,.27],[.93,.28],[1,.253],[1,0]]);
     for(let i=0;i<5;i++)spindle(jack,rubber,.065+i*.154,.145+i*.154,.214+i*.016,.021,16);
     spindle(jack,oxide,.91,2.49,.36,.082,28);
@@ -268,8 +273,8 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
     spindle(jack,contact,2.63,3.278,.172,.017,16);
     spindle(jack,contact,3.337,3.727,.172,.017,16);
     profile(jack,contact,[[3.779,.171],[3.885,.144],[4.048,.186],[4.174,.043],[4.175,0]],18);
-    cord([[116,19,-.035],[62,25,-.035],[50,37,-.035],[35,33,-.035],[21,26,-.035],[20.35,22.1],[19.9,12],[19.75,2],[20.33,-5],[18,-9.9],[14.5,-11],[10,-9.8],[8.72,-9.26,.14],[7.54,-8.92,.291]],.105,resin);
-    const plug=group(cables,7.54,-8.92,.297);plug.rotation.z=1.29;
+    cord([[116,19,-.035],[62,25,-.035],[50,37,-.035],[35,33,-.035],[21,26,-.035],[20.35,22.1],[19.9,12],[19.75,2],[20.33,-5],[18,-9.9]],.105,resin);
+    const plug=new T.Group();
     spindle(plug,grip,-.06,.9,.186,.039,18);
     for(let i=0;i<4;i++)spindle(plug,rubber,.185*i,.185*i+.103,.223,.037,16);
     spindle(plug,grip,.737,2.172,.29,.079,18);
@@ -279,6 +284,8 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
 
     batchParts(tools);
     batchParts(cables);
+    makeLead('cassette',jack,grip,.124,2.64,[-14,-9.89],[-4.31,-8.46,.366],-pi/2+.033);
+    makeLead('radio',plug,resin,.105,2.17,[18,-9.9],[7.54,-8.92,.297],1.29);
   }
 
   // РС-07С. Статическая сборка из spectr.js в миллиметрах.
@@ -640,9 +647,11 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
         rear(0,51.5,-32.83,18.9,7.35,mark).rotation.x=.033;
         for(let i=0;i<4;i++)box(0,71+i*2.7,-33.5+i*-.087,16,1.3,1.1,.5,black)
     }
+    let hatch;
     function makePort(x,k){
         const audio=k==='headset';
         box(x,45,-22,23,29,3.9,1.8,brown);
+        const start=root.children.length;
         box(x,44.8,-28,20.2,25,3,1.5,grip);
         box(x,57,-27.9,11.6,4.2,3.2,1.53,rubber);
         cyl(x,32,-26.7,1.74,16.3,rim).rotation.z=pi/2;
@@ -658,6 +667,13 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
         });
         rear(x,44,-29.56,12,12,icon);
         box(x,54,-29.58,11,1.22,.7,.33,rim);
+        if(!audio){
+            hatch=new T.Group();
+            hatch.position.set(x,70-32,-26.7);
+            for(const part of root.children.slice(start)){
+                part.position.sub(hatch.position);hatch.add(part);
+            }
+        }
         rear(x,65,-21.65,24,4.1,label(audio?'ГАРНИТУРА':'ВХОД  9 В',69));
         for(const y of [16,85])screw(x,y,-21.51,1.9,true)
     }
@@ -812,6 +828,7 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
     volKnob.rotation.y=2.2;
     pwrKnob.rotation.y=.22;
     batchParts(root);
+    if(hatch){root.add(hatch);hatch.name="power-cover"}
     root.name='РС-07С';
     return root;
   }
@@ -915,12 +932,292 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
   footprints.note.material.uniforms.strength.value=.42;
   const rigs={},selectables=[],failed=new Set();
   const button=id=>q('[data-lift="'+id+'"]');
+  // Штекер совмещается с осью гнезда. Провод заканчивается у хвостовика,
+  // его радиус постоянен при смене ракурса и переносе прибора.
+  function makeLead(id,plug,material,radius,length,anchor,park,angle){
+    batchParts(plug);
+    const root=group(cables);
+    root.add(plug);
+    const rest=new T.Vector3(...park),rot=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),angle);
+    const points=Array.from({length:7},()=>new T.Vector3());
+    points[0].set(...anchor,radius+.006);
+    points[1].copy(points[0]).add(new T.Vector3(id==='radio'?-2.2:2,id==='radio'?-1:.05,0));
+    const curve=new T.CatmullRomCurve3(points);
+    // Обновляем буферы на месте, без пересборки TubeGeometry на каждом кадре.
+    const n=60,sides=8,count=(n+1)*sides,g=new T.BufferGeometry(),indices=[];
+    const position=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage);
+    const normal=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage);
+    for(let i=0;i<n;i++)for(let j=0;j<sides;j++){
+      const a=i*sides+j,b=i*sides+(j+1)%sides;
+      indices.push(a,b,a+sides,b,b+sides,a+sides);
+    }
+    g.setIndex(indices);g.setAttribute('position',position);g.setAttribute('normal',normal);
+    const lead=mesh(root,g,material);
+    lead.frustumCulled=false;
+    const tangent=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(),v=new T.Vector3(),p=new T.Vector3();
+    function bend(){
+      up.set(0,0,1);
+      for(let i=0;i<=n;i++){
+        curve.getPoint(i/n,p);curve.getTangent(i/n,tangent);
+        side.crossVectors(up,tangent);
+        if(side.lengthSq()<1e-8)side.set(1,0,0);
+        side.normalize();up.crossVectors(tangent,side);
+        for(let j=0;j<sides;j++){
+          const a=j*2*pi/sides,k=i*sides+j;
+          v.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up,Math.sin(a));
+          normal.setXYZ(k,v.x,v.y,v.z);
+          position.setXYZ(k,p.x+v.x*radius,p.y+v.y*radius,Math.max(radius,p.z)+v.z*radius);
+        }
+      }
+      position.needsUpdate=normal.needsUpdate=true;
+    }
+    const button=q('[data-plug="'+id+'"]');
+    links[id]={id,root,button,plug,length,rest,rot,points,bend,progress:0,on:false,dirty:true,
+      grip:new T.Vector3(),direction:new T.Vector3(),turn:new T.Quaternion()};
+  }
+  function socketFor(id,g,model){
+    const link=links[id];
+    if(!link)return;
+    const radio=id==='radio',socket=group(g);
+    // Опорные точки штатного входа 9 В РС-07С и гнезда makeJack из плеера.
+    g.updateMatrixWorld(true);
+    const housing=radio?model:model.children[0];
+    const center=radio?new T.Vector3(-34,25,-24):new T.Vector3(-.74,.03,.694);
+    socket.position.copy(g.worldToLocal(housing.localToWorld(center)));
+    if(radio){
+      socket.rotation.y=pi;
+      link.cover=model.getObjectByName('power-cover');
+    }
+    const alloy=plastic(radio?0xb7af92:0xc2a065,.73,.32);
+    wheel(socket,0,0,.012,.399,.06,rubber);
+    wheel(socket,0,0,.058,.324,.051,alloy);
+    wheel(socket,0,0,.089,.224,.022,plastic(0x080705,.01,.87));
+    if(radio)wheel(socket,0,0,.108,.051,.035,alloy);
+    mesh(socket,new T.TorusGeometry(.221,.022,6,24),alloy,0,0,.105);
+    link.socket=socket;
+    link.button.disabled=!cables.visible;
+    link.button.title='Подключить штекер';
+  }
+  const leads=Object.values(links),guide=q('.vi-dock');
+  const faceAxis=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-pi/2);
+  const step=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
+  function flip(t){return step(t,0,.40)}
+  function moveLead(l){
+    const {id,plug,length,rest,rot,points,progress:t}=l,o=rigs[id],radio=id==='radio';
+    const start=l.from?.start??(radio?.43:0);
+    const u=step(t,start,.79),insert=step(t,.79,1);
+    const source=l.from?.position??rest;
+    const hand=drag?.link===l?drag.hand:null;
+    if(l.cover)l.cover.rotation.x=2.3*step(t,.32,.55);
+    if(hand){
+      plug.position.copy(hand);
+      plug.quaternion.copy(rot);
+    }else if(o&&u>0){
+      l.socket.getWorldPosition(l.grip);
+      l.socket.getWorldQuaternion(l.turn);
+      l.direction.set(0,0,1).applyQuaternion(l.turn);
+      l.grip.addScaledVector(l.direction,length+.115+(radio?.85:1.6)*(1-insert));
+      plug.position.lerpVectors(source,l.grip,u);
+      plug.position.z+=Math.sin(pi*u)*(l.from?1.1:3.1);
+      plug.quaternion.copy(rot).slerp(l.turn.multiply(faceAxis),u);
+    }else{
+      plug.position.copy(source);plug.quaternion.copy(rot);
+    }
+    if(l.from&&!l.on&&!hand){
+      const blend=step(l.from.elapsed,0,.32);
+      plug.position.lerp(rest,blend);
+      plug.position.z+=.52*Math.sin(blend*pi);
+      plug.quaternion.copy(rot);
+    }
+    const tail=points[6].copy(plug.position);
+    const axis=l.direction.set(0,-1,0).applyQuaternion(plug.quaternion);
+    points[5].copy(tail).addScaledVector(axis,1.08);
+    points[4].copy(tail).addScaledVector(axis,1.94);
+    // При подъёме кабель выходит за край корпуса и свободно свисает к коврику.
+    if(o&&u>0&&!hand){
+      const offset=radio?-3.8:-4.8;
+      points[4].lerp(o.g.localToWorld(l.grip.set(
+        radio?offset:l.socket.position.x,radio?l.socket.position.y:offset,(radio?-1:1)*(length+o.size.z*.5+1.6)
+      )),u);
+    }
+    points[2].lerpVectors(points[1],points[4],.34);
+    points[2].z=Math.max(points[0].z,points[2].z-2.0);
+    points[3].lerpVectors(points[2],points[4],.55);
+    points[3].z=Math.max(points[0].z,points[3].z-.72);
+    if(o&&u>0&&!hand&&o.value<1){
+      // Петля над боковой гранью рации либо передней гранью плеера.
+      const edge=o.g.localToWorld(l.grip.set(
+        radio?-5.45:l.socket.position.x,radio?l.socket.position.y-2:-5.75,0
+      ));
+      edge.z=Math.max(edge.z,.78);
+      const blend=u*(1-step(o.value,.05,.97));
+      points[3].lerp(edge,blend);
+      if(radio)points[2].x+=Math.max(0,17.4-points[2].x)*blend;
+    }
+    l.bend();l.dirty=false;
+  }
+  function syncLink(l,on){
+    l.on=on;l.dirty=true;
+    l.button.title=on?'Отсоединить штекер':'Подключить штекер';
+    l.button.setAttribute('aria-pressed',String(on));
+    if(!cables.visible)toggleProp('cables');
+    cached=null;tip();request();
+  }
+  function advanceLeads(dt,animate){
+    let active=false;
+    for(const l of leads){
+      if(l.from){
+        l.from.elapsed+=dt;
+        if(!animate||(l.on?l.progress>=.79:l.from.elapsed>=.32))l.from=null;
+        else active=true;
+        l.dirty=true;
+      }
+      if(l.progress===Number(l.on))continue;
+      const t=l.progress;
+      l.progress=animate?limit(t+(l.on?1:-1)*dt/(l.id==='radio'?1.09:.63),0,1):Number(l.on);
+      if((t<.96&&l.progress>=.96)||(t>=.96&&l.progress<.96))impact('plug',.82);
+      if(l.progress!==Number(l.on))active=true;
+      l.dirty=true;cached=null;
+    }
+    return active;
+  }
+  function toggleProp(key){
+    const p=props[key];p.visible=!p.visible;cached=null;
+    if(footprints[key])footprints[key].visible=p.visible;
+    q('[data-prop="'+key+'"]').setAttribute('aria-pressed',String(p.visible));
+    if(key==='cables'){
+      for(const link of leads)link.button.disabled=!p.visible||!rigs[link.id];
+      tip();
+    }
+    request();
+  }
+  // Короткий шумовой импульс для пластика, металла и защёлки.
+  // Включается только жестом пользователя и следует звуку окружения.
+  let audio,lastKnock=-1;
+  const volume=()=>document.querySelector('.sound-toggle.audible')?
+    Number(document.getElementById('ambience-volume')?.value||0)/100:0;
+  function enableAudio(){
+    if(!volume()||!window.AudioContext)return;
+    try{
+      audio??=new AudioContext();
+      if(audio.state==='suspended')audio.resume().catch(()=>{});
+    }catch{}
+  }
+  function impact(kind,strength){
+    if(!audio||audio.state!=='running'||document.hidden||!volume()||strength<.07)return;
+    // При непрерывном нажатии пружина остаётся нагружена без серии щелчков.
+    if(drag?.nudge&&performance.now()-drag.time>95)return;
+    const t=audio.currentTime;
+    if(t-lastKnock<.045)return;
+    lastKnock=t;
+    const hard=kind==='plug',metal=kind==='cassette',seconds=hard?.053:.145;
+    const source=audio.createBufferSource(),gain=audio.createGain();
+    const samples=audio.createBuffer(1,Math.ceil(audio.sampleRate*seconds),audio.sampleRate);
+    const data=samples.getChannelData(0);
+    let wood=0,skin=0;
+    for(let i=0;i<data.length;i++){
+      const s=i/audio.sampleRate,n=Math.random()*2-1;
+      wood+=.032*(n-wood);
+      skin+=(hard?.52:metal?.26:.15)*(n-skin);
+      const snap=hard&&s>.016?Math.exp(-560*(s-.016))*.6:0;
+      data[i]=skin*(Math.exp(-s*(hard?450:196))+snap)+wood*Math.exp(-s*(hard?112:38))*1.65;
+    }
+    source.buffer=samples;
+    gain.gain.value=volume()*Math.min(strength,1)*.86;
+    source.connect(gain).connect(audio.destination);source.start();
+  }
+  // Небольшой сдвиг на резиновом коврике, затем прибор садится на место.
+  // Дискретизация до 1/120 с сохраняет отклик при ограничении частоты кадров.
+  function overlap(a,b){
+    // Проекции углов на нормали к боковым граням. По Y корпуса всегда
+    // перекрываются в пределах хода на коврике, толчок передаётся по X.
+    const dx=b.x+b.shift.x-a.x-a.shift.x,dy=b.y+b.shift.y-a.y-a.shift.y;
+    const c=a.axis.dot(b.axis),s=Math.abs(a.axis.cross(b.axis));
+    return Math.min(
+      ((a.size.x+b.size.x*c+b.size.y*s)*.5-dy*a.axis.y)/a.axis.x,
+      ((b.size.x+a.size.x*c+a.size.y*s)*.5-dy*b.axis.y)/b.axis.x
+    )-dx;
+  }
+  function dynamics(items,dt,animate){
+    const moving=items.filter(o=>!o.value).sort((a,b)=>a.x-b.x);
+    const count=Math.max(1,Math.ceil(dt*120)),h=dt/count;
+    let active=false;
+    for(let i=0;i<count;i++){
+      for(const o of items){
+        if(!animate){
+          o.bounce=o.vz=o.vturn=o.vlean=0;
+          o.shift.set(0,0);o.speed.set(0,0);
+          continue;
+        }
+        if(o.bounce>0||o.vz){
+          o.vz-=370*h;
+          o.bounce+=o.vz*h;
+          if(o.bounce<=0){
+            impact(o.id,-o.vz/39);
+            o.bounce=0;o.vz=o.vz< -8?-o.vz*.18:0;
+          }
+        }
+        if(o.value){
+          if(!drag&&rigs[selected]===o){
+            o.turn+=o.vturn*h;
+            o.lean=limit(o.lean+o.vlean*h,-1.23,1.57);
+            const friction=Math.exp(-10*h);
+            o.vturn*=friction;o.vlean*=friction;
+          }
+          continue;
+        }
+        const held=drag?.nudge===o;
+        const k=held?470:92,friction=held?36:14;
+        for(const a of ['x','y']){
+          const delta=(held?drag.goal[a]:0)-o.shift[a];
+          o.speed[a]+=(delta*k-friction*o.speed[a])*h;
+          o.shift[a]+=o.speed[a]*h;
+        }
+      }
+      if(!animate)break;
+      for(let j=0;j<moving.length;j++){
+        const o=moving[j],b=moving[j+1];
+        // Ограничители со стороны отвёртки, крепежа и краёв стола.
+        const [left,right,front,back]=o.stop;
+        for(const [a,lo,hi] of [['x',left,right],['y',front,back]]){
+          const clipped=limit(o.shift[a],lo,hi);
+          if(o.shift[a]!==clipped){
+            impact(o.id,Math.abs(o.speed[a])/25);
+            o.shift[a]=clipped;o.speed[a]*=-.14;
+          }
+        }
+        if(!b)continue;
+        // Выступающие углы корпуса, массы и неупругий удар между соседями.
+        const depth=overlap(o,b);
+        if(depth<=0)continue;
+        const r=b.mass/(o.mass+b.mass),v=o.speed.x-b.speed.x;
+        const leftShift=limit(depth*r,depth-(b.stop[1]-b.shift.x),o.shift.x-left);
+        o.shift.x-=leftShift;b.shift.x+=depth-leftShift;
+        if(v>0){
+          impact('cassette',v/22);
+          o.speed.x-=1.17*v*r;b.speed.x+=1.17*v*(1-r);
+          if(drag?.nudge&&v>2&&drag.contact!==o){
+            drag.contact=o;
+            q('.vi-tip').textContent=names[o.id]+' · '+names[b.id]+' — касание';
+          }
+        }
+      }
+    }
+    for(const o of items){
+      if(o.speed.lengthSq()<.0009&&o.shift.lengthSq()<.00005){o.speed.set(0,0);o.shift.set(0,0)}
+      if(Math.abs(o.vturn)+Math.abs(o.vlean)<.02)o.vturn=o.vlean=0;
+      if(o.bounce||o.vz||o.vlean||o.vturn||o.speed.lengthSq()||o.shift.lengthSq())active=true;
+    }
+    return active;
+  }
   function tip(){
     const left=Object.keys(names).filter(id=>!rigs[id]&&!failed.has(id));
+    const linked=leads.filter(l=>l.on).map(l=>l.id==='cassette'?'Наушники подключены':'Питание 9 В подключено');
     q('.vi-tip').textContent=selected?names[selected]+' · Потяни для поворота':
       left.length?'Загрузка · '+left.map(id=>names[id]).join(', '):
       failed.size?'Часть моделей недоступна · кнопка откроет отдельный пример':
-      'Выбери прибор, чтобы осмотреть его со всех сторон';
+      !cables.visible?'Нажми на прибор или слегка сдвинь его':
+      linked.length?linked.join(' · '):'Нажми на прибор или перетащи штекер к гнезду';
   }
   // Все три модели принадлежат только этому окну. При быстром закрытии
   // освобождаем также ресурсы, которые успели загрузиться уже после close.
@@ -964,8 +1261,14 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
       inside.add(model);
       const z=.012-new T.Box3().setFromObject(g,true).min.z;
       g.position.z=z;
+      socketFor(id,g,model);
       const shadow=imprint(g);
-      rigs[id]={g,x,y,z,rest,size,shadow,value:0,turn:0,lean:0,example:model.userData.example||id};
+      const limits={pda:[-.48,2.4,-.92,.68],cassette:[-2.7,2.7,-2.14,1.8],radio:[-2.9,.52,-.72,.35]};
+      const axis=new T.Vector2(Math.cos(angle),Math.sin(angle));
+      rigs[id]={id,g,x,y,z,rest,size,axis,shadow,shadowHome:shadow.position.clone(),
+        stop:limits[id],mass:id==='cassette'?2.2:id==='radio'?1.5:1,
+        shift:new T.Vector2(),speed:new T.Vector2(),bounce:0,vz:0,vturn:0,vlean:0,
+        value:0,turn:0,lean:0,example:model.userData.example||id};
       selectables.push(g);
       b.disabled=false;
     }catch(error){
@@ -1072,7 +1375,10 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
     }
     const {g}=focus,amount=limit((progress-.58)/.42,0,1);
     lens.uniforms.amount.value=amount*amount*(3-2*amount);
+    const lead=links[focus.id];
+    const cord=lead?.progress>0?lead.root:null;
     g.traverse(o=>o.layers.set(1));
+    cord?.traverse(o=>o.layers.set(1));
     try{
       if(progress<1||cached!==focus){
         renderer.setRenderTarget(background);
@@ -1084,6 +1390,7 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
       renderer.render(scene,camera);
     }finally{
       camera.layers.set(0);g.traverse(o=>o.layers.set(0));
+      cord?.traverse(o=>o.layers.set(0));
     }
   }
   // Достаточная дистанция до всех восьми углов с учётом перспективы.
@@ -1113,19 +1420,26 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
     }
     return d;
   }
+  const frameReady=window.vmQuality?.gate(canvas)??(()=>true);
   function draw(now){
     frame=0;if(dead||!dialog.open)return;
+    if(!frameReady(now)){request();return}
     const dt=Math.min(.09,(now-(last||now-16))*.001);last=now;
     const animate=motion(),items=Object.values(rigs);
     // При смене прибора предыдущий сначала освобождает место перед камерой.
     const waiting=animate&&items.some(o=>o!==rigs[selected]&&o.value>0);
-    let focus,progress=0,pending=false;
+    let focus,progress=0,pending=advanceLeads(dt,animate);
     for(const o of items){
       const held=o===rigs[selected],end=held&&!waiting?1:0;
+      const before=o.value;
       o.value=animate?limit(o.value+(end?dt/.54:-dt/.43),0,1):end;
+      // При возвращении последние два сантиметра прибор падает на коврик.
+      if(animate&&before>=.24&&o.value<.24){o.bounce=2.14;o.vz=-2}
+      if(!animate&&before&&!o.value)impact(o.id,.62);
       if(o.value!==(held?1:0))pending=true;
       if(o.value>0){focus=o;progress=o.value*o.value*(3-2*o.value)}
     }
+    pending=dynamics(items,dt,animate)||pending;
     const f=progress;
     const overview=tableDistance();
     const distance=focus?overview+(closeDistance(focus)-overview)*f:overview;
@@ -1136,20 +1450,28 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
     camera.lookAt(target);
     for(const o of items){
       const {g,x,y,z,rest,shadow}=o,a=o===focus?f:0;
-      g.position.set(x*(1-a),y*(1-a)-.55*a,z+(10.5-z)*a+1.6*Math.sin(pi*a));
+      const roll=o.id==='radio'?flip(links.radio.progress):0;
+      const release=(o.bounce||o.vz)&&o!==rigs[selected];
+      const lift=release?o.bounce:(10.5-z)*a+1.6*Math.sin(pi*a);
+      const rocker=Math.sin(pi*roll)*2.1;
+      g.position.set((x+o.shift.x)*(1-a),(y+o.shift.y)*(1-a)-.55*a,z+lift+rocker*(1-a));
       g.quaternion.copy(rest);
       if(a){
         localPose.copy(viewAngle).premultiply(camera.quaternion);
         g.quaternion.slerp(localPose,a);
       }
-      shadow.material.uniforms.strength.value=Math.max(0,1-7*a);
+      if(roll)g.rotateY(roll*pi);
+      shadow.position.copy(o.shadowHome);
+      shadow.position.x+=o.shift.x;shadow.position.y+=o.shift.y;
+      shadow.material.uniforms.strength.value=Math.max(0,1-.94*(lift+rocker));
     }
+    for(const l of leads)if(l.dirty||l.progress||l.on||drag?.link===l)moveLead(l);
     paintView(focus,f);
     if(pending)request();
   }
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,1.8,devicePixelRatio||1,Math.sqrt(1500000/w/h)));
+    renderer.setPixelRatio(Math.min(window.vmStudio?.resolution?.(canvas,1.8)??Math.min(1.8,devicePixelRatio||1),Math.sqrt(1500000/w/h)));
     renderer.setSize(w,h,false);camera.aspect=w/h;
     background.setSize(Math.ceil(w*.62),Math.ceil(h*.62));
     lens.uniforms.blur.value.set(5/w,5/h);cached=null;
@@ -1160,7 +1482,12 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
   function take(id){
     if(failed.has(id)){open(id);return}
     if(id&&!rigs[id])return;
+    if(selected){rigs[selected].vturn=0;rigs[selected].vlean=0}
     selected=id===selected?null:id;
+    if(selected){
+      const o=rigs[selected];
+      o.bounce=o.vz=0;o.shift.set(0,0);o.speed.set(0,0);
+    }
     if(selected){rigs[selected].turn=0;rigs[selected].lean=0;zoom=1;magnify(0)}
     for(const b of stage.querySelectorAll('[data-lift]'))b.setAttribute('aria-pressed',String(b.dataset.lift===selected));
     q('.vi-return').hidden=q('.vi-open').hidden=q('.vi-zoom').hidden=!selected;
@@ -1194,39 +1521,128 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
     if(!selected||e.ctrlKey)return;
     e.preventDefault();magnify(-Math.sign(e.deltaY)*.09);
   },{passive:false});
-  function hit(e){
+  const pixel=new T.Vector3(),world=new T.Vector3(),plane=new T.Plane(new T.Vector3(0,0,1));
+  function project(position){
+    pixel.copy(position).project(camera);
+    pixel.x=(pixel.x+1)*canvas.clientWidth/2;
+    pixel.y=(1-pixel.y)*canvas.clientHeight/2;
+    return pixel;
+  }
+  function pointerRay(e){
     const r=canvas.getBoundingClientRect();
     pointer.set((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height);
     rays.setFromCamera(pointer,camera);
+    return r;
+  }
+  function pickLead(e,rect){
+    if(!cables.visible||selected||Object.values(rigs).some(o=>o.value))return;
+    const min=e.pointerType==='touch'?21:12;
+    for(const l of leads){
+      if(!l.socket)continue;
+      // Расширенная зона захвата вдоль рукоятки и контакта, в пикселях экрана.
+      for(const d of [0,l.length*.5,l.length,l.length+(l.on?0:.57)]){
+        const p=project(l.plug.localToWorld(world.set(0,d,0)));
+        if(Math.hypot(e.clientX-rect.left-p.x,e.clientY-rect.top-p.y)<min)return l;
+      }
+    }
+  }
+  function hit(){
     let obj=rays.intersectObjects(selectables,true)[0]?.object;
     while(obj&&!obj.userData.pick)obj=obj.parent;
     return obj?.userData.pick;
   }
+  function planar(z){
+    plane.constant=-z;
+    return rays.ray.intersectPlane(plane,world);
+  }
+  function poseGuide(l,e,rect){
+    const p=project(l.socket.getWorldPosition(world));
+    const valid=hit()===l.id||Math.hypot(e.clientX-rect.left-p.x,e.clientY-rect.top-p.y)<27;
+    guide.hidden=false;
+    guide.classList.toggle('ready',valid);
+    guide.style.left=p.x+'px';guide.style.top=p.y+'px';
+    q('.vi-tip').textContent=valid?'Отпусти, чтобы подключить':l.id==='radio'?'Поднеси 9 В к рации':'Поднеси аудио к плееру';
+    return valid;
+  }
   canvas.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return;
+    enableAudio();
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,pick:hit(e),moved:false};
+    const rect=pointerRay(e),link=pickLead(e,rect),pick=link?null:hit();
+    const start=planar(0)?.clone();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,pick,moved:false,link,start,time:e.timeStamp};
+    if(selected){rigs[selected].vturn=0;rigs[selected].vlean=0}
   };
   canvas.onpointermove=e=>{
-    if(!drag){canvas.style.cursor=hit(e)?'pointer':'grab';return}
+    const rect=pointerRay(e);
+    if(!drag){canvas.style.cursor=pickLead(e,rect)?'grab':hit()?'pointer':'grab';return}
     if(drag.id!==e.pointerId)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
-    drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;
+    if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+    const elapsed=Math.max(16,e.timeStamp-drag.time);
+    drag.moved=true;drag.x=e.clientX;drag.y=e.clientY;drag.time=e.timeStamp;
+    if(drag.link){
+      const l=drag.link;
+      if(!drag.hand){
+        drag.hand=new T.Vector3();
+        l.from=null;
+        syncLink(l,false);
+      }
+      const point=planar(4);
+      if(point){
+        drag.hand.copy(point).sub(l.direction.set(0,l.length,0).applyQuaternion(l.rot));
+        drag.hand.x=limit(drag.hand.x,-20,20);
+        drag.hand.y=limit(drag.hand.y,-12,12);
+        drag.ready=poseGuide(l,e,rect);
+      }
+      request();return;
+    }
+    if(!selected&&drag.pick&&drag.start&&motion()&&!rigs[drag.pick].value){
+      const point=planar(0);
+      if(!point)return;
+      drag.nudge=rigs[drag.pick];
+      drag.goal??=new T.Vector2();
+      drag.goal.set(point.x-drag.start.x,point.y-drag.start.y).clampLength(0,3.6);
+      if(!drag.contact)q('.vi-tip').textContent='Отпусти, чтобы вернуть на место';
+      request();return;
+    }
+    if(selected&&motion()){
+      const o=rigs[selected];
+      o.vturn=limit(dx*7/elapsed,-3.1,3.1);
+      o.vlean=limit(dy*5/elapsed,-1.7,1.7);
+    }
     rotate(dx,dy);
   };
-  canvas.onpointerup=e=>{
-    if(e.pointerId===drag?.id&&!drag.moved)take(drag.pick||null);
-    drag=null;
-  };
-  canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null};
+  function release(e,cancel){
+    if(e.pointerId!==drag?.id)return;
+    const {link,pick,moved,ready,nudge,time,hand}=drag;
+    drag=null;guide.hidden=true;
+    if(link){
+      if(hand&&motion()){
+        // От текущего положения пальца до входа, без скачка в исходную точку.
+        link.progress=Math.min(link.progress,link.id==='radio'?.43:.22);
+        link.from={position:hand,start:Math.max(link.id==='radio'?.43:0,link.progress),elapsed:0};
+      }
+      if(!cancel)syncLink(link,moved?!!ready:!link.on);
+      link.dirty=true;
+    }else if(!cancel&&!moved)take(pick||null);
+    if(selected&&(cancel||e.timeStamp-time>90)){
+      rigs[selected].vturn=0;rigs[selected].vlean=0;
+    }
+    if(nudge||link)tip();
+    request();
+  }
+  canvas.onpointerup=e=>release(e,false);
+  canvas.onlostpointercapture=canvas.onpointercancel=e=>release(e,true);
   stage.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.zoom)magnify(Number(b.dataset.zoom)*.16);
+    enableAudio();
+    if(b.dataset.plug){
+      const l=links[b.dataset.plug];
+      syncLink(l,!l.on);
+    }else if(b.dataset.zoom)magnify(Number(b.dataset.zoom)*.16);
     else if(b.dataset.prop){
-      const p=props[b.dataset.prop];p.visible=!p.visible;cached=null;
-      if(footprints[b.dataset.prop])footprints[b.dataset.prop].visible=p.visible;
-      b.setAttribute('aria-pressed',String(p.visible));request();
+      toggleProp(b.dataset.prop);
     }else if(b.dataset.lift)take(b.dataset.lift);
     else if(b.classList.contains('vi-return'))take(null);
     else if(selected&&b.classList.contains('vi-open'))open(rigs[selected].example);
@@ -1234,8 +1650,10 @@ window.createVollmondBench=({T,dialog,names,motion,open})=>{
   pan.oninput=level.oninput=illuminate;
   dialog.querySelector('.vi-boards').remove();dialog.querySelector('label').remove();dialog.append(stage);
   const observer=new ResizeObserver(resize);observer.observe(canvas);
+  window.addEventListener('vm-quality',resize);
   dialog.addEventListener('close',()=>{
     dead=true;cancelAnimationFrame(frame);observer.disconnect();
+    window.removeEventListener('vm-quality',resize);audio?.close().catch(()=>{});
     for(const resource of assets)resource.dispose();
     lamp.shadow.dispose?.();renderer.dispose();renderer.forceContextLoss();
   },{once:true});

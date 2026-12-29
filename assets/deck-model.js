@@ -2576,7 +2576,6 @@ function prepareDeck(THREE,state,viewOptions) {
         let lastFrame,hovered,down,pulse,grip;
         let ignition,hiddenAt=-Infinity;
         let shutdown,kickAt=-Infinity,moving=false;
-        renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,Math.max(1.6,window.devicePixelRatio||1)));
         // Сохраняем яркость, заданную в сцене r128, при физическом освещении r160.
         scene.add(new THREE.HemisphereLight(0xfff8ea, 0xbcb2a7, 0.82));
         const keyLight = new THREE.DirectionalLight(0xfff3e1, 0.98);
@@ -2625,6 +2624,7 @@ function prepareDeck(THREE,state,viewOptions) {
         function resize(){
             const w=canvas.clientWidth,h=canvas.clientHeight;
             if(!w||!h||disposed)return;
+            renderer.setPixelRatio(window.vmQuality?.resolution(canvas,2)??Math.min(2,Math.max(1.6,window.devicePixelRatio||1)));
             renderer.setSize(w,h,false);
             camera.aspect=w/h;
             camera.updateProjectionMatrix();
@@ -2632,6 +2632,7 @@ function prepareDeck(THREE,state,viewOptions) {
         }
         const observer=new ResizeObserver(resize);
         observer.observe(canvas);
+        window.addEventListener('vm-quality',resize);
         function show() {
             shutdown = null;
             if (!state.ready) {
@@ -2754,7 +2755,9 @@ function prepareDeck(THREE,state,viewOptions) {
             glass.material.uniforms.light.value = heat * (1 - clamp(openness, 0, 1)) * (0.7 + 0.5 * energy);
         }
 
+        const allowFrame=window.vmQuality?.gate(canvas)??(()=>true);
         function frame(now) {
+            if(!allowFrame(now))return;
             const dt = clamp((now - lastFrame) / 1000, 0, 0.1);
             lastFrame = now;
             cameraUpdate(now,dt);
@@ -2997,6 +3000,7 @@ function prepareDeck(THREE,state,viewOptions) {
                 cleanupB?.();cleanupB=null;
                 disposed=true;
                 observer.disconnect();
+                window.removeEventListener('vm-quality',resize);
                 renderer.setAnimationLoop(null);
                 endWinding();
                 keyLight.shadow.dispose();
@@ -3238,7 +3242,7 @@ function prepareDeck(THREE,state,viewOptions) {
       }
       function resize(){
         const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-        const dpr=Math.min(2.5,Math.max(1.7,window.devicePixelRatio||1));
+        const dpr=window.vmQuality?.resolution(canvas,2)??Math.min(2.5,Math.max(1.7,window.devicePixelRatio||1));
         canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
         render(performance.now());
       }
@@ -3273,8 +3277,10 @@ function prepareDeck(THREE,state,viewOptions) {
         cover(now);
         if(point && (tapeZoom||keyZoom))point((tx+scale*(tapeZoom>keyZoom?1010:817))/w,(ty+scale*(tapeZoom>keyZoom?300:640))/h);
       }
+      const allowFrame=window.vmQuality?.gate(canvas)??(()=>true);
       function tick(now){
         if(!busy)return;
+        if(!allowFrame(now)){frameId=requestAnimationFrame(tick);return}
         const move=state.motion;
         if(move&&now-move.start>=move.ms){
           state.motion=null;move.done?.();refresh();
@@ -3366,6 +3372,7 @@ function prepareDeck(THREE,state,viewOptions) {
       listen('pointerleave',()=>{if(!grip&&!press)feedback();});
       window.addEventListener('blur',cancel,{signal:abort.signal});
       const observer=new ResizeObserver(resize);observer.observe(canvas);
+      window.addEventListener('vm-quality',resize,{signal:abort.signal});
       function hide(){
         busy=false;cancelAnimationFrame(frameId);cancel();
       }

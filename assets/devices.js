@@ -32,11 +32,12 @@
   const cache=new Map(),pendingFiles=new Map();
   // Сайт запрашивает только выбранную модель. В автономном HTML все пакеты уже зарегистрированы.
   window.VMPdaAsset=(id,data)=>cache.set(id,data);
-  function asset(id){
+  function asset(id,background=false){
     if(cache.has(id))return Promise.resolve(cache.get(id));
     if(pendingFiles.has(id))return pendingFiles.get(id);
     const task=new Promise((resolve,reject)=>{
       const tag=document.createElement('script');
+      if(background)tag.fetchPriority='low';
       tag.src='assets/data/pda/'+n2(id)+'.js';
       tag.onload=tag.onerror=()=>{
         tag.remove();
@@ -376,7 +377,7 @@
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(!w||!h)return;
         const maxRatio=Math.min(2,Math.max(1.5,window.devicePixelRatio||1));
-        const ratio=window.vmStudio?.resolution(canvas,maxRatio)??maxRatio;
+        const ratio=window.vmStudio?.resolution(canvas,2)??maxRatio;
         const width=Math.round(w*ratio),height=Math.round(h*ratio);
         if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
         const {screenFocus:s=0,keyFocus:k=0}=st, amount=s+k;
@@ -508,6 +509,8 @@
     fill(0,0,540,960,gloss);
   }
   const views=new Map();
+  // Общий пакет данных для предзагрузки и просмотра. Декодируем при открытии.
+  window.vmWarmPda=(shells,index)=>asset(shells?(index??views.get('shells')?.shell??0)+1:0,true);
   let mounted;
   // Тот же корпус и экран в общей сцене, без второго холста WebGL и обработчиков КПК.
   window.vmPdaModel=async T=>{
@@ -566,9 +569,11 @@
       btn('next').setAttribute('aria-label','Следующий корпус');
     }
     canvas.title=hint;
-    function draw(){
+    const allowFrame=window.vmQuality?.gate(canvas,false)??(()=>true);
+    function draw(now){
       frame=0;
       if(killed)return;
+      if(!allowFrame(now)){schedule();return}
       if(st.boot&&performance.now()>=st.boot){
         st.boot=0;sound('ready');signal();update();
       }
@@ -747,6 +752,7 @@
     });
     const size=new ResizeObserver(schedule);
     size.observe(node);
+    window.addEventListener('vm-quality',schedule,{signal:events.signal});
     const clock=setInterval(schedule,30000);
     update();
     return ()=>{

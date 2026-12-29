@@ -355,7 +355,7 @@
     function resize(){
       w=stage.clientWidth;h=stage.clientHeight;
       if(!w||!h)return;
-      renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,window.devicePixelRatio || 1));
+      renderer.setPixelRatio(window.vmQuality?.resolution(canvas,2)??Math.min(2,window.devicePixelRatio||1));
       renderer.setSize(w,h,false);draw();
       if(!cleanup)cleanup=modelTools(T,stage,pivot,renderer,camera,draw);
     }
@@ -403,12 +403,13 @@
       e.stopPropagation();e.preventDefault();draw();
     };
     const observer=new ResizeObserver(resize);
+    window.addEventListener('vm-quality',resize);
     observer.observe(stage);
     preset(0);resize();
     return ()=>{
       finishArrival();
       for(const type of ['pointerdown','wheel','keydown'])el.removeEventListener(type,finishArrival,true);
-      dead=true;rig.dispose();drive.dispose();observer.disconnect();cleanup?.();
+      dead=true;rig.dispose();drive.dispose();observer.disconnect();window.removeEventListener('vm-quality',resize);cleanup?.();
       disposeScene(scene);
       renderer.dispose();renderer.forceContextLoss();
     };
@@ -462,7 +463,9 @@
       state.phase=next-steps;
       state.marked=(state.marked+steps)%9;
     }
+    const allowFrame=window.vmQuality?.gate(host)??(()=>true);
     function tick(now){
+      if(!allowFrame(now)){frame=requestAnimationFrame(tick);return}
       const dt=last===null?0:Math.min(.15,(now-last)/1000);
       if(state.running)advance(dt*rpm/60);
       settle(dt);last=now;paint();
@@ -715,7 +718,6 @@
     canvas.setAttribute('aria-label','Подача ампул на двух шнеках. Потяни вверх или вниз для смены ракурса.');
     canvas.tabIndex=0;
     host.append(canvas);
-    renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,window.devicePixelRatio || 1));
     renderer.setScissorTest(true);
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,6000);
     camera.position.z=2600;
@@ -754,7 +756,9 @@
     function paint(state){
       const width=host.clientWidth,height=host.clientHeight;
       if(!width||!height)return;
-      if(w!==width||h!==height){
+      const ratio=window.vmQuality?.resolution(canvas,2)??Math.min(2,window.devicePixelRatio||1);
+      if(w!==width||h!==height||ratio!==renderer.getPixelRatio()){
+        renderer.setPixelRatio(ratio);
         w=width;h=height;
         renderer.setSize(w,h,false);
       }
@@ -912,10 +916,11 @@
     btn3.onclick=()=>show(true);
     btn2.onclick=()=>show(false);
     const observer=new ResizeObserver(resize);
+    window.addEventListener('vm-quality',resize);
     observer.observe(root);
     show(true);
     return ()=>{
-      drive.dispose();observer.disconnect();
+      drive.dispose();observer.disconnect();window.removeEventListener('vm-quality',resize);
       model?.dispose();root.remove();
     };
   }

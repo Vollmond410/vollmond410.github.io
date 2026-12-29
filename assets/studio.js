@@ -60,18 +60,8 @@ function ice(w,h) {
 function environment(hero,ctx,clouds) {
   const balls=[],compact=matchMedia('(max-width: 760px), (pointer:coarse)');
   let canopy,crystals,amount=0,oldW,oldH;
-  let tier=compact.matches?1:2,span=0,misses=0;
-  function sample(ms){
-    // Гистерезис вместо ежекaдрового пересоздания буферов и смены качества.
-    if(ms>400)return;
-    span+=ms;
-    if(ms>54)misses+=ms;
-    if(span<2300)return;
-    const cap=compact.matches?1:2;
-    const next=Math.min(cap,Math.max(0,tier+(misses>span*.32?-1:misses<span*.055?1:0)));
-    if(next!==tier){tier=next;hero.dataset.quality=['low','balanced','full'][tier]}
-    span=misses=0;
-  }
+  const tier=()=>window.vmQuality?.level('hero')??(compact.matches?1:2);
+  const density=()=>[.52,.75,.9,1][tier()];
   function sky(t,night,clear,stamp){
     canopy??=clouds.map(cumulonimbus);
     const phase=t*.17,lit=(1-night)*clear*(.67+.27*Math.sin(phase));
@@ -105,7 +95,7 @@ function environment(hero,ctx,clouds) {
     if(wet<.005){balls.length=0;return}
     const src=hero.querySelector('.scene.is-current');
     if(!src?.naturalWidth)return;
-    const cap=Math.min(19,5+Math.ceil(w/120))*[.5,.75,1][tier];
+    const cap=Math.min(19,5+Math.ceil(w/120))*density(),layers=tier()+1;
     if(!balls.length||Math.random()<dt*2) {
       const first=!balls.length;
       while(balls.length<cap){
@@ -134,8 +124,8 @@ function environment(hero,ctx,clouds) {
     for(const b of balls){
       const r=b.r*(.1+.9*clamp(b.age*2)),ry=r*(1.17+.002*b.v),x=b.x,y=b.y;
       // Кривизна линзы разная на кромке и в центре. Выборка из текущей обложки.
-      for(let k=tier+1;k>0;k--){
-        const q=k/(tier+1),mag=(.67+q*q*1.15)/z;
+      for(let k=layers;k>0;k--){
+        const q=k/layers,mag=(.67+q*q*1.15)/z;
         f.save();f.beginPath();f.ellipse(x,y,r*q,ry*q,0,0,6.284);f.clip();
         f.globalAlpha=wet*.84;
         f.drawImage(src,(x-x0)/z-r*mag,(y-y0)/z-ry*mag+ry*.31/z,2*r*mag,2*ry*mag,x-r,y-ry,r*2,ry*2);
@@ -156,7 +146,7 @@ function environment(hero,ctx,clouds) {
     ctx.save();ctx.globalAlpha=amount*.86;
     ctx.drawImage(crystals,-pad,-pad,w+pad*2,h+pad*2);ctx.restore();
   }
-  return {sample,sky,refraction,frost,get quality(){return [.52,.75,1][tier]}};
+  return {sky,refraction,frost,get quality(){return density()}};
 }
 
 const months='янв фев мар апр май июн июл авг сен окт ноя дек'.split(' ');
@@ -536,23 +526,9 @@ function controls(){
 
 document.addEventListener('DOMContentLoaded',()=>{lettering();covers();controls()},{once:true});
 // Меняем разрешение буфера, не скорость анимации, координаты указателя или физику.
-const timing=new WeakMap(),mobile=matchMedia('(pointer:coarse), (max-width:760px)');
-function screenCap(){return !mobile.matches?2:$('.hero')?.dataset.quality==='low'?1.2:1.55}
+function screenCap(){return window.vmQuality?.resolution()??2}
 function resolution(canvas,limit){
-  const now=performance.now();
-  if(!timing.has(canvas))timing.set(canvas,{before:now,load:0,span:0,factor:1});
-  const state=timing.get(canvas),dt=now-state.before;
-  state.before=now;
-  // Пропуски при ожидании действий и возвращении на вкладку не считаем потерей кадров.
-  if(dt>6&&dt<145&&!document.hidden){
-    state.span+=dt;if(dt>44)state.load+=dt;
-    if(state.span>=2600){
-      const step=state.load>.42*state.span?-.16:state.load<.04*state.span?.08:0;
-      state.factor=Math.max(.68,Math.min(1,state.factor+step));
-      state.span=state.load=0;
-    }
-  }
-  return Math.min(limit,Math.max(.9,Math.min(limit,screenCap())*state.factor));
+  return window.vmQuality?.resolution(canvas,limit)??Math.min(window.devicePixelRatio||1,limit);
 }
 window.vmStudio={environment,stats,resolution,screenCap};
 })();
