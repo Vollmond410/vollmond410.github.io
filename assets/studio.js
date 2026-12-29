@@ -200,7 +200,8 @@ function comparison(panel,years){
       const points=values.map((v,j)=>x(j)+','+y(v)).join(' ');
       art+='<g class="st-line-'+i+'" stroke-width="2.3" stroke="currentColor" fill="#121619">'+
         '<polyline fill="none" points="'+points+'" '+(i?'stroke-dasharray="6 4"':'')+'/>'+
-        values.map((v,j)=>'<circle cx="'+x(j)+'" cy="'+y(v)+'" r="3.3"/>').join('')+'</g>';
+        values.map((v,j)=>'<circle cx="'+x(j)+'" cy="'+y(v)+'" r="3.3"/>'+
+          (pair[i].partial===j?'<circle cx="'+x(j)+'" cy="'+y(v)+'" r="6.8" stroke-dasharray="2 3" stroke-width="1.6" fill="none"/>':'')).join('')+'</g>';
     });
     svg.innerHTML=art;
     graph.replaceChildren(svg);
@@ -274,7 +275,8 @@ function relief(box,picker) {
   };
   view.onpointermove=e=>{
     if(pointer&&Math.abs(pointer.x-e.clientX)>4){
-      pointer.moved=true;turn.value=pointer.angle+(e.clientX-pointer.x)*.16;queue();
+      pointer.moved=true;turn.value=pointer.angle+(e.clientX-pointer.x)*.16;
+      turn.dispatchEvent(new Event('input',{bubbles:true}));
     }else if(!pointer){
       const d=pick(e);if(d)note.textContent=d.el.title;
     }
@@ -403,11 +405,11 @@ function lettering(){
   frame.append(label,scale);wrap.append(frame);
   function fit(){
     if(!title.offsetWidth)return;
-    const rect=title.getBoundingClientRect(),width=hero.clientWidth;
+    const rect=title.getBoundingClientRect(),width=hero.clientWidth,origin=wrap.getBoundingClientRect();
     const style=getComputedStyle(title);
     label.textContent=title.textContent;
     Object.assign(frame.style,{width:rect.width+'px',height:title.offsetHeight+'px',
-      top:title.offsetTop+'px',left:title.offsetLeft+'px',fontSize:style.fontSize,
+      top:(rect.top-origin.top)+'px',left:(rect.left-origin.left)+'px',fontSize:style.fontSize,
       lineHeight:style.lineHeight,letterSpacing:style.letterSpacing});
     frame.style.setProperty('--factor',width/rect.width);
     frame.style.setProperty('--start',(rect.left-hero.getBoundingClientRect().left)+'px');
@@ -439,11 +441,13 @@ function lettering(){
   }
   function update(){fit();contrast()}
   if(window.ResizeObserver){
-    const resize=new ResizeObserver(update);resize.observe(title);resize.observe(hero);
+    const resize=new ResizeObserver(update);resize.observe(title);resize.observe(hero);resize.observe(wrap);
+    resize.observe(wrap.querySelector('.profession'));
   }
   hero.addEventListener('scenechange',contrast);
   hero.querySelectorAll('.scene').forEach(p=>p.addEventListener('load',contrast));
-  new MutationObserver(update).observe(title,{childList:true,characterData:true,subtree:true});
+  const copyChanged=new MutationObserver(update);
+  for(const node of wrap.querySelectorAll('[data-copy]'))copyChanged.observe(node,{childList:true,characterData:true,subtree:true});
   document.fonts.ready.then(update);update();
 }
 
@@ -513,12 +517,14 @@ function controls(){
   const bind=node=>{
     if(node.nodeType!==1)return;
     if(node.matches(sliders))paint(node);
-    node.querySelectorAll(sliders).forEach(paint);
+    if(node.childElementCount)node.querySelectorAll(sliders).forEach(paint);
   };
   bind(document.body);
-  new MutationObserver(events=>{
+  const additions=new MutationObserver(events=>{
     for(const e of events)for(const child of e.addedNodes)bind(child);
-  }).observe(document.body,{childList:true,subtree:true});
+  });
+  additions.observe(work,{childList:true,subtree:true});
+  additions.observe(document.body,{childList:true});
   for(const name of ['change','input'])document.addEventListener(name,e=>{
     if(e.target.matches(sliders))paint(e.target);
   },true);
@@ -529,5 +535,24 @@ function controls(){
 }
 
 document.addEventListener('DOMContentLoaded',()=>{lettering();covers();controls()},{once:true});
-window.vmStudio={environment,stats};
+// Меняем разрешение буфера, не скорость анимации, координаты указателя или физику.
+const timing=new WeakMap(),mobile=matchMedia('(pointer:coarse), (max-width:760px)');
+function screenCap(){return !mobile.matches?2:$('.hero')?.dataset.quality==='low'?1.2:1.55}
+function resolution(canvas,limit){
+  const now=performance.now();
+  if(!timing.has(canvas))timing.set(canvas,{before:now,load:0,span:0,factor:1});
+  const state=timing.get(canvas),dt=now-state.before;
+  state.before=now;
+  // Пропуски при ожидании действий и возвращении на вкладку не считаем потерей кадров.
+  if(dt>6&&dt<145&&!document.hidden){
+    state.span+=dt;if(dt>44)state.load+=dt;
+    if(state.span>=2600){
+      const step=state.load>.42*state.span?-.16:state.load<.04*state.span?.08:0;
+      state.factor=Math.max(.68,Math.min(1,state.factor+step));
+      state.span=state.load=0;
+    }
+  }
+  return Math.min(limit,Math.max(.9,Math.min(limit,screenCap())*state.factor));
+}
+window.vmStudio={environment,stats,resolution,screenCap};
 })();

@@ -392,7 +392,8 @@ window.createWorldStage=(host,id)=>{
   function draw(){
     const w=host.clientWidth,h=host.clientHeight;
     if(!w||!h||disposed)return;
-    const ratio=Math.min(1.7,devicePixelRatio||1,Math.sqrt(1500000/w/h));
+    const maxRatio=Math.min(1.7,devicePixelRatio||1,Math.sqrt(1500000/w/h));
+    const ratio=window.vmStudio?.resolution(canvas,maxRatio)??maxRatio;
     if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio))renderer.setSize(Math.round(w*ratio),Math.round(h*ratio),false);
     camera.aspect=w/h;
     const span=river?53:id==='shelter'?24:workshop?31:39;

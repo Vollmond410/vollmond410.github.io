@@ -375,7 +375,8 @@
         if(!current)return;
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(!w||!h)return;
-        const ratio=Math.min(2,Math.max(1.5,window.devicePixelRatio||1));
+        const maxRatio=Math.min(2,Math.max(1.5,window.devicePixelRatio||1));
+        const ratio=window.vmStudio?.resolution(canvas,maxRatio)??maxRatio;
         const width=Math.round(w*ratio),height=Math.round(h*ratio);
         if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
         const {screenFocus:s=0,keyFocus:k=0}=st, amount=s+k;

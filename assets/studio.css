@@ -49,6 +49,10 @@
 .st-blueprint span{background:repeating-linear-gradient(130deg,#99c2da 0 1px,#142332 1px 5px);
   background-clip:text;color:transparent;filter:drop-shadow(0 0 3px #0e1e2b)}
 .hero.switch-view .st-blueprint{transition:clip-path .54s cubic-bezier(.22,.74,.18,1)}
+@media(max-width:820px){
+  .hero:not(.travelling,.dragging):has(.split-grip[aria-valuenow="78"]) .st-blueprint{clip-path:inset(0 0 0 100%)}
+  .st-blueprint svg text{display:none}
+}
 .role-cover{--pan-x:0px;--pan-y:0px}
 .role-cover .art::before{translate:var(--pan-x) var(--pan-y);transition:translate .34s,transform .65s ease,filter .65s}
 .st-depth,.st-embers,.st-visor{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;transition:translate .5s ease}
@@ -82,9 +86,10 @@
 /* Используем встроенную навигацию по списку и семантику поля. */
 :where(body) select{font:inherit;accent-color:var(--accent-light);color-scheme:dark;cursor:pointer}
 @supports (appearance:base-select){
-  body :is(#work,#stats,.vi-bench,.hero) select:not([multiple]),body :is(#work,#stats,.vi-bench,.hero) select:not([multiple])::picker(select){
+  body :is(#work,#stats,#shot-viewer,.vi-bench,.hero) select:not([multiple]),body :is(#work,#stats,#shot-viewer,.vi-bench,.hero) select:not([multiple])::picker(select){
     appearance:base-select;font-family:Terminus,monospace;
   }
+  #shot-viewer select.vm-shot-delay{align-items:center;min-width:0;gap:1px}
   body select::picker(select){background:#101518;color:#e5e9ec;border:1px solid #525b61;padding:4px;
     box-shadow:0 12px 35px #000b;border-radius:0;max-width:min(95vw,40ch);max-height:min(46dvh,355px);overflow:auto;font-size:16px}
   body select::picker-icon{color:var(--accent-light);margin-left:3px;transition:rotate .16s}
@@ -121,7 +126,14 @@
 #work.st-compact :is(.ct-body,.vr-board,.cn-lab){grid-template-columns:1fr;grid-template-rows:auto}
 #work.st-compact :is(.ct-column,.vr-display,.cn-view){grid-column:1/-1;grid-row:auto;width:100%}
 #work.st-compact :is(.vm-stage,.ct-view,.vr-stage,.sp-view,.cn-view,.we-scene){min-height:clamp(265px,58dvh,700px)}
-#work.st-compact .vm-device .vm-stage canvas{max-height:68dvh}
+#work.st-compact .vm-device .vm-stage{display:grid;place-items:center}
+#work.st-compact .vm-device .vm-stage canvas:not(.vm-flat){height:clamp(265px,58dvh,700px);max-height:none;min-width:0;aspect-ratio:auto}
+#work.st-compact .ct-view{min-height:clamp(220px,48dvh,620px)}
+@media(max-width:560px){
+  #work.st-compact :is(.cn-view,.sp-view){min-height:clamp(248px,95vw,410px)}
+  #work.st-compact .vm-device .vm-stage{min-height:0}
+  #work.st-compact .vm-device .vm-stage canvas:not(.vm-flat){height:clamp(280px,105vw,52dvh)}
+}
 @media(max-width:500px){
   #work .work-head .st-clean{min-width:27px;padding:2px}
   #work .work-head:has(.st-clean:not([hidden])){column-gap:4px}

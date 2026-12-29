@@ -4156,7 +4156,7 @@
       }
       const back=mode==='ascii'&&portrait.dataset.mode==='cloud';
       portrait.querySelector('.st-dissolve')?.remove();
-      if(active()&&!back&&mode!=='cloud'){
+      if(!canvas.hidden&&active()&&!back&&mode!=='cloud'){
         const veil=make('canvas','st-dissolve');
         veil.width=veil.height=size;
         veil.getContext('2d').drawImage(canvas,0,0);

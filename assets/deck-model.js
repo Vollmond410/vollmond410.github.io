@@ -2512,7 +2512,7 @@ window.createCassetteView=function(canvas,state,onClick,refresh,point,api) {
         let lastFrame,hovered,down,pulse,grip;
         let ignition,hiddenAt=-Infinity;
         let shutdown,kickAt=-Infinity,moving=false;
-        renderer.setPixelRatio(Math.min(2,Math.max(1.6,window.devicePixelRatio||1)));
+        renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,Math.max(1.6,window.devicePixelRatio||1)));
         // Сохраняем яркость, заданную в сцене r128, при физическом освещении r160.
         scene.add(new THREE.HemisphereLight(0xfff8ea, 0xbcb2a7, 0.82));
         const keyLight = new THREE.DirectionalLight(0xfff3e1, 0.98);

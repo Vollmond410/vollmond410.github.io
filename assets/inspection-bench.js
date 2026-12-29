@@ -235,7 +235,7 @@ window.createVollmondBench=({T,dialog,names,art,motion,open})=>{
   }
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1,Math.sqrt(1500000/w/h)));
+    renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,1.7,devicePixelRatio||1,Math.sqrt(1500000/w/h)));
     renderer.setSize(w,h,false);camera.aspect=w/h;
     dist=Math.max(37,Math.min(100,Math.max(37.5/camera.aspect,24.5)/.65));
     camera.updateProjectionMatrix();request();

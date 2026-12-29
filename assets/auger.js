@@ -355,7 +355,7 @@
     function resize(){
       w=stage.clientWidth;h=stage.clientHeight;
       if(!w||!h)return;
-      renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1));
+      renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,window.devicePixelRatio || 1));
       renderer.setSize(w,h,false);draw();
       if(!cleanup)cleanup=modelTools(T,stage,pivot,renderer,camera,draw);
     }
@@ -715,7 +715,7 @@
     canvas.setAttribute('aria-label','Подача ампул на двух шнеках. Потяни вверх или вниз для смены ракурса.');
     canvas.tabIndex=0;
     host.append(canvas);
-    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(window.vmStudio?.screenCap()??2,window.devicePixelRatio || 1));
     renderer.setScissorTest(true);
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,6000);
     camera.position.z=2600;

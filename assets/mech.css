@@ -266,3 +266,9 @@
 
 .mx03[data-power=starting] .mx-power{background:linear-gradient(to right,#cf783d55 var(--mx-charge,0%),transparent var(--mx-charge,0%)),#101519e8;box-shadow:inset 0 -2px #e3a16742}
 .mx03[data-power=starting] .mx-power::after{content:'';height:2px;position:absolute;inset:auto auto 0 0;width:var(--mx-charge,0%);background:var(--lit)}
+@container(max-width:480px){
+  .mx03.is-walking .mx-zoom .mx-night{position:absolute;right:0;top:48px}
+}
+@container(max-width:318px){
+  .mx03:not(.is-walking) .mx-tour{position:absolute;right:0;top:49px}
+}

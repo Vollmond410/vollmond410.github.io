@@ -365,7 +365,8 @@ window.createCncStage=(T,host)=>{
     camera.lookAt(aim);
     if(model.guard)model.guard.visible=camera.position.z>-73;
     roots.forEach(r=>r.visible=r===model.root);
-    const scale=Math.min(1.75,devicePixelRatio||1,Math.sqrt(1500000/(w*h)));
+    const maxScale=Math.min(1.75,devicePixelRatio||1,Math.sqrt(1500000/(w*h)));
+    const scale=window.vmStudio?.resolution(canvas,maxScale)??maxScale;
     const width=Math.round(w*scale),height=Math.round(h*scale);
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
     renderer.render(scene,camera);
